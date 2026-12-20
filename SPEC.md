@@ -150,8 +150,7 @@ The player arrow always points where the phone is facing, also when standing sti
 - Downloadable extra theme and voice packs from GitHub Releases (built next, before offline routing).
 - Offline routing (on-device routing data) and offline search beyond saved places.
   - Engine: Valhalla on the phone via `io.github.rallista:valhalla-mobile` (MIT), so offline routes use the same engine and JSON as online ones. Measured 2026-12-21 (v0.6.6): the arm64 native library is 133 MB raw / 33 MB compressed before stripping, which alone would break the APK budget (§13).
-  - Routing tiles are built per region with `valhalla_build_tiles`; they are the same tiles the self-hosted Valhalla server needs (§3, open decision: owner's Oracle instance and region). Offline routing therefore waits for the region decision. Plan: build tiles for the chosen region on the server, publish them as a downloadable "routing area" (like offline map areas), and fall back to online routing outside downloaded areas.
-  - To keep the APK near budget when the engine ships, character voice packs move to downloadable packs (one default voice stays built in).
+  - Built 2026-12-21 (§7.2): tiles are built in GitHub Actions and hosted on the repo's `routing` release (owner's choice: no server). Stripped with the NDK the engine is 7.6 MB, so the APK stays in budget. The owner's Oracle instance may later serve the same tiles online (optional).
 
 ### Later
 - iOS + CarPlay (needs a Mac, a paid Apple developer account and Apple's CarPlay navigation entitlement).
@@ -353,6 +352,18 @@ If the app is ever distributed beyond personal use, every model license must be 
 - **Depart** on start; **arrive soon** at 300 m before the destination; **arrived** within 25 m (or passing the end); **arrive at a stop** for every intermediate break location, then guidance continues with the next leg.
 - **Off route:** distance to the route > max(40 m, 1.5 x GPS accuracy) for more than 5 s → `REROUTING` event and a new route request from the current position (heading passed to Valhalla as `heading` so it does not route backwards). At most one reroute every 10 s. Back within 25 m cancels the off-route state.
 - Clock and fixes are injected, so tests replay whole drives in milliseconds.
+
+### 7.2 Offline routing (Phase 3)
+
+Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Valhalla 3.9.2) over a region's tile extract. No server is needed: tiles are built and hosted on GitHub.
+
+- **Regions:** `tools/routing/regions.json` (id, name, Geofabrik extract URL, bbox, two test points). Launch regions: India, plus Monaco as a tiny test region for the pipeline.
+- **Build:** `.github/workflows/routing-tiles.yml` (manual per region, and monthly for fresh OpenStreetMap data) runs `tools/routing/build_region.py`: download the extract → build admins, timezones and tiles with the official `ghcr.io/valhalla/valhalla:3.9.2` image (same version as the engine in the app; a test asserts they match) → `valhalla_build_extract` → a test route must succeed → gzip and split into parts under GitHub's 2 GB file limit.
+- **Hosting:** the `routing` pre-release (never "latest"). `routing.json` (schema 1): `{schema, areas: [{id, name, bbox, version (yyyymmdd), valhalla, tarSize, tarSha256, parts: [{file, size, sha256}]}]}`. Parts are uploaded before the catalog; a region's older parts are deleted after. Regions are built one at a time so catalog updates never race.
+- **Install** (`:core:routing`): Settings → Offline maps → Offline routing lists regions with size and state. The phone streams the parts one after another, checks each part's size and SHA-256 while downloading, unpacks the gzip on the fly (no second copy on disk), checks the unpacked `tiles.tar` size and SHA-256, then swaps it in (`files/routing/<id>/tiles.tar` + `area.json`). Free space for the unpacked tiles plus 200 MB is required first. Areas built for another Valhalla version are ignored.
+- **Routing:** `HybridRouter` routes on the phone when a downloaded region's bbox contains every stop, else with the online server; if the phone's engine fails it falls back online. The engine stays open between routes and reopens when regions change. Same request and response JSON as the server, so `ValhallaClient.parse` and the guidance engine are unchanged.
+- **Size:** the stripped arm64 engine is 7.6 MB (release APK about 26 MB); stripping needs the NDK (`ndkVersion` pinned, installed in CI).
+- **Not offline yet:** search beyond saved places and recents (needs a geocoding index per region, later).
 
 ## 8. Auto-update
 - Each push to `main` publishes a GitHub Release `vX.Y.Z` with `app-release.apk` and `update.json`:
