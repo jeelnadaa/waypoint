@@ -1,6 +1,6 @@
 # Waypoint — Product & Technical Spec
 
-> App name: **Waypoint**. Planned repo: `jeelnadaa/waypoint`.
+> App name: **Waypoint**. Repo: `jeelnadaa/waypoint` (public). applicationId: `io.github.jeelnadaa.waypoint` (permanent).
 > Status: pre-development. This spec is the source of truth. Change it on purpose, in its own commit.
 
 ## 1. What it is
@@ -31,6 +31,7 @@ Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, ga
 | Area | Choice | Why |
 |---|---|---|
 | Language / UI | Kotlin, Jetpack Compose | Native Android; Android Auto needs native code anyway |
+| applicationId | `io.github.jeelnadaa.waypoint` | Fixed forever; changing it breaks auto-update |
 | Min / target SDK | minSdk 26 (Android 8), target latest stable | Matches Game Maps IRL's minimum |
 | Map rendering | MapLibre Native Android | Open source, vector tiles, runtime styling, renders on Android Auto surfaces |
 | Map tiles | OpenFreeMap (OpenMapTiles schema), no API key | Free; all theme styles target the OpenMapTiles schema |
@@ -291,7 +292,7 @@ If the app is ever distributed beyond personal use, every model license must be 
 - Needs `REQUEST_INSTALL_PACKAGES` and a one-time "Install unknown apps" permission for this app.
 - Never interrupts active navigation; it waits until the trip ends.
 - Release APKs are always signed with the **same keystore** (stored in GitHub Secrets). A different key means Android refuses the update. The keystore must be backed up outside GitHub.
-- The update source (`owner/repo`) is a build config value. Unauthenticated GitHub API calls need the releases to be in a **public** repo (see Open decisions).
+- The update source (`owner/repo`, currently `jeelnadaa/waypoint`) is a build config value. The repo is public, so the app reads releases without a token.
 
 ## 9. Versioning and CI/CD
 - `version.properties` holds `VERSION_MAJOR` and `VERSION_MINOR`, changed by hand for big milestones.
@@ -302,7 +303,9 @@ If the app is ever distributed beyond personal use, every model license must be 
 - **Every push, any branch**: lint, unit tests, assemble debug + release APK, upload as workflow artifact.
 - **Push to `main`**: also emulator instrumented tests, then publish the GitHub Release that phones auto-update to.
 - **Caching**: `gradle/actions/setup-gradle` (dependency + build cache), Gradle build cache and configuration cache enabled in `gradle.properties`, AVD snapshot cache for the emulator job.
-- Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- Signing secrets (set in the repo): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- The Gradle signing config reads `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` from the environment. If they are missing (local builds), the release build is left unsigned instead of failing.
+- Release key: alias `waypoint-release`, PKCS12, RSA 4096. Cert SHA-256 `D2:BB:3B:7E:7A:76:6A:3D:88:3A:AF:36:69:BF:DA:27:8A:B3:74:68:DF:F1:10:14:8F:19:96:0C:6F:93:3A:BB`. Offline copies are kept by the owner outside the repo; never commit or regenerate it.
 
 ## 10. Testing strategy
 "Done" means tested. CI must be green before anything reaches `main`.
@@ -326,6 +329,4 @@ If the app is ever distributed beyond personal use, every model license must be 
 - Search and routing requests go to the configured servers; nothing else leaves the phone.
 
 ## 12. Open decisions
-- `applicationId` (must be fixed before the first release; changing it later breaks updates).
-- Public repo, or private code repo + public releases repo, for auto-update.
 - Self-host Valhalla/Photon later if public servers are too slow or rate-limited.
