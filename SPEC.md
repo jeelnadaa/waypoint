@@ -229,6 +229,16 @@ Core keys with the launch themes' wording:
 
 Any other string key can be overridden the same way; this table is the minimum each launch theme defines.
 
+### 5.4 Downloadable packs (themes and voices)
+
+Packs that are not built into the APK are downloaded from the repo's **`packs` release** (a pre-release, so it is never the "latest" release the update checker reads).
+
+- **Sources:** `packs/themes/<id>/` and `packs/voices/<id>/` in the repo, same layout as built-in packs (§5, §6.2). `tools/packs/build_packs.py` zips each folder reproducibly (files at the zip root, sorted, fixed timestamps) and writes `packs.json`. CI publishes them on every push to `main` (job `packs`, before the app release, so a released app never expects a pack the catalog lacks). Zips are uploaded before the catalog.
+- **Catalog** (`packs.json`, schema 1): `{schema, packs: [{kind: theme|voice, id, name, description, theme?, version, minApp, size, sha256, file}]}`. `version` is the number of commits that touched the pack folder (grows with every change). `file` is relative to `packs.json`. The app reads it from `BuildConfig.PACKS_URL` and ignores entries with unsafe ids or file names.
+- **Install** (`:core:packs`): download with size cap and SHA-256 check → unzip into `files/packs/<themes|voices>/.<id>.partial` (entries that leave the folder, too many files or too many bytes are refused) → the same validation as built-in packs (voice packs also need `SOURCE.md`) → swap into place; the old version is replaced only after the new one is complete. A built-in pack with the same id always wins.
+- **In the app:** Voices screen ("More voices") and world picker ("More worlds") list packs not on the phone, with size, progress and errors; downloaded voices can be removed. Picking a world downloads its voice in the background when it is missing (the phone voice speaks until then). The list is fetched only when one of those screens opens.
+- **What ships where:** the default world's voice (Sergeant) is built in so a first run works offline; other character voices (Outlaw, Hustler) are downloadable packs. Built-in themes stay in the APK.
+
 ## 6. Voice system
 
 ### 6.1 Principle: performed, pre-rendered audio
