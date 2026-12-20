@@ -3,7 +3,7 @@
 These rules apply to any AI agent or human contributor. Read this file fully before doing anything.
 
 ## 1. Before you start
-1. Read `SPEC.md` (what we build and how) and `PROGRESS.md` (where we are, what is next).
+1. Read `SPEC.md` (what we build and how), `DESIGN.md` (how it looks) and `PROGRESS.md` (where we are, what is next).
 2. If your task conflicts with `SPEC.md`, stop and ask the owner. Do not silently diverge.
 3. Work on the next item in `PROGRESS.md` unless the owner asked for something else.
 
@@ -57,6 +57,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 
 ## 8. Code conventions
 - Kotlin, Jetpack Compose, Hilt, coroutines + Flow. Follow the module layout in SPEC.md §3; `:core:*` never depends on `:app` or `:car`.
+- UI follows `DESIGN.md` and the design canvas it links: tokens only, Inter for reading text, the theme's display font for big numbers and titles, no decorative pills or chips.
 - Dependencies go through `gradle/libs.versions.toml`.
 - Keep endpoints (tiles, search, routing, update repo) in build config, not hard-coded in classes.
 - Android Auto screens use Car App Library templates and follow driver-distraction rules.

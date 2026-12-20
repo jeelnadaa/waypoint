@@ -4,7 +4,7 @@ A personal Android GPS app that makes the real world look and sound like an open
 game-style map themes, a player arrow, waypoint routes, character voices for turn-by-turn guidance,
 fog of war, XP and achievements, and Android Auto support.
 
-**Status:** pre-development. See [PROGRESS.md](PROGRESS.md) for where things stand and [SPEC.md](SPEC.md) for the full design.
+**Status:** pre-development. See [PROGRESS.md](PROGRESS.md) for where things stand, [SPEC.md](SPEC.md) for the product and technical spec, and [DESIGN.md](DESIGN.md) for the visual design.
 
 ## Planned features
 - Real map (OpenStreetMap data) with switchable original themes: Street City, Frontier, Neon Grid, Blockworld, Retro 8-bit, Tactical Ops, Fantasy Realm
@@ -29,6 +29,7 @@ CI builds every push (see `.github/workflows/android.yml`). Local build instruct
 ## Repo layout
 ```
 SPEC.md        product and technical spec (source of truth)
+DESIGN.md      visual design summary and link to the design canvas
 PROGRESS.md    current status, next steps, decisions
 AGENTS.md      rules for AI agents and contributors (CLAUDE.md points here)
 version.properties   major/minor version; patch comes from CI

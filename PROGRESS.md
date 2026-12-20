@@ -6,7 +6,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 **Latest release:** none yet
 
 ## In progress
-- Nothing. Setup is done; next is the Android scaffold.
+- Nothing. Setup and design v1 are done; next is the Android scaffold.
 
 ## Next
 1. Scaffold the Android project (modules from SPEC.md §3, version catalog, `gradle.properties` with build + configuration cache, signing config from env vars, version from `-PversionCode`/`-PversionName`).
@@ -18,10 +18,13 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Named the app Waypoint; specified themed wording for UI and voices.
 - 2026-12-20 — Pushed to `jeelnadaa/waypoint` (repo uses SHA-256 object format). First CI run green (build steps skipped, no app yet).
 - 2026-12-20 — applicationId set to `io.github.jeelnadaa.waypoint`.
+- 2026-12-20 — Design v1 on the design canvas (see DESIGN.md): cover, design system, seven worlds, 14 phone screens, all-worlds showcase, 2 Android Auto screens. Theme fonts are embedded in the canvas because the canvas cannot load Google Fonts.
 - 2026-12-20 — Release keystore created (alias `waypoint-release`), two offline copies kept by the owner on separate drives, four signing secrets added to GitHub.
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-20 — Design: Tactical Ops is the flagship world; Inter for all reading text, a display font per world; no decorative pills or chips.
+- 2026-12-20 — Theme fonts ship inside the app and theme packs; nothing loads fonts from the network at runtime.
 - 2026-12-20 — applicationId `io.github.jeelnadaa.waypoint` (permanent). Repo stays public so auto-update needs no token.
 - 2026-12-20 — App name: **Waypoint**, repo `jeelnadaa/waypoint`.
 - 2026-12-20 — Themes rename UI words through a `lexicon` (e.g. Saved places → Waypoints / Hideouts); voices speak their home theme's words (SPEC.md §5.1, §6.6).
