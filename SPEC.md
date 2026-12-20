@@ -1,0 +1,291 @@
+# Overworld — Product & Technical Spec
+
+> Working title: **Overworld** (final name not chosen yet; see PROGRESS.md → Open decisions).
+> Status: pre-development. This spec is the source of truth. Change it on purpose, in its own commit.
+
+## 1. What it is
+
+A personal Android navigation app that shows the real world as if it were an open-world video game map.
+It works like a normal GPS app (map, search, routes, turn-by-turn) but every part of it can be themed:
+the map style, the player arrow, the route line, the HUD, the sounds and the voice that guides you.
+
+Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, game mechanics and Android Auto.
+
+### Goals
+- Full working navigation on Android phones and in **Android Auto**.
+- **Themes and voices are packs, not code.** A new theme or voice is added by dropping in a folder, without touching app logic.
+- Voice guidance that sounds like a **performed character**, not a robot.
+- Every push builds the app in CI. Every push to `main` publishes a release that installed phones pick up automatically.
+
+### Non-goals (for now)
+- iOS and CarPlay (planned later; keep core logic free of Android-only assumptions where cheap).
+- Play Store distribution. The app is sideloaded for personal use.
+- Accounts, cloud sync, social features.
+
+### Content rules (hard rules)
+- **Themes are original.** They may evoke a genre ("90s west-coast sandbox", "cyberpunk") but must not copy a specific game's map art, logos, fonts, character names or UI.
+- **Voices are original.** No clones of real people (voice actors included) without their documented consent. No downloaded "character voice models" (RVC etc.) of existing characters. Allowed voice sources: a model's built-in voices, voices designed from a text description, and recordings of the owner or people who gave consent.
+
+## 2. Platform and stack
+
+| Area | Choice | Why |
+|---|---|---|
+| Language / UI | Kotlin, Jetpack Compose | Native Android; Android Auto needs native code anyway |
+| Min / target SDK | minSdk 26 (Android 8), target latest stable | Matches Game Maps IRL's minimum |
+| Map rendering | MapLibre Native Android | Open source, vector tiles, runtime styling, renders on Android Auto surfaces |
+| Map tiles | OpenFreeMap (OpenMapTiles schema), no API key | Free; all theme styles target the OpenMapTiles schema |
+| Search / geocoding | Photon (komoot), Nominatim as fallback | Free, autocomplete-friendly |
+| Routing | Valhalla (public FOSSGIS server first, self-host option) | Turn-by-turn maneuvers, lanes, multiple modes |
+| Location | Fused Location Provider | Battery and accuracy |
+| Storage | Room (saved places, stats, fog of war), DataStore (settings) | |
+| DI | Hilt | |
+| Networking | OkHttp + Retrofit + kotlinx.serialization | |
+| Background work | WorkManager | Update checks, downloads |
+| Android Auto | androidx.car.app (Car App Library), NavigationTemplate | Required for navigation apps in the car |
+| Build | Gradle Kotlin DSL, version catalog, build cache + configuration cache on | |
+| CI/CD | GitHub Actions + GitHub Releases | |
+| Voice generation | Python tool in `tools/voicegen`, runs on the owner's PC (NVIDIA GPU) | Voices are pre-generated, never generated while driving |
+
+Free public servers have fair-use limits. All endpoints are configurable so a self-hosted Valhalla/Photon/tile server can be swapped in later.
+
+## 3. Architecture
+
+Gradle modules:
+
+```
+:app                 Phone UI (Compose), navigation graph, DI setup
+:car                 Android Auto session, screens, map surface renderer
+:core:model          Shared data types (Route, Maneuver, Place, GuidanceEvent...)
+:core:map            MapLibre wrapper, style loading, markers, route line, camera modes
+:core:themes         Theme pack registry, loader, validator
+:core:voice          Voice pack registry, loader, validator, phrase picker, audio player
+:core:nav            Routing client, guidance engine, off-route detection, rerouting
+:core:search         Search client, recent searches
+:core:location       Location provider, mock-location support for tests
+:core:data           Room DB, DataStore, repositories
+:core:update         GitHub release checker, downloader, installer
+:feature:game        XP, levels, achievements, fog of war, heat meter, missions
+tools/voicegen       Python voice pack pipeline (not part of the APK)
+```
+
+Rules:
+- `:core:*` modules do not depend on `:app` or `:car`. Phone and car UIs share the same core.
+- The guidance engine emits **GuidanceEvents** (`TURN_LEFT at 200 m`, `ARRIVED`, `REROUTING`...). It knows nothing about voices or themes. `:core:voice` turns events into audio; the UI turns them into banners.
+- Theme and voice logic is data driven. Code must not contain `if (theme == "frontier")`.
+
+## 4. Features
+
+### Phase 1 — Core map (parity foundation)
+- Map with pan, zoom, rotate, tilt. Follow mode and recenter button.
+- Theme picker with live switching. Ships with at least 3 built-in themes.
+- Player marker per theme, rotates with heading/bearing.
+- Search with autocomplete, recent searches, tap-on-map reverse geocode.
+- Place sheet: name, address, category, coordinates, actions (route, save, share).
+- Route A → B, driving / walking / cycling, route alternatives, route line styled by theme.
+- Saved places ("fast travel points"): Home, Work, custom, with icons.
+- Settings: units (metric / imperial), default theme, default voice, map language.
+- Auto-update (see §8).
+
+### Phase 2 — Navigation and voices
+- Turn-by-turn guidance with banner, next-maneuver preview, lane guidance where data exists.
+- Live ETA, remaining distance, arrival time.
+- Off-route detection and automatic rerouting.
+- Voice guidance from voice packs. Voice can follow the theme or be chosen separately.
+- Driving HUD mode: full-screen minimap style, speed, speed limit (OSM data when available).
+- Audio focus: ducks music, routes to car speakers (`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`).
+- Keep screen on and foreground service while navigating.
+
+### Phase 2b — Game layer (all optional, toggles in settings)
+- **Objective Complete** banner and sound on arrival.
+- **Fog of war**: roads never driven stay darkened; driven road segments are revealed and stored locally.
+- **XP and levels** for distance and new roads; **achievements**.
+- **Heat meter**: rises when over the speed limit; speed camera warnings from OSM data.
+- **Missions**: multi-stop trips shown as an objective checklist.
+- **Day/night cycle**: theme variant follows sunrise/sunset.
+- **Pause-menu map**: full map screen styled like a game menu with legend.
+- Character chatter: rare idle lines on long straight roads (rate-limited, can be disabled).
+
+### Phase 3 — Car and offline
+- Android Auto: map surface with the active theme, NavigationTemplate, search, saved places, voice guidance through the car.
+- Offline region download (tiles), offline search of saved places. Offline routing is a stretch goal.
+- Downloadable extra theme and voice packs from GitHub Releases.
+
+### Later
+- iOS + CarPlay (needs a Mac, a paid Apple developer account and Apple's CarPlay navigation entitlement).
+- Transit directions.
+
+## 5. Theme system
+
+A theme is a folder. Built-in themes live in `app/src/main/assets/themes/<id>/`. Downloaded themes go to app storage, same layout.
+
+```
+themes/<id>/
+  theme.json        manifest (below)
+  style.json        MapLibre style, OpenMapTiles schema, may use asset:// URLs
+  sprites/          sprite sheet (png + json, @1x and @2x)
+  glyphs/           optional custom fonts as PBF glyph ranges
+  markers/          player.png (or .svg converted), waypoint.png, saved-place icons
+  sounds/           ui_click.ogg, objective_complete.ogg, reroute.ogg ...
+  preview.png       picker thumbnail
+```
+
+`theme.json`:
+
+```json
+{
+  "schema": 1,
+  "id": "neon-grid",
+  "name": "Neon Grid",
+  "version": "1.0.0",
+  "description": "Glowing lines on a black city.",
+  "style": "style.json",
+  "variants": { "day": "style.json", "night": "style-night.json" },
+  "player": { "icon": "markers/player.png", "size_dp": 36, "rotates": true },
+  "route": { "color": "#00E5FF", "casing": "#003844", "width_dp": 7, "dash": null, "glow": true },
+  "hud": { "font": "glyphs/Orbitron", "primary": "#00E5FF", "accent": "#FF2BD6", "background": "#CC05060A" },
+  "sounds": { "objective_complete": "sounds/objective_complete.ogg" },
+  "defaultVoice": "netrunner",
+  "minAppVersion": 1
+}
+```
+
+- The loader validates every manifest (required keys, files exist, colors parse) and skips broken packs with a log line instead of crashing.
+- A unit test loads and validates every built-in theme.
+- Built-in launch themes (original): **Street City** (90s west-coast sandbox), **Frontier** (parchment western), **Neon Grid** (cyberpunk), **Blockworld** (voxel sandbox), **Retro 8-bit** (pixel), **Tactical Ops** (military radar), **Fantasy Realm** (hand-drawn RPG). Phase 1 needs any 3.
+
+## 6. Voice system
+
+### 6.1 Principle: performed, pre-rendered audio
+Robotic guidance comes from generating flat sentences live. This app never does that. Every line is generated ahead of time on a PC, checked, and shipped as audio files. While driving, the app only picks and plays clips.
+
+### 6.2 Voice pack format
+
+```
+voices/<id>/
+  voice.json
+  clips/*.ogg       Opus, 48 kHz mono, ~32 kbps, loudness-normalized
+  preview.ogg
+  SOURCE.md         where the voice identity came from (built-in voice / designed / consenting person)
+```
+
+`voice.json` maps events to clip variants:
+
+```json
+{
+  "schema": 1,
+  "id": "outlaw",
+  "name": "The Outlaw",
+  "theme": "frontier",
+  "units": ["metric", "imperial"],
+  "lines": {
+    "turn_left": {
+      "in": { "200m": ["tl_200m_a.ogg", "tl_200m_b.ogg"], "500m": ["tl_500m_a.ogg"] },
+      "now": ["tl_now_a.ogg", "tl_now_b.ogg", "tl_now_c.ogg"]
+    },
+    "arrive": { "now": ["arrive_a.ogg", "arrive_b.ogg"] },
+    "reroute": { "now": ["reroute_a.ogg", "reroute_b.ogg"] }
+  },
+  "fallbackVoice": "system-tts"
+}
+```
+
+- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
+- **Distance buckets**: metric 50, 100, 200, 300, 500, 800 m, 1, 1.5, 2, 3, 5 km. Imperial 100, 300, 500, 1000 ft, ¼, ½, ¾, 1, 2, 3, 5 mi. The guidance engine snaps to the nearest bucket.
+- **Whole sentences, no stitching**: every (maneuver × distance) combination is rendered as one complete sentence, so intonation is natural. Stitching (`distance clip + maneuver clip`) is only a fallback for missing combinations.
+- **Variants**: 2–5 per line. The picker never plays the same variant twice in a row.
+- **Street names** are not spoken by character voices (it sounds more natural). Optional setting: a quiet neutral system TTS reads them.
+- A unit test validates every built-in voice pack: every required event has at least one clip, and every referenced file exists.
+
+### 6.3 Generation pipeline (`tools/voicegen`, Python)
+1. **Character bible** (`characters/<id>/character.yaml`): personality, speech style, slang, pace, energy, voice description.
+2. **Script** (`characters/<id>/script.yaml`): every event × distance written in character, several variants each, with emotion/style hints. Lines are short (under ~3 s).
+3. **Voice identity**: from a model's built-in speaker, a voice designed from a text description, or a consenting person's recording. Documented in `SOURCE.md`.
+4. **Generate** 4–8 takes per line through a model adapter (one adapter per TTS model, same interface).
+5. **Auto-QA** for each take:
+   - Whisper transcription must match the script text (word error rate 0 after normalization).
+   - Speaker similarity to the reference voice above a threshold (ECAPA embeddings).
+   - Naturalness score (UTMOS or similar), duration limits, no clipping, no long silences.
+   - Best take wins.
+6. **Human review**: a small CLI plays the winners; approve, or regenerate with different settings.
+7. **Post-processing**: trim, de-click, add a short breath where natural, loudness-normalize to −16 LUFS, theme FX chain (radio band-pass for Tactical Ops, light bit-crush for Retro, subtle room tone for others), encode Opus.
+8. **Package** to the voice pack format; built-in packs are copied into app assets, extra packs are zipped for Releases.
+
+### 6.4 Model choice
+Open TTS rankings change month to month, so the pipeline is model-agnostic and the choice is made by a **blind listening bake-off** on the same 20 lines per character, re-run when a new model appears.
+
+Shortlist (Dec 2026), checked for local use on an NVIDIA GPU:
+- **Higgs Audio V3**: top of the open-weight blind-test rankings. Non-commercial license: fine for personal use only.
+- **IndexTTS2**: explicit emotion control and duration control (good for fitting lines to timing).
+- **Fish Audio S2 Pro**, **Step Audio EditX** (can edit emotion/style of an existing clip), **Breeze TTS 2**: newer high-ranking candidates to include in the bake-off.
+- **Chatterbox**: MIT license, emotion-exaggeration control; marked retired research since Aug 2026 but still usable.
+- **Kokoro**: fast, small, less expressive. Used for the neutral fallback voice.
+
+If the app is ever distributed beyond personal use, every model license must be re-checked.
+
+### 6.5 Launch characters (original)
+| Voice id | Character | Default theme |
+|---|---|---|
+| hustler | Laid-back, cocky street hustler | Street City |
+| outlaw | Gravelly old outlaw | Frontier |
+| netrunner | Calm, slightly glitchy AI | Neon Grid |
+| builder | Cheerful, goofy builder | Blockworld |
+| arcade | Hyped 8-bit announcer | Retro 8-bit |
+| sergeant | Strict radio drill sergeant | Tactical Ops |
+| sage | Dramatic wizard narrator | Fantasy Realm |
+| neutral | Plain clear guide | any |
+
+## 7. Navigation engine (`:core:nav`)
+- Requests routes from Valhalla with costing per mode, returns alternatives, maneuvers, lanes, speed limits when present.
+- Map-matches the GPS position to the route (snap within tolerance).
+- Announces each maneuver at bucketed distances scaled by speed (e.g. highway: 2 km, 500 m, now; city: 300 m, 100 m, now).
+- Off-route when the position is more than ~40 m from the route for more than ~5 s (tunable); then plays `reroute` and requests a new route from the current position and heading.
+- Recomputes ETA continuously.
+- Fully testable with recorded GPS traces (GPX) and recorded Valhalla responses; no network needed in tests.
+
+## 8. Auto-update
+- Each push to `main` publishes a GitHub Release `vX.Y.Z` with `app-release.apk` and `update.json`:
+  `{ "versionCode": 42, "versionName": "0.1.42", "sha256": "...", "notes": "...", "minSupportedVersionCode": 1 }`
+- The app checks the latest release on launch and every 6 hours (WorkManager, network required).
+- If `versionCode` is newer: show an in-app banner and a notification. Optional setting: auto-download on Wi-Fi.
+- Download to app cache, verify SHA-256, install with `PackageInstaller`. Android shows its own confirm dialog; silent installs are not possible for sideloaded apps.
+- Needs `REQUEST_INSTALL_PACKAGES` and a one-time "Install unknown apps" permission for this app.
+- Never interrupts active navigation; it waits until the trip ends.
+- Release APKs are always signed with the **same keystore** (stored in GitHub Secrets). A different key means Android refuses the update. The keystore must be backed up outside GitHub.
+- The update source (`owner/repo`) is a build config value. Unauthenticated GitHub API calls need the releases to be in a **public** repo (see Open decisions).
+
+## 9. Versioning and CI/CD
+- `version.properties` holds `VERSION_MAJOR` and `VERSION_MINOR`, changed by hand for big milestones.
+- CI sets the patch number and `versionCode` automatically from the workflow run number:
+  `versionName = MAJOR.MINOR.<run>`, `versionCode = <run>`. Nobody edits versionCode by hand.
+  The workflow file must not be renamed (that resets the run counter).
+- Local builds get `versionCode 1` and `versionName MAJOR.MINOR.0-local`.
+- **Every push, any branch**: lint, unit tests, assemble debug + release APK, upload as workflow artifact.
+- **Push to `main`**: also emulator instrumented tests, then publish the GitHub Release that phones auto-update to.
+- **Caching**: `gradle/actions/setup-gradle` (dependency + build cache), Gradle build cache and configuration cache enabled in `gradle.properties`, AVD snapshot cache for the emulator job.
+- Signing secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+## 10. Testing strategy
+"Done" means tested. CI must be green before anything reaches `main`.
+
+| Layer | Tools | What |
+|---|---|---|
+| Unit (JVM) | JUnit5, Turbine, MockK | Guidance engine against GPX traces, off-route/reroute, distance bucketing, route parsing from fixtures, ETA |
+| Packs | JUnit | Every built-in theme and voice pack loads and validates |
+| Network clients | MockWebServer | Search, routing, update checker (newer / same / older / corrupt download / bad hash) |
+| Data | Room in-memory | Saved places, fog of war, XP |
+| UI | Compose UI tests + Robolectric | Search flow, theme picker, place sheet, nav banner |
+| Screenshots | Roborazzi | Each theme's HUD and key screens; diffs reviewed on change |
+| Instrumented | Emulator in CI | App launch smoke, map renders per theme, simulated drive with mock locations end to end |
+| Android Auto | `androidx.car.app:app-testing` | Screens/templates unit tests; manual check on the Desktop Head Unit (DHU) before Phase 3 sign-off |
+| Voicegen | pytest | Script covers all events × buckets, packager output matches schema |
+| Manual | Checklist in PROGRESS.md | Real drive with each new voice/theme before marking a phase done |
+
+## 11. Permissions and privacy
+- Location (fine, background only while navigating via foreground service), notifications, `REQUEST_INSTALL_PACKAGES`, internet, foreground service.
+- All personal data (saved places, history, fog of war, stats) stays on the device. No analytics.
+- Search and routing requests go to the configured servers; nothing else leaves the phone.
+
+## 12. Open decisions
+- Final app name and `applicationId` (must be fixed before the first release; changing it later breaks updates).
+- Public repo, or private code repo + public releases repo, for auto-update.
+- Self-host Valhalla/Photon later if public servers are too slow or rate-limited.

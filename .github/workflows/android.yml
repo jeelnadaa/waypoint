@@ -1,0 +1,239 @@
+# Build, test and release the Android app.
+# DO NOT RENAME THIS FILE: versionCode comes from this workflow's run number (see SPEC.md §9).
+#
+# Every push (any branch): lint + unit tests + debug/release APKs, uploaded as artifacts.
+# Push to main:            also emulator tests, then a GitHub Release that installed apps auto-update to.
+# Until the Android project exists (no gradlew), build steps are skipped with a notice.
+
+name: Android CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  # Never cancel a main build halfway through a release.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '17'
+  EMULATOR_API: '34'
+
+jobs:
+  build:
+    name: Build, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      has_app: ${{ steps.detect.outputs.has_app }}
+      version_code: ${{ steps.version.outputs.code }}
+      version_name: ${{ steps.version.outputs.name }}
+    env:
+      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Detect Android project
+        id: detect
+        run: |
+          if [ -f gradlew ] && { [ -f settings.gradle.kts ] || [ -f settings.gradle ]; }; then
+            echo "has_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_app=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Android project yet (gradlew not found). Skipping build steps."
+          fi
+
+      - name: Compute version
+        id: version
+        run: |
+          major=$(grep -E '^VERSION_MAJOR=' version.properties | cut -d= -f2 | tr -d '[:space:]')
+          minor=$(grep -E '^VERSION_MINOR=' version.properties | cut -d= -f2 | tr -d '[:space:]')
+          code=${{ github.run_number }}
+          name="${major}.${minor}.${code}"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Version: $name (code $code)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-java@v6
+        if: steps.detect.outputs.has_app == 'true'
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.detect.outputs.has_app == 'true'
+        with:
+          # Open-source cache provider (MIT), works for private and public repos.
+          cache-provider: basic
+          # Only main writes the cache; branches read it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Decode release keystore
+        if: steps.detect.outputs.has_app == 'true' && env.HAS_SIGNING == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Lint, unit tests, assemble
+        if: steps.detect.outputs.has_app == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew --build-cache --stacktrace
+          lint testDebugUnitTest assembleDebug assembleRelease
+          -PversionCode=${{ steps.version.outputs.code }}
+          -PversionName=${{ steps.version.outputs.name }}
+
+      - name: Collect APKs
+        if: steps.detect.outputs.has_app == 'true'
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*.apk dist/ 2>/dev/null || true
+          # A signed release build is named app-release.apk; unsigned is app-release-unsigned.apk.
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk dist/app-release.apk
+          else
+            echo "::warning::Release APK is not signed (signing secrets missing). It cannot be published."
+          fi
+          ls -la dist
+
+      - uses: actions/upload-artifact@v7
+        if: steps.detect.outputs.has_app == 'true'
+        with:
+          name: apks-${{ steps.version.outputs.name }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.detect.outputs.has_app == 'true'
+        with:
+          name: reports-build-${{ steps.version.outputs.name }}
+          path: '**/build/reports/**'
+          if-no-files-found: ignore
+
+  instrumented:
+    name: Emulator tests
+    needs: build
+    if: needs.build.outputs.has_app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: AVD cache
+        uses: actions/cache@v6
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.EMULATOR_API }}-google_apis-x86_64
+
+      - name: Create AVD snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Run instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.EMULATOR_API }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./gradlew --build-cache --stacktrace connectedDebugAndroidTest -PversionCode=${{ needs.build.outputs.version_code }} -PversionName=${{ needs.build.outputs.version_name }}
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-instrumented-${{ needs.build.outputs.version_name }}
+          path: '**/build/reports/androidTests/**'
+          if-no-files-found: ignore
+
+  release:
+    name: Publish GitHub Release
+    needs: [build, instrumented]
+    if: needs.build.outputs.has_app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks-${{ needs.build.outputs.version_name }}
+          path: dist
+
+      - name: Write update.json
+        env:
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ ! -f dist/app-release.apk ]; then
+            echo "::error::No signed dist/app-release.apk. Add the ANDROID_* signing secrets (SPEC.md §9)."
+            exit 1
+          fi
+          sha=$(sha256sum dist/app-release.apk | cut -d' ' -f1)
+          jq -n \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg versionName "$VERSION_NAME" \
+            --arg sha256 "$sha" \
+            --arg notes "$COMMIT_MESSAGE" \
+            '{versionCode: $versionCode, versionName: $versionName, sha256: $sha256, notes: $notes, minSupportedVersionCode: 1}' \
+            > dist/update.json
+          cat dist/update.json
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          tag="v$VERSION_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists (re-run). Nothing to do."
+            exit 0
+          fi
+          gh release create "$tag" dist/app-release.apk dist/update.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --notes "$COMMIT_MESSAGE" \
+            --latest

@@ -1,0 +1,37 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+dist/
+
+# Signing (never commit)
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python (tools/voicegen)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+tools/voicegen/output/
+tools/voicegen/cache/
+tools/voicegen/models/
+
+# Claude Code local settings
+.claude/settings.local.json
