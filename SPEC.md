@@ -144,6 +144,9 @@ The player arrow always points where the phone is facing, also when standing sti
 
 ### Phase 3 — Car and offline
 - Android Auto: map surface with the active theme, NavigationTemplate, search, saved places, voice guidance through the car.
+  - Built (2026-12-21): `:car` module, Car App Library 1.8, `minCarApiLevel` 7 (Android Auto 11+). Screens: home/navigation (NavigationTemplate: Search + saved places while browsing; next turn, distance, ETA, mute and End while navigating; themed "rerouting" and "arrived" messages), search (SearchTemplate), saved places and route preview (MapWithContentTemplate + list; tapping a route starts it). The map is the phone's own MapLibre composable drawn on the car surface through a private VirtualDisplay + Presentation, so every world looks the same in the car; pan (Action.PAN, touchpad), pinch and zoom buttons. The car reaches the app only through a `CarHost` interface (phone and car share one navigation session, mute and world); trips started in the car show on the phone and the other way round. NavigationManager gets `navigationStarted/updateTrip/navigationEnded` (instrument cluster, stops other nav apps). Release builds accept only Google's Android Auto hosts; debug builds accept any host (Desktop Head Unit).
+  - Sideloaded apps appear in Android Auto only after the owner enables **Unknown sources** in Android Auto's developer settings.
+  - Deferred: "navigate to" intents from the Assistant/other apps (`CarContext.ACTION_NAVIGATE`), lane guidance, multi-stop planning in the car (stops are planned on the phone).
 - Offline routing (on-device routing data) and offline search beyond saved places.
 - Downloadable extra theme and voice packs from GitHub Releases.
 
