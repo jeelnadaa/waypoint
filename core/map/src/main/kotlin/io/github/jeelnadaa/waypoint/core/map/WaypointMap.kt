@@ -1,0 +1,222 @@
+package io.github.jeelnadaa.waypoint.core.map
+
+import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import kotlin.coroutines.resume
+import kotlin.math.exp
+import kotlin.math.max
+
+/**
+ * The map. The style (land, roads, labels) comes from the theme pack; the route, markers and the
+ * player arrow are drawn on top by [MapOverlays]. The arrow animates every frame toward the latest
+ * position and heading, so turning the phone moves it smoothly even when standing still.
+ */
+@SuppressLint("ClickableViewAccessibility")
+@Composable
+fun WaypointMap(
+    styleUri: String,
+    colors: MapOverlayColors,
+    player: PlayerMarker?,
+    routes: List<MapRoute>,
+    markers: List<MapMarker>,
+    follow: FollowMode,
+    cameraRequest: CameraRequest?,
+    initialCenter: GeoPoint?,
+    initialZoom: Double,
+    contentPadding: PaddingValues,
+    onMapClick: (GeoPoint) -> Unit,
+    onMapLongClick: (GeoPoint) -> Unit,
+    onCameraIdle: (VisibleArea) -> Unit,
+    onUserGesture: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val mapView = remember {
+        MapView(context).apply {
+            onCreate(null)
+            contentDescription = "Map"
+        }
+    }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var overlays by remember { mutableStateOf<MapOverlays?>(null) }
+    val currentPlayer by rememberUpdatedState(player)
+    val currentFollow by rememberUpdatedState(follow)
+    val onClick by rememberUpdatedState(onMapClick)
+    val onLongClick by rememberUpdatedState(onMapLongClick)
+    val onIdle by rememberUpdatedState(onCameraIdle)
+    val onGesture by rememberUpdatedState(onUserGesture)
+
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onDestroy()
+        }
+    }
+
+    AndroidView(factory = { mapView }, modifier = modifier)
+
+    LaunchedEffect(mapView) {
+        val m = suspendCancellableCoroutine { cont -> mapView.getMapAsync { cont.resume(it) } }
+        m.uiSettings.apply {
+            isCompassEnabled = false
+            isLogoEnabled = false
+            isAttributionEnabled = true
+            isRotateGesturesEnabled = true
+            isTiltGesturesEnabled = true
+        }
+        val start = initialCenter ?: GeoPoint(20.0, 0.0)
+        m.moveCamera(CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (initialCenter == null) 2.0 else initialZoom).build(),
+        ))
+        m.addOnMapClickListener { onClick(GeoPoint(it.latitude, it.longitude.wrapLon())); false }
+        m.addOnMapLongClickListener { onLongClick(GeoPoint(it.latitude, it.longitude.wrapLon())); true }
+        m.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onGesture()
+        }
+        m.addOnCameraIdleListener {
+            val pos = m.cameraPosition
+            val target = pos.target ?: return@addOnCameraIdleListener
+            val b = m.projection.visibleRegion.latLngBounds
+            onIdle(VisibleArea(GeoPoint(target.latitude, target.longitude.wrapLon()), pos.zoom,
+                b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast))
+        }
+        map = m
+    }
+
+    LaunchedEffect(map, contentPadding) {
+        val m = map ?: return@LaunchedEffect
+        with(density) {
+            val l = contentPadding.calculateStartPadding(layoutDirection).roundToPx()
+            val t = contentPadding.calculateTopPadding().roundToPx()
+            val r = contentPadding.calculateEndPadding(layoutDirection).roundToPx()
+            val b = contentPadding.calculateBottomPadding().roundToPx()
+            m.setPadding(l, t, r, b)
+            m.uiSettings.setAttributionMargins(l + 12, 0, 0, b + 8)
+        }
+    }
+
+    LaunchedEffect(map, styleUri, colors) {
+        val m = map ?: return@LaunchedEffect
+        overlays = null
+        val style = suspendCancellableCoroutine<Style> { cont -> m.setStyle(Style.Builder().fromUri(styleUri)) { cont.resume(it) } }
+        overlays = MapOverlays(style, colors, density.density)
+    }
+
+    LaunchedEffect(overlays, routes) { overlays?.setRoutes(routes) }
+    LaunchedEffect(overlays, markers) { overlays?.setMarkers(markers) }
+
+    LaunchedEffect(map, cameraRequest?.token) {
+        val m = map ?: return@LaunchedEffect
+        when (val r = cameraRequest) {
+            is CameraRequest.Center -> m.animateCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder().target(LatLng(r.point.lat, r.point.lon)).zoom(r.zoom ?: max(m.cameraPosition.zoom, 15.0)).build(),
+                ), 600,
+            )
+            is CameraRequest.Fit -> if (r.points.size >= 2) {
+                val bounds = LatLngBounds.Builder().includes(r.points.map { LatLng(it.lat, it.lon) }).build()
+                val pad = (48 * density.density).toInt()
+                m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad), 700)
+            } else if (r.points.size == 1) {
+                m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(r.points[0].lat, r.points[0].lon), 15.0), 600)
+            }
+            null -> Unit
+        }
+    }
+
+    // Player arrow: animate toward the latest target on every frame until it settles.
+    LaunchedEffect(overlays, map) {
+        val o = overlays ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        var shownPoint: GeoPoint? = null
+        var shownHeading = 0.0
+        var lastFrame = 0L
+        snapshotFlow { currentPlayer to currentFollow }.collectLatest { (target, followMode) ->
+            if (target == null) {
+                o.setPlayer(null)
+                return@collectLatest
+            }
+            val from = shownPoint ?: target.point
+            val jump = Geo.distance(from, target.point) > 250
+            val startPoint = if (jump) target.point else from
+            var t = 0f
+            lastFrame = 0L
+            while (true) {
+                val now = withFrameNanos { it }
+                val dt = if (lastFrame == 0L) 0.016 else ((now - lastFrame) / 1e9).coerceIn(0.0, 0.1)
+                lastFrame = now
+                t = (t + (dt / POSITION_GLIDE_S).toFloat()).coerceAtMost(1f)
+                val p = GeoPoint(
+                    startPoint.lat + (target.point.lat - startPoint.lat) * t,
+                    startPoint.lon + (target.point.lon - startPoint.lon) * t,
+                )
+                val k = 1 - exp(-dt / HEADING_TIME_CONSTANT_S)
+                shownHeading = Geo.normalizeDegrees(shownHeading + k * Geo.angleDelta(shownHeading, target.headingDeg))
+                shownPoint = p
+                o.setPlayer(PlayerMarker(p, target.accuracyMeters, shownHeading, target.coneWidthDeg))
+                if (followMode != FollowMode.NONE) {
+                    val builder = CameraPosition.Builder().target(LatLng(p.lat, p.lon))
+                    if (followMode == FollowMode.HEADING_UP) builder.bearing(shownHeading).tilt(45.0)
+                    m.moveCamera(CameraUpdateFactory.newCameraPosition(builder.build()))
+                }
+                val settled = t >= 1f && kotlin.math.abs(Geo.angleDelta(shownHeading, target.headingDeg)) < 0.3
+                if (settled) break
+            }
+        }
+    }
+}
+
+private const val POSITION_GLIDE_S = 0.9
+private const val HEADING_TIME_CONSTANT_S = 0.12
+
+private fun Double.wrapLon(): Double {
+    var l = this
+    while (l > 180) l -= 360
+    while (l < -180) l += 360
+    return l
+}
+

@@ -1,0 +1,37 @@
+package io.github.jeelnadaa.waypoint.core.map
+
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+
+/** What the player arrow should show. */
+data class PlayerMarker(
+    val point: GeoPoint,
+    val accuracyMeters: Float,
+    val headingDeg: Double,
+    val coneWidthDeg: Double,
+)
+
+data class MapRoute(val points: List<GeoPoint>, val primary: Boolean)
+
+enum class MarkerKind { DESTINATION, STOP, SAVED, SELECTED }
+
+data class MapMarker(val id: String, val point: GeoPoint, val kind: MarkerKind, val label: String = "")
+
+enum class FollowMode { NONE, FOLLOW, HEADING_UP }
+
+/** A one-off camera move. A new [token] triggers it again even with the same target. */
+sealed class CameraRequest(val token: Long) {
+    class Center(val point: GeoPoint, val zoom: Double?, token: Long) : CameraRequest(token)
+    class Fit(val points: List<GeoPoint>, token: Long) : CameraRequest(token)
+}
+
+data class VisibleArea(val center: GeoPoint, val zoom: Double, val south: Double, val west: Double, val north: Double, val east: Double)
+
+/** Runtime colours for things the app draws on top of the style. */
+data class MapOverlayColors(
+    val route: Int,
+    val routeCasing: Int,
+    val routeAlt: Int,
+    val player: Int,
+    val playerStroke: Int,
+    val routeDash: List<Float>?,
+)

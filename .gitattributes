@@ -8,3 +8,7 @@ gradlew text eol=lf
 *.wav binary
 *.jar binary
 *.pbf binary
+*.json text eol=lf
+*.py text eol=lf
+*.ttf binary
+*.woff2 binary

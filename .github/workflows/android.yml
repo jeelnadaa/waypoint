@@ -23,8 +23,9 @@ permissions:
   contents: read
 
 env:
-  JAVA_VERSION: '17'
-  EMULATOR_API: '34'
+  JAVA_VERSION: '21'
+  EMULATOR_API: '35'
+  EMULATOR_PROFILE: pixel_8
 
 jobs:
   build:
@@ -74,6 +75,18 @@ jobs:
           cache-provider: basic
           # Only main writes the cache; branches read it.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Satoshi is downloaded at build time (its license forbids committing it); cache the download.
+      - name: Font cache
+        if: steps.detect.outputs.has_app == 'true'
+        uses: actions/cache@v6
+        with:
+          path: .fonts-cache
+          key: fonts-satoshi-v1
+
+      - name: Theme styles are up to date
+        if: steps.detect.outputs.has_app == 'true'
+        run: python3 tools/themegen/generate.py --check
 
       - name: Decode release keystore
         if: steps.detect.outputs.has_app == 'true' && env.HAS_SIGNING == 'true'
@@ -147,6 +160,12 @@ jobs:
           cache-provider: basic
           cache-read-only: true
 
+      - name: Font cache
+        uses: actions/cache@v6
+        with:
+          path: .fonts-cache
+          key: fonts-satoshi-v1
+
       - name: AVD cache
         uses: actions/cache@v6
         id: avd-cache
@@ -154,7 +173,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.EMULATOR_API }}-google_apis-x86_64
+          key: avd-${{ env.EMULATOR_API }}-google_apis-x86_64-${{ env.EMULATOR_PROFILE }}
 
       - name: Create AVD snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -163,6 +182,7 @@ jobs:
           api-level: ${{ env.EMULATOR_API }}
           target: google_apis
           arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -174,6 +194,7 @@ jobs:
           api-level: ${{ env.EMULATOR_API }}
           target: google_apis
           arch: x86_64
+          profile: ${{ env.EMULATOR_PROFILE }}
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true

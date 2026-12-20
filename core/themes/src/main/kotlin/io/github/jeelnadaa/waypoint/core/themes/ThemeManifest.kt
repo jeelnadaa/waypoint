@@ -1,0 +1,79 @@
+package io.github.jeelnadaa.waypoint.core.themes
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+/** theme.json, schema 1 (SPEC.md §5). */
+@Serializable
+data class ThemeManifest(
+    val schema: Int,
+    val id: String,
+    val name: String,
+    val version: String,
+    val description: String = "",
+    val style: String = "style.json",
+    val fonts: ThemeFonts,
+    val displayScale: Float = 1f,
+    val ui: UiTokens,
+    val map: MapTokens,
+    val lexicon: Map<String, JsonElement> = emptyMap(),
+    val defaultVoice: String? = null,
+    val minAppVersion: Int = 1,
+) {
+    companion object {
+        const val SUPPORTED_SCHEMA = 1
+        private val json = Json { ignoreUnknownKeys = true }
+        fun parse(text: String): ThemeManifest = json.decodeFromString(serializer(), text)
+    }
+}
+
+@Serializable
+data class ThemeFonts(val display: String, val displayBold: String? = null, val mono: String? = null)
+
+@Serializable
+data class UiTokens(
+    val dark: Boolean,
+    val surface: String,
+    val surface2: String,
+    val onSurface: String,
+    val onSurfaceDim: String,
+    val accent: String,
+    val onAccent: String,
+    val line: String,
+    val border: String,
+    val borderWidth: Float = 1f,
+    val radius: Float = 8f,
+)
+
+@Serializable
+data class MapTokens(
+    val land: String,
+    val water: String,
+    val park: String,
+    val building: String,
+    val roadMinor: String,
+    val roadMajor: String,
+    val highway: String,
+    val highwayCasing: String,
+    val label: String,
+    val labelHalo: String,
+    val route: String,
+    val routeCasing: String,
+    val routeAlt: String,
+    val player: String,
+    val playerStroke: String,
+    val minorDash: List<Float>? = null,
+    val routeDash: List<Float>? = null,
+)
+
+object ThemeColor {
+    /** Parses #RRGGBB or #AARRGGBB into an ARGB int. */
+    fun parse(hex: String): Int {
+        require(hex.startsWith("#") && (hex.length == 7 || hex.length == 9)) { "bad colour '$hex'" }
+        val v = hex.substring(1).toLong(16)
+        return if (hex.length == 7) (0xFF000000 or v).toInt() else v.toInt()
+    }
+
+    fun isValid(hex: String) = runCatching { parse(hex) }.isSuccess
+}

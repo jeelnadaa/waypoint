@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "tactical",
+  "name": "Tactical Ops",
+  "version": "1.0.0",
+  "description": "Military radar. Amber objectives on a green tactical grid.",
+  "style": "style.json",
+  "fonts": { "display": "fonts/display.ttf", "displayBold": "fonts/display_bold.ttf", "mono": "fonts/mono.ttf" },
+  "displayScale": 1.0,
+  "ui": {
+    "dark": true,
+    "surface": "#0B120E", "surface2": "#16241C", "onSurface": "#E3F5E9", "onSurfaceDim": "#93B5A0",
+    "accent": "#FFB020", "onAccent": "#1A1000", "line": "#24392C", "border": "#2A4434",
+    "borderWidth": 1, "radius": 8
+  },
+  "map": {
+    "land": "#0E1712", "water": "#0A2230", "park": "#12281B", "building": "#14231A",
+    "roadMinor": "#1C3326", "roadMajor": "#2E5A3E", "highway": "#4F8E64", "highwayCasing": "#08100B",
+    "label": "#7FBF95", "labelHalo": "#0E1712",
+    "route": "#FFB020", "routeCasing": "#3A2600", "routeAlt": "#8FA89A",
+    "player": "#FFB020", "playerStroke": "#0B0F0D"
+  },
+  "lexicon": {
+    "saved_places": { "one": "Waypoint", "other": "Waypoints" },
+    "home": "HQ", "work": "Ops Center", "destination": "Objective", "stop": "Checkpoint",
+    "start_navigation": "Move out", "arrived": "Objective complete", "search_hint": "Locate target",
+    "rerouting": "Re-tasking", "xp": "Rank"
+  },
+  "defaultVoice": "sergeant",
+  "minAppVersion": 1
+}

@@ -2,20 +2,23 @@
 
 Keep this file current at the end of every task (see AGENTS.md §2).
 
-**Current phase:** 0 — Project setup
+**Current phase:** 1 — Core map (built; waiting for first CI release and a real-device check)
 **Latest release:** none yet
 
 ## In progress
-- Nothing. Setup and design v1 are done; next is the Android scaffold.
+- First push of Phase 1 to `main`: CI builds, runs emulator tests (Pixel 8 profile) and publishes the first release.
 
 ## Next
-1. Scaffold the Android project (modules from SPEC.md §3, version catalog, `gradle.properties` with build + configuration cache, signing config from env vars, version from `-PversionCode`/`-PversionName`).
-2. First green CI run on `main` and first release `v0.1.x`.
-3. Phase 1 features (SPEC.md §4).
+1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
+2. Decide where to self-host Valhalla (owner's Oracle instance; needs the region to cover).
+3. Phase 1.5: baseline profile + macrobenchmark startup/frame tests (SPEC.md §13).
+4. Phase 2: turn-by-turn guidance and voices.
 
 ## Done
 - 2026-12-20 — Wrote SPEC.md, AGENTS.md, CLAUDE.md, README.md, PROGRESS.md.
 - 2026-12-20 — Named the app Waypoint; specified themed wording for UI and voices.
+- 2026-12-20 — **Phase 1 implemented**: 10 Gradle modules (SPEC.md §3), MapLibre map with 3 theme packs (Tactical Ops, Street City, Frontier), compass-following player arrow with heading cone (§4.1), Photon search with offline fallback, place sheet, saved places with themed names, Valhalla routes with alternatives and up to 8 stops (reorder, pass-through), basic trip view (next turn, time/distance left, heading-up), offline maps (ambient cache + area download), settings, GitHub auto-update with SHA-256 check, Satoshi + per-theme display fonts.
+- 2026-12-20 — Tests: 65 JVM/Robolectric tests green locally (geo, formatting, route progress, polyline, Valhalla incl. stops, Photon, heading fusion incl. 7/10 km/h hysteresis, theme packs, lexicon/validator, places/settings, update checker incl. bad checksum, tile maths, trip maths, Pixel 8 screen tests). Emulator smoke test written; runs on CI only (no local emulator). Real-file DataStore test skipped on Windows, runs on CI.
 - 2026-12-20 — Pushed to `jeelnadaa/waypoint` (repo uses SHA-256 object format). First CI run green (build steps skipped, no app yet).
 - 2026-12-20 — applicationId set to `io.github.jeelnadaa.waypoint`.
 - 2026-12-20 — Design v1 on the design canvas (see DESIGN.md): cover, design system, seven worlds, 14 phone screens, all-worlds showcase, 2 Android Auto screens. Theme fonts are embedded in the canvas because the canvas cannot load Google Fonts.
@@ -23,6 +26,10 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-20 — Phase 1 storage: DataStore (preferences + one JSON file) instead of Room; Room arrives with fog of war (Phase 2b). Faster builds, no annotation processing.
+- 2026-12-20 — Toolchain: AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Gradle 9.9.4, compileSdk 37.1, targetSdk 37, minSdk 26, MapLibre 13.8.0, JDK 21.
+- 2026-12-20 — Satoshi is downloaded at build time (`fetchFonts`), never committed (its license forbids publishing the files in a public repo).
+- 2026-12-20 — UI tests and screenshots run at Pixel 8 size (412×915 dp); CI emulator uses the `pixel_8` profile.
 - 2026-12-20 — Design: Tactical Ops is the flagship world; Inter for all reading text, a display font per world; no decorative pills or chips.
 - 2026-12-20 — Theme fonts ship inside the app and theme packs; nothing loads fonts from the network at runtime.
 - 2026-12-20 — applicationId `io.github.jeelnadaa.waypoint` (permanent). Repo stays public so auto-update needs no token.
@@ -36,7 +43,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Versions come from the CI run number; releases on every push to `main`; app self-updates from GitHub Releases.
 
 ## Open decisions
-- None right now.
+- Valhalla self-hosting: on the owner's Oracle instance; which region (country) to build routing data for.
 
 ## Manual test checklist (fill per release that changes nav, voices or themes)
 - [ ] Real drive: guidance timing, reroute, arrival

@@ -1,0 +1,162 @@
+package io.github.jeelnadaa.waypoint.core.map
+
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
+import org.maplibre.android.style.layers.PropertyFactory.circlePitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeOpacity
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import kotlin.math.cos
+
+/** Sources and layers the app draws on top of a theme style. */
+internal class MapOverlays(private val style: Style, colors: MapOverlayColors, density: Float) {
+    private val routes = GeoJsonSource(SRC_ROUTES)
+    private val markers = GeoJsonSource(SRC_MARKERS)
+    private val player = GeoJsonSource(SRC_PLAYER)
+    private val accuracyLayer: CircleLayer
+    private var lastAccuracyKey = ""
+
+    init {
+        style.addImage(IMG_ARROW, MarkerBitmaps.arrow(colors.player, colors.playerStroke, density))
+        MarkerBitmaps.CONE_WIDTHS.forEach { style.addImage("wp-cone-$it", MarkerBitmaps.cone(colors.player, it, density)) }
+        style.addImage(IMG_PIN, MarkerBitmaps.pin(colors.route, colors.playerStroke, density))
+        style.addImage(IMG_STOP, MarkerBitmaps.dot(colors.route, colors.playerStroke, density))
+        style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.playerStroke, colors.route, density, sizeDp = 18))
+
+        style.addSource(routes)
+        style.addSource(markers)
+        style.addSource(player)
+
+        val isPrimary = Expression.eq(Expression.get("primary"), Expression.literal(true))
+        style.addLayer(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
+            lineColor(colors.routeAlt), lineWidth(6f), lineOpacity(0.85f), lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND), lineDasharray(arrayOf(0.5f, 2f)),
+        ))
+        style.addLayer(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isPrimary).withProperties(
+            lineColor(colors.routeCasing), lineWidth(12f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        style.addLayer(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isPrimary).withProperties(
+            lineColor(colors.route), lineWidth(7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+            *listOfNotNull(colors.routeDash?.let { lineDasharray(it.toTypedArray()) }).toTypedArray(),
+        ))
+        style.addLayer(SymbolLayer(LYR_MARKERS, SRC_MARKERS).withProperties(
+            iconImage(Expression.get("icon")),
+            iconAnchor(Expression.get("anchor")),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
+            textField(Expression.get("label")), textFont(arrayOf("Noto Sans Bold")), textSize(12f),
+            textColor(colors.playerStroke), textAllowOverlap(true), textIgnorePlacement(true),
+        ))
+        accuracyLayer = CircleLayer(LYR_ACCURACY, SRC_PLAYER).withProperties(
+            circleRadius(0f), circleColor(colors.player), circleOpacity(0.12f),
+            circleStrokeColor(colors.player), circleStrokeOpacity(0.35f), circleStrokeWidth(1f),
+            circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
+        )
+        style.addLayer(accuracyLayer)
+        val rotate = listOf(
+            iconRotate(Expression.get("bearing")),
+            iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
+        )
+        style.addLayer(SymbolLayer(LYR_CONE, SRC_PLAYER).withProperties(iconImage(Expression.get("cone")), *rotate.toTypedArray()))
+        style.addLayer(SymbolLayer(LYR_ARROW, SRC_PLAYER).withProperties(iconImage(IMG_ARROW), *rotate.toTypedArray()))
+    }
+
+    fun setRoutes(list: List<MapRoute>) {
+        // Alternatives first so the primary route draws on top within each layer.
+        val features = list.sortedBy { it.primary }.filter { it.points.size >= 2 }.map { r ->
+            Feature.fromGeometry(LineString.fromLngLats(r.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+                addBooleanProperty("primary", r.primary)
+            }
+        }
+        routes.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    fun setMarkers(list: List<MapMarker>) {
+        val features = list.map { m ->
+            Feature.fromGeometry(Point.fromLngLat(m.point.lon, m.point.lat)).apply {
+                val (icon, anchor) = when (m.kind) {
+                    MarkerKind.DESTINATION, MarkerKind.SELECTED -> IMG_PIN to "bottom"
+                    MarkerKind.STOP -> IMG_STOP to "center"
+                    MarkerKind.SAVED -> IMG_SAVED to "center"
+                }
+                addStringProperty("icon", icon)
+                addStringProperty("anchor", anchor)
+                addStringProperty("label", if (m.kind == MarkerKind.STOP) m.label else "")
+            }
+        }
+        markers.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    fun setPlayer(p: PlayerMarker?) {
+        if (p == null) {
+            player.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return
+        }
+        val f = Feature.fromGeometry(Point.fromLngLat(p.point.lon, p.point.lat)).apply {
+            addNumberProperty("bearing", p.headingDeg)
+            addStringProperty("cone", MarkerBitmaps.coneName(p.coneWidthDeg))
+        }
+        player.setGeoJson(f)
+        // Accuracy circle radius: metres -> pixels at every zoom, computed on the GPU from one expression.
+        val key = "${p.accuracyMeters.toInt()}:${(p.point.lat * 100).toInt()}"
+        if (key != lastAccuracyKey) {
+            lastAccuracyKey = key
+            val r0 = (p.accuracyMeters / (METERS_PER_PX_Z0 * cos(Math.toRadians(p.point.lat)))).toFloat()
+            accuracyLayer.setProperties(circleRadius(
+                Expression.interpolate(Expression.exponential(2f), Expression.zoom(),
+                    Expression.stop(0, r0), Expression.stop(22, r0 * (1 shl 22))),
+            ))
+        }
+    }
+
+    companion object {
+        /** MapLibre uses 512 px tiles: metres per px at zoom 0 on the equator. */
+        private const val METERS_PER_PX_Z0 = 78271.517
+        private const val SRC_ROUTES = "wp-routes"
+        private const val SRC_MARKERS = "wp-markers"
+        private const val SRC_PLAYER = "wp-player"
+        private const val LYR_ROUTE_ALT = "wp-route-alt"
+        private const val LYR_ROUTE_CASING = "wp-route-casing"
+        private const val LYR_ROUTE = "wp-route"
+        private const val LYR_MARKERS = "wp-markers"
+        private const val LYR_ACCURACY = "wp-accuracy"
+        private const val LYR_CONE = "wp-cone"
+        private const val LYR_ARROW = "wp-arrow"
+        private const val IMG_ARROW = "wp-arrow"
+        private const val IMG_PIN = "wp-pin"
+        private const val IMG_STOP = "wp-stop"
+        private const val IMG_SAVED = "wp-saved"
+    }
+}

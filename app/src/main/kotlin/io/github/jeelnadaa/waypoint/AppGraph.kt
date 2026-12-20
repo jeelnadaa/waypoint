@@ -1,0 +1,51 @@
+package io.github.jeelnadaa.waypoint
+
+import android.app.Application
+import io.github.jeelnadaa.waypoint.core.data.PlacesRepository
+import io.github.jeelnadaa.waypoint.core.data.SettingsRepository
+import io.github.jeelnadaa.waypoint.core.data.Stores
+import io.github.jeelnadaa.waypoint.core.location.CompassSensor
+import io.github.jeelnadaa.waypoint.core.location.LocationSource
+import io.github.jeelnadaa.waypoint.core.location.PlayerTracker
+import io.github.jeelnadaa.waypoint.core.map.OfflineMaps
+import io.github.jeelnadaa.waypoint.core.nav.ValhallaClient
+import io.github.jeelnadaa.waypoint.core.search.PhotonClient
+import io.github.jeelnadaa.waypoint.core.themes.ThemeRepository
+import io.github.jeelnadaa.waypoint.core.update.UpdateChecker
+import io.github.jeelnadaa.waypoint.core.update.UpdateInstaller
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Manual dependency injection: plain constructors, created lazily, no reflection (SPEC.md §13).
+ */
+class AppGraph(private val app: Application) {
+    val http: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .cache(Cache(File(app.cacheDir, "http"), 50L * 1024 * 1024))
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                // Public OSM services ask apps to identify themselves.
+                chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+            }
+            .build()
+    }
+    val photon by lazy { PhotonClient(BuildConfig.PHOTON_URL, http) }
+    val valhalla by lazy { ValhallaClient(BuildConfig.VALHALLA_URL, http) }
+    val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE) }
+    val settings by lazy { SettingsRepository(Stores.settings(app)) }
+    val places by lazy { PlacesRepository(Stores.places(app)) }
+    val locationSource by lazy { LocationSource(app) }
+    val player by lazy { PlayerTracker(locationSource, CompassSensor(app)) }
+    val offline by lazy { OfflineMaps(app) }
+    val updates by lazy { UpdateChecker(http, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE) }
+    val installer by lazy { UpdateInstaller(app) }
+    val updateFile: File get() = File(app.cacheDir, "updates/app-release.apk")
+
+    companion object {
+        const val USER_AGENT = "Waypoint/${BuildConfig.VERSION_NAME} (Android; personal use; +https://github.com/jeelnadaa/waypoint)"
+    }
+}

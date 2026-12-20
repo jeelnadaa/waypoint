@@ -1,0 +1,64 @@
+package io.github.jeelnadaa.waypoint.core.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.TravelMode
+import io.github.jeelnadaa.waypoint.core.model.Units
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+data class CameraSnapshot(val center: GeoPoint, val zoom: Double)
+
+data class Settings(
+    /** null until the owner picked a world on first run. */
+    val themeId: String?,
+    val units: Units,
+    val voiceFollowsTheme: Boolean,
+    val travelMode: TravelMode,
+    val lastCamera: CameraSnapshot?,
+    val autoDownloadUpdates: Boolean,
+)
+
+class SettingsRepository(private val store: DataStore<Preferences>) {
+    val settings: Flow<Settings> = store.data.map { p ->
+        val lat = p[LAST_LAT]
+        val lon = p[LAST_LON]
+        Settings(
+            themeId = p[THEME],
+            units = p[UNITS]?.let { runCatching { Units.valueOf(it) }.getOrNull() } ?: Units.METRIC,
+            voiceFollowsTheme = p[VOICE_FOLLOWS] ?: true,
+            travelMode = p[MODE]?.let { runCatching { TravelMode.valueOf(it) }.getOrNull() } ?: TravelMode.DRIVE,
+            lastCamera = if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                CameraSnapshot(GeoPoint(lat, lon), p[LAST_ZOOM] ?: 14.0)
+            } else null,
+            autoDownloadUpdates = p[AUTO_UPDATES] ?: true,
+        )
+    }
+
+    suspend fun setTheme(id: String) = store.edit { it[THEME] = id }
+    suspend fun setUnits(units: Units) = store.edit { it[UNITS] = units.name }
+    suspend fun setVoiceFollowsTheme(on: Boolean) = store.edit { it[VOICE_FOLLOWS] = on }
+    suspend fun setTravelMode(mode: TravelMode) = store.edit { it[MODE] = mode.name }
+    suspend fun setAutoDownloadUpdates(on: Boolean) = store.edit { it[AUTO_UPDATES] = on }
+    suspend fun saveCamera(c: CameraSnapshot) = store.edit {
+        it[LAST_LAT] = c.center.lat
+        it[LAST_LON] = c.center.lon
+        it[LAST_ZOOM] = c.zoom
+    }
+
+    private companion object {
+        val THEME = stringPreferencesKey("theme_id")
+        val UNITS = stringPreferencesKey("units")
+        val VOICE_FOLLOWS = booleanPreferencesKey("voice_follows_theme")
+        val MODE = stringPreferencesKey("travel_mode")
+        val AUTO_UPDATES = booleanPreferencesKey("auto_download_updates")
+        val LAST_LAT = doublePreferencesKey("last_lat")
+        val LAST_LON = doublePreferencesKey("last_lon")
+        val LAST_ZOOM = doublePreferencesKey("last_zoom")
+    }
+}

@@ -38,7 +38,7 @@ Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, ga
 | Search / geocoding | Photon (komoot), Nominatim as fallback | Free, autocomplete-friendly |
 | Routing | Valhalla (public FOSSGIS server first, self-host option) | Turn-by-turn maneuvers, lanes, multiple modes |
 | Location | Fused Location Provider | Battery and accuracy |
-| Storage | Room (saved places, stats, fog of war), DataStore (settings) | |
+| Storage | DataStore (settings; saved places and recents as one JSON file) in Phase 1; Room added for fog of war and stats in Phase 2b | Phase 1 data is tiny; no annotation processing keeps builds fast |
 | DI | Manual constructor injection (`AppGraph`) | No reflection or code generation: faster startup and faster builds |
 | Networking | OkHttp + kotlinx.serialization (no Retrofit) | Smallest, fastest stack; no reflection |
 | Reading font | **Satoshi** (Fontshare, ITF Free Font License) | Brand typeface for all reading text. The license allows embedding in the app but not publishing the font files, so they are never committed: the build downloads them from Fontshare (`./gradlew fetchFonts`, CI caches them) |
@@ -88,6 +88,7 @@ Rules:
 - Search with autocomplete, recent searches, tap-on-map reverse geocode.
 - Place sheet: name, address, category, coordinates, actions (route, save, share).
 - Route A → B, driving / walking / cycling, route alternatives, route line styled by theme.
+- **Stops along the way:** add up to 8 stops between start and destination, reorder them by dragging, remove them, or add a stop from search or by long-pressing the map. The route is recalculated in one request; each leg shows its own distance and time. A "stop" is a break point (you arrive there) by default; it can be switched to "pass through" (route goes via it without stopping).
 - Saved places: Home, Work and custom places, with icons and owner-given names. Shown on the map, in search results and as quick destinations. What they are called on screen depends on the theme ("Waypoints", "Hideouts", "Save Points"...), see §5.1.
 - Settings: units (metric / imperial), default theme, default voice, "voice follows theme" (on by default), map language.
 - Offline maps: ambient cache, region download, offline saved places (§4.2).
@@ -246,7 +247,7 @@ voices/<id>/
 }
 ```
 
-- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
+- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive at a stop, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
 - **Distance buckets**: metric 50, 100, 200, 300, 500, 800 m, 1, 1.5, 2, 3, 5 km. Imperial 100, 300, 500, 1000 ft, ¼, ½, ¾, 1, 2, 3, 5 mi. The guidance engine snaps to the nearest bucket.
 - **Whole sentences, no stitching**: every (maneuver × distance) combination is rendered as one complete sentence, so intonation is natural. Stitching (`distance clip + maneuver clip`) is only a fallback for missing combinations.
 - **Variants**: 2–5 per line. The picker never plays the same variant twice in a row.
@@ -299,6 +300,10 @@ If the app is ever distributed beyond personal use, every model license must be 
 - **Voice follows theme** (setting, on by default) keeps screen words and spoken words matched. If the owner picks a voice from another theme, the screen follows the theme and the voice keeps its own character's words.
 
 ## 7. Navigation engine (`:core:nav`)
+
+**Who computes what.** Route geometry, distances, travel times and turn instructions come from **Valhalla**, an open-source routing engine (public FOSSGIS server now, self-hostable later). Place search comes from **Photon**. Our own code does everything on the phone: decoding the route line (polyline6), tracking progress along it (distance left, ETA, off-route detection), heading fusion, and deciding when to announce what.
+
+**Multi-stop routes.** One Valhalla request carries the ordered list of locations: start, stops, destination. Stops are `type: "break"` (arrive there, a leg ends) or `"through"` (pass via, no leg). The response has one leg per break; the app shows per-leg and total distance/time, and during navigation announces each stop as it is reached (`arrive_stop` voice event, themed: "Waypoint reached", "Checkpoint"...). Limit: 8 stops (keeps requests fast and within public-server fair use). Alternatives are only requested for routes without stops (Valhalla limitation).
 - Requests routes from Valhalla with costing per mode, returns alternatives, maneuvers, lanes, speed limits when present.
 - Map-matches the GPS position to the route (snap within tolerance).
 - Announces each maneuver at bucketed distances scaled by speed (e.g. highway: 2 km, 500 m, now; city: 300 m, 100 m, now).
@@ -355,7 +360,7 @@ If the app is ever distributed beyond personal use, every model license must be 
 - Search and routing requests go to the configured servers; nothing else leaves the phone.
 
 ## 12. Open decisions
-- Self-host Valhalla/Photon later if public servers are too slow or rate-limited.
+- Self-host Valhalla on the owner's Oracle instance (Ampere A1 free tier is enough for one country's routing data; the planet is not). Needs: which region, instance shape/disk, HTTPS endpoint. The app only needs `VALHALLA_URL` changed.
 
 ## 13. Performance budget ("insanely fast")
 Measured on a mid-range phone (Pixel 6a class) with a release build.

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Waypoint</string>
+
+    <!-- World picker -->
+    <string name="choose_world_title">Choose your world</string>
+    <string name="choose_world_subtitle">Changes the map, the words on screen and the voice that guides you.</string>
+    <string name="enter_world">Enter world</string>
+    <string name="world_selected">Selected</string>
+
+    <!-- Home -->
+    <string name="see_all">See all</string>
+    <string name="change_world">Change world</string>
+    <string name="center_on_me">Centre on my position</string>
+    <string name="heading_up">Map follows your direction</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_settings">Settings</string>
+    <string name="location_off_title">Location is off</string>
+    <string name="location_off_body">Allow location to see where you are.</string>
+    <string name="allow">Allow</string>
+    <string name="calibrate_compass">Compass unsure: wave your phone in a figure 8</string>
+    <string name="offline_title">Offline</string>
+    <string name="offline_body">Map, saved places and themes still work.</string>
+    <string name="no_saved_yet">Long-press the map or search to save your first place.</string>
+    <string name="dropped_pin">Dropped pin</string>
+
+    <!-- Search -->
+    <string name="recent">Recent</string>
+    <string name="search_offline_hint">Offline: showing your saved and recent places only.</string>
+    <string name="no_results">No places found</string>
+    <string name="search_attribution">Search by Photon · Data © OpenStreetMap contributors</string>
+
+    <!-- Place -->
+    <string name="set_destination">Set %1$s</string>
+    <string name="save_place">Save</string>
+    <string name="share">Share</string>
+    <string name="save_as_home">Set as %1$s</string>
+    <string name="save_as_work">Set as %1$s</string>
+    <string name="name_label">Name</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="coordinates">Coordinates</string>
+    <string name="away">%1$s away</string>
+
+    <!-- Route planning -->
+    <string name="your_position">Your position</string>
+    <string name="mode_drive">Drive</string>
+    <string name="mode_walk">Walk</string>
+    <string name="mode_bike">Bike</string>
+    <string name="add_stop">Add %1$s</string>
+    <string name="remove_stop">Remove %1$s</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="pass_through">Pass through</string>
+    <string name="route_via">via %1$s</string>
+    <string name="route_arrive">arrive %1$s</string>
+    <string name="route_fastest">Fastest</string>
+    <string name="route_alternative">Alternative</string>
+    <string name="routing">Finding the best route…</string>
+    <string name="waiting_for_gps">Waiting for your position…</string>
+    <string name="route_error">Could not find a route: %1$s</string>
+    <string name="retry">Retry</string>
+    <string name="leg_summary">Leg %1$d · %2$s · %3$s</string>
+    <string name="swap">Swap start and destination</string>
+
+    <!-- Trip -->
+    <string name="end_trip">End trip</string>
+    <string name="off_route">Off route</string>
+
+    <!-- Saved -->
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="names_stay">Names you give stay exactly as you wrote them in every world.</string>
+    <string name="bases">Bases</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="section_world">World</string>
+    <string name="section_navigation">Navigation</string>
+    <string name="section_maps">Maps</string>
+    <string name="section_app">App</string>
+    <string name="world">World</string>
+    <string name="units">Units</string>
+    <string name="units_metric">Metric</string>
+    <string name="units_imperial">Imperial</string>
+    <string name="voice_follows_world">Voice follows world</string>
+    <string name="voice_coming">Voices arrive in Phase 2</string>
+    <string name="offline_maps">Offline maps</string>
+    <string name="offline_maps_sub">Download areas to use without internet</string>
+    <string name="auto_download_updates">Download updates on Wi-Fi</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="version">Version %1$s</string>
+    <string name="up_to_date">You are up to date</string>
+    <string name="update_ready">Update ready · %1$s</string>
+    <string name="update_sub">Installs when you confirm</string>
+    <string name="install">Install</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="credits">Credits</string>
+    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Routing by Valhalla (FOSSGIS) · Search by Photon · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
+
+    <!-- Offline maps -->
+    <string name="download_visible_area">Download the area on screen</string>
+    <string name="download_estimate">About %1$s tiles · ~%2$s</string>
+    <string name="area_too_large">That area is too large. Zoom in and try again.</string>
+    <string name="downloading">Downloading · %1$d%%</string>
+    <string name="downloaded">Ready offline · %1$s</string>
+    <string name="no_offline_areas">No offline areas yet. Areas you have viewed are cached automatically.</string>
+    <string name="area_name">Area %1$s</string>
+</resources>

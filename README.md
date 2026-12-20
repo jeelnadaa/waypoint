@@ -4,7 +4,7 @@ A personal Android GPS app that makes the real world look and sound like an open
 game-style map themes, a player arrow, waypoint routes, character voices for turn-by-turn guidance,
 fog of war, XP and achievements, and Android Auto support.
 
-**Status:** pre-development. See [PROGRESS.md](PROGRESS.md) for where things stand, [SPEC.md](SPEC.md) for the product and technical spec, and [DESIGN.md](DESIGN.md) for the visual design.
+**Status:** Phase 1 (core map) built. See [PROGRESS.md](PROGRESS.md) for where things stand, [SPEC.md](SPEC.md) for the product and technical spec, and [DESIGN.md](DESIGN.md) for the visual design.
 
 ## Planned features
 - Real map (OpenStreetMap data) with switchable original themes: Street City, Frontier, Neon Grid, Blockworld, Retro 8-bit, Tactical Ops, Fantasy Realm
@@ -24,11 +24,24 @@ fog of war, XP and achievements, and Android Auto support.
 For Android Auto with a sideloaded app: in the Android Auto app settings, tap the version number repeatedly to unlock developer settings, then enable **Unknown sources**.
 
 ## Build
-CI builds every push (see `.github/workflows/android.yml`). Local build instructions will be added when the Android project is scaffolded.
+Requirements: JDK 21, Android SDK with platform 37.1, Python 3 (theme styles).
+
+```
+./gradlew assembleDebug              # debug APK (app/build/outputs/apk/debug)
+./gradlew lint testDebugUnitTest     # what CI runs before building
+./gradlew :app:recordRoborazziDebug  # re-record Pixel 8 screenshots (app/src/test/screenshots)
+./gradlew connectedDebugAndroidTest  # emulator/device tests
+python tools/themegen/generate.py    # regenerate map styles after editing a theme.json
+```
+
+The first build downloads the Satoshi font from Fontshare (license: never commit it). CI builds every push; pushes to `main` publish a release that installed apps update to.
 
 ## Repo layout
 ```
 SPEC.md        product and technical spec (source of truth)
+app/           the Android app (screens, view models, theme packs in assets/themes)
+core/          modules: model, designsystem, themes, map, location, search, nav, data, update
+tools/themegen generates each theme's MapLibre style from its theme.json
 DESIGN.md      visual design summary and link to the design canvas
 PROGRESS.md    current status, next steps, decisions
 AGENTS.md      rules for AI agents and contributors (CLAUDE.md points here)

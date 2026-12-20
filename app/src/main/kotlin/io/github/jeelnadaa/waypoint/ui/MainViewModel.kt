@@ -1,0 +1,382 @@
+package io.github.jeelnadaa.waypoint.ui
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.jeelnadaa.waypoint.BuildConfig
+import io.github.jeelnadaa.waypoint.WaypointApp
+import io.github.jeelnadaa.waypoint.core.data.CameraSnapshot
+import io.github.jeelnadaa.waypoint.core.designsystem.WpTokens
+import io.github.jeelnadaa.waypoint.core.designsystem.toTokens
+import io.github.jeelnadaa.waypoint.core.location.PlayerState
+import io.github.jeelnadaa.waypoint.core.map.CameraRequest
+import io.github.jeelnadaa.waypoint.core.map.FollowMode
+import io.github.jeelnadaa.waypoint.core.map.VisibleArea
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.RouteProgress
+import io.github.jeelnadaa.waypoint.core.model.RouteStop
+import io.github.jeelnadaa.waypoint.core.model.SavedPlace
+import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
+import io.github.jeelnadaa.waypoint.core.model.TravelMode
+import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.ValhallaClient
+import io.github.jeelnadaa.waypoint.core.themes.ThemePack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val graph = (app as WaypointApp).graph
+    private val _state = MutableStateFlow(AppUiState())
+    val state: StateFlow<AppUiState> = _state.asStateFlow()
+
+    private val locationGranted = MutableStateFlow(graph.locationSource.hasPermission())
+    private val cameraSnapshots = MutableStateFlow<CameraSnapshot?>(null)
+    private var routeJob: Job? = null
+    private var tokenCache = mutableMapOf<String, WpTokens>()
+    private var requestCounter = 0L
+
+    /** Player position + heading. Only collected while the UI is visible, so sensors stop in the background. */
+    val player: StateFlow<PlayerState?> = locationGranted
+        .flatMapLatest { granted -> if (granted) graph.player.states() else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(3_000), null)
+
+    init {
+        viewModelScope.launch {
+            val packs = graph.themes.all()
+            val settings = graph.settings.settings.first()
+            val theme = graph.themes.byId(settings.themeId)
+            val tokens = tokensFor(theme)
+            _state.update {
+                it.copy(
+                    ready = true, themes = packs, theme = theme, tokens = tokens, settings = settings,
+                    screen = if (settings.themeId == null) Screen.WorldPicker(firstRun = true) else Screen.Map,
+                    follow = if (settings.lastCamera == null) FollowMode.FOLLOW else FollowMode.NONE,
+                    locationGranted = locationGranted.value,
+                )
+            }
+            // Pre-load the other worlds' fonts so the picker and switching are instant.
+            packs.forEach { tokensFor(it) }
+            _state.update { s -> s.copy(tokensByTheme = tokenCache.toMap()) }
+        }
+        graph.settings.settings.onEach { s -> _state.update { it.copy(settings = s) } }.launchIn(viewModelScope)
+        graph.places.state.onEach { p ->
+            val sorted = p.saved.sortedWith(compareBy<SavedPlace> { it.kind.ordinal }.thenBy { it.name.lowercase() })
+            _state.update { it.copy(saved = sorted, recents = p.recents) }
+        }.launchIn(viewModelScope)
+        cameraSnapshots.filterNotNull().debounce(1_500).onEach { graph.settings.saveCamera(it) }.launchIn(viewModelScope)
+        // Trip progress: recomputed on each GPS fix, off the main thread.
+        player.map { it?.fix?.point }.distinctUntilChanged().filterNotNull().onEach { pos ->
+            val trip = _state.value.mapMode as? MapMode.Trip ?: return@onEach
+            val progress = withContext(Dispatchers.Default) { RouteProgress.compute(trip.route.points, pos) }
+            _state.update { s -> (s.mapMode as? MapMode.Trip)?.let { s.copy(mapMode = it.copy(progress = progress)) } ?: s }
+        }.launchIn(viewModelScope)
+        watchConnectivity()
+        if (!BuildConfig.DEBUG) checkForUpdate(silent = true)
+    }
+
+    private suspend fun tokensFor(pack: ThemePack): WpTokens = tokenCache[pack.id] ?: withContext(Dispatchers.IO) {
+        pack.toTokens(getApplication<Application>().assets)
+    }.also { tokenCache[pack.id] = it }
+
+    // --- Navigation between screens ---------------------------------------------------------------
+
+    fun open(screen: Screen) = _state.update { it.copy(screen = screen) }
+
+    fun back(): Boolean {
+        val s = _state.value
+        when {
+            s.screen is Screen.WorldPicker && (s.screen as Screen.WorldPicker).firstRun -> return false
+            s.screen !is Screen.Map -> _state.update { it.copy(screen = if (it.screen == Screen.Offline) Screen.Settings else Screen.Map) }
+            s.mapMode is MapMode.Trip -> endTrip()
+            s.mapMode is MapMode.Planning -> {
+                routeJob?.cancel()
+                val dest = (s.mapMode as MapMode.Planning).destination
+                _state.update { it.copy(mapMode = if (dest != null) MapMode.PlaceSelected(dest) else MapMode.Browse) }
+            }
+            s.mapMode is MapMode.PlaceSelected -> _state.update { it.copy(mapMode = MapMode.Browse) }
+            else -> return false
+        }
+        return true
+    }
+
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    // --- Worlds -------------------------------------------------------------------------------------
+
+    fun selectWorld(id: String, finish: Boolean) {
+        viewModelScope.launch {
+            val pack = graph.themes.byId(id)
+            val tokens = tokensFor(pack)
+            _state.update { it.copy(theme = pack, tokens = tokens, screen = if (finish) Screen.Map else it.screen) }
+            graph.settings.setTheme(pack.id)
+        }
+    }
+
+    // --- Settings -----------------------------------------------------------------------------------
+
+    fun setUnits(units: Units) = viewModelScope.launch { graph.settings.setUnits(units) }
+    fun setVoiceFollows(on: Boolean) = viewModelScope.launch { graph.settings.setVoiceFollowsTheme(on) }
+    fun setAutoUpdates(on: Boolean) = viewModelScope.launch { graph.settings.setAutoDownloadUpdates(on) }
+
+    // --- Location & map ------------------------------------------------------------------------------
+
+    fun onLocationPermission(granted: Boolean) {
+        locationGranted.value = granted
+        _state.update { it.copy(locationGranted = granted) }
+    }
+
+    fun onCameraIdle(area: VisibleArea) {
+        _state.update { it.copy(visibleArea = area) }
+        cameraSnapshots.value = CameraSnapshot(area.center, area.zoom)
+    }
+
+    fun onUserGesture() = _state.update { it.copy(follow = FollowMode.NONE) }
+
+    /** Locate button: free -> follow -> heading-up -> follow. */
+    fun cycleFollow() = _state.update {
+        it.copy(follow = when (it.follow) {
+            FollowMode.NONE -> FollowMode.FOLLOW
+            FollowMode.FOLLOW -> FollowMode.HEADING_UP
+            FollowMode.HEADING_UP -> FollowMode.FOLLOW
+        })
+    }
+
+    private fun requestCamera(r: (Long) -> CameraRequest) = _state.update { it.copy(cameraRequest = r(++requestCounter), follow = FollowMode.NONE) }
+
+    fun onMapLongPress(point: GeoPoint) {
+        val mode = _state.value.mapMode
+        val pin = Place(id = "pin:${point.lat},${point.lon}", name = "", point = point)
+        if (mode is MapMode.Planning) {
+            addStop(pin)
+        } else if (mode !is MapMode.Trip) {
+            selectPlace(pin)
+        }
+        viewModelScope.launch {
+            val found = runCatching { graph.photon.reverse(point) }.getOrNull()
+            val named = pin.copy(name = found?.name ?: "", subtitle = found?.subtitle ?: "%.5f, %.5f".format(point.lat, point.lon))
+            _state.update { s ->
+                when (val m = s.mapMode) {
+                    is MapMode.PlaceSelected -> if (m.place.id == pin.id) s.copy(mapMode = m.copy(place = named)) else s
+                    is MapMode.Planning -> s.copy(mapMode = m.copy(stops = m.stops.map { st -> if (st.place?.id == pin.id) st.copy(place = named) else st }))
+                    else -> s
+                }
+            }
+        }
+    }
+
+    fun selectPlace(place: Place, savedId: String? = null) {
+        _state.update { it.copy(mapMode = MapMode.PlaceSelected(place, savedId), screen = Screen.Map) }
+        requestCamera { CameraRequest.Center(place.point, null, it) }
+        if (savedId == null && place.name.isNotBlank()) viewModelScope.launch { graph.places.addRecent(place) }
+    }
+
+    fun selectSaved(saved: SavedPlace) = selectPlace(
+        Place(id = "saved:${saved.id}", name = saved.name, point = saved.point, subtitle = saved.address),
+        savedId = saved.id,
+    )
+
+    fun savePlace(place: Place, name: String, kind: SavedPlaceKind) = viewModelScope.launch {
+        val saved = graph.places.save(name, place, kind)
+        _state.update { s -> (s.mapMode as? MapMode.PlaceSelected)?.let { s.copy(mapMode = it.copy(savedId = saved.id)) } ?: s }
+    }
+
+    fun renameSaved(id: String, name: String) = viewModelScope.launch { graph.places.rename(id, name) }
+    fun deleteSaved(id: String) = viewModelScope.launch { graph.places.delete(id) }
+
+    // --- Route planning ---------------------------------------------------------------------------
+
+    fun planTo(place: Place) {
+        val mode = _state.value.settings?.travelMode ?: TravelMode.DRIVE
+        _state.update { it.copy(mapMode = MapMode.Planning(listOf(PlanStop(null), PlanStop(place)), mode), screen = Screen.Map) }
+        recalculate()
+    }
+
+    fun addStop(place: Place) {
+        val m = _state.value.mapMode as? MapMode.Planning ?: return
+        if (m.intermediate.size >= ValhallaClient.MAX_STOPS) return
+        val stops = m.stops.toMutableList().apply { add(size - 1, PlanStop(place)) }
+        _state.update { it.copy(mapMode = m.copy(stops = stops), screen = Screen.Map) }
+        recalculate()
+    }
+
+    fun removeStop(index: Int) = editStops { if (index in 1 until it.lastIndex) it.removeAt(index) }
+
+    fun moveStop(index: Int, delta: Int) = editStops { list ->
+        val target = index + delta
+        if (index in 1 until list.lastIndex && target in 1 until list.lastIndex) {
+            list.add(target, list.removeAt(index))
+        }
+    }
+
+    fun togglePassThrough(index: Int) = editStops { list ->
+        if (index in 1 until list.lastIndex) list[index] = list[index].copy(passThrough = !list[index].passThrough)
+    }
+
+    fun swapEnds() = editStops { list ->
+        val first = list.first()
+        list[0] = list.last().copy(passThrough = false)
+        list[list.lastIndex] = first.copy(passThrough = false)
+    }
+
+    private fun editStops(edit: (MutableList<PlanStop>) -> Unit) {
+        val m = _state.value.mapMode as? MapMode.Planning ?: return
+        val list = m.stops.toMutableList().also(edit)
+        _state.update { it.copy(mapMode = m.copy(stops = list)) }
+        recalculate()
+    }
+
+    fun setTravelMode(mode: TravelMode) {
+        val m = _state.value.mapMode as? MapMode.Planning ?: return
+        _state.update { it.copy(mapMode = m.copy(mode = mode)) }
+        viewModelScope.launch { graph.settings.setTravelMode(mode) }
+        recalculate()
+    }
+
+    fun selectRoute(index: Int) = _state.update { s ->
+        (s.mapMode as? MapMode.Planning)?.let { s.copy(mapMode = it.copy(selected = index)) } ?: s
+    }
+
+    fun recalculate() {
+        routeJob?.cancel()
+        routeJob = viewModelScope.launch {
+            val m = _state.value.mapMode as? MapMode.Planning ?: return@launch
+            _state.update { it.copy(mapMode = m.copy(loading = true, error = null)) }
+            val here = player.value?.fix?.point ?: withContext(Dispatchers.Default) {
+                kotlinx.coroutines.withTimeoutOrNull(8_000) { player.filterNotNull().map { it.fix?.point }.filterNotNull().first() }
+            }
+            val stops = m.stops.map { st ->
+                val point = st.place?.point ?: here
+                if (point == null) {
+                    _state.update { s -> (s.mapMode as? MapMode.Planning)?.let { s.copy(mapMode = it.copy(loading = false, error = WAITING_FOR_GPS)) } ?: s }
+                    return@launch
+                }
+                RouteStop(point, st.place?.name ?: "", st.passThrough)
+            }
+            val result = runCatching { graph.valhalla.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
+            _state.update { s ->
+                val cur = s.mapMode as? MapMode.Planning ?: return@update s
+                result.fold(
+                    onSuccess = { routes ->
+                        s.copy(
+                            mapMode = cur.copy(routes = routes, selected = 0, loading = false, error = null),
+                            cameraRequest = routes.firstOrNull()?.let { CameraRequest.Fit(it.points, ++requestCounter) } ?: s.cameraRequest,
+                            follow = FollowMode.NONE,
+                        )
+                    },
+                    onFailure = { e -> s.copy(mapMode = cur.copy(loading = false, error = e.message ?: e.javaClass.simpleName)) },
+                )
+            }
+        }
+    }
+
+    fun startTrip() {
+        val m = _state.value.mapMode as? MapMode.Planning ?: return
+        val route = m.routes.getOrNull(m.selected) ?: return
+        _state.update { it.copy(mapMode = MapMode.Trip(route, m.stops), follow = FollowMode.HEADING_UP) }
+    }
+
+    fun endTrip() = _state.update { it.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) }
+
+    // --- Offline ------------------------------------------------------------------------------------
+
+    val offline get() = graph.offline
+
+    // --- Updates ------------------------------------------------------------------------------------
+
+    fun checkForUpdate(silent: Boolean = false) {
+        if (_state.value.update is UpdateUi.Checking || _state.value.update is UpdateUi.Downloading) return
+        viewModelScope.launch {
+            if (!silent) _state.update { it.copy(update = UpdateUi.Checking) }
+            val result = runCatching { graph.updates.check() }
+            _state.update { s ->
+                s.copy(update = result.fold(
+                    onSuccess = { u -> if (u != null) UpdateUi.Available(u) else if (silent) UpdateUi.Idle else UpdateUi.UpToDate },
+                    onFailure = { e -> if (silent) UpdateUi.Idle else UpdateUi.Failed(e.message ?: "network error") },
+                ))
+            }
+            val available = _state.value.update as? UpdateUi.Available
+            if (available != null && _state.value.settings?.autoDownloadUpdates == true && isUnmeteredNetwork()) downloadUpdate()
+        }
+    }
+
+    fun downloadUpdate() {
+        val u = when (val s = _state.value.update) {
+            is UpdateUi.Available -> s.update
+            else -> return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(update = UpdateUi.Downloading(u, 0f)) }
+            val result = runCatching {
+                graph.updates.download(u, graph.updateFile) { p -> _state.update { it.copy(update = UpdateUi.Downloading(u, p)) } }
+            }
+            _state.update { it.copy(update = result.fold({ UpdateUi.Ready(u) }, { e -> UpdateUi.Failed(e.message ?: "download failed") })) }
+        }
+    }
+
+    /** Never interrupts an active trip (SPEC.md §8). */
+    fun installUpdate(): Boolean {
+        if (_state.value.mapMode is MapMode.Trip) return false
+        if (!graph.installer.canInstall()) {
+            getApplication<Application>().startActivity(graph.installer.permissionIntent())
+            return false
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { graph.installer.install(graph.updateFile) }
+                .onFailure { e -> _state.update { it.copy(update = UpdateUi.Failed(e.message ?: "install failed")) } }
+        }
+        return true
+    }
+
+    // --- Connectivity -------------------------------------------------------------------------------
+
+    private fun watchConnectivity() {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        fun online() = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        _state.update { it.copy(online = online()) }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = _state.update { it.copy(online = true) }
+            override fun onLost(network: Network) = _state.update { it.copy(online = online()) }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+        addCloseable { runCatching { cm.unregisterNetworkCallback(callback) } }
+    }
+
+    private fun isUnmeteredNetwork(): Boolean {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    }
+
+    // --- Search -------------------------------------------------------------------------------------
+
+    val photon get() = graph.photon
+    val placesRepo get() = graph.places
+
+    companion object {
+        const val WAITING_FOR_GPS = "waiting-for-gps"
+    }
+}

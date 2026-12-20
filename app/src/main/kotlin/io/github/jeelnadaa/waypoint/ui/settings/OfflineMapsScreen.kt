@@ -1,0 +1,106 @@
+package io.github.jeelnadaa.waypoint.ui.settings
+
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.jeelnadaa.waypoint.R
+import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
+import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
+import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
+import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
+import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
+import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
+import io.github.jeelnadaa.waypoint.core.designsystem.WpType
+import io.github.jeelnadaa.waypoint.core.map.OfflineArea
+import io.github.jeelnadaa.waypoint.core.map.OfflineMaps
+import io.github.jeelnadaa.waypoint.core.map.TileMath
+import io.github.jeelnadaa.waypoint.ui.AppUiState
+import io.github.jeelnadaa.waypoint.ui.MainViewModel
+import io.github.jeelnadaa.waypoint.ui.Screen
+import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
+    val t = Wp.tokens
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    var areas by remember { mutableStateOf<List<OfflineArea>>(emptyList()) }
+    val live = remember { mutableStateMapOf<Long, OfflineArea>() }
+    var error by remember { mutableStateOf<String?>(null) }
+    suspend fun refresh() { areas = runCatching { vm.offline.list() }.getOrDefault(emptyList()) }
+    LaunchedEffect(Unit) { refresh() }
+
+    val newAreaName = stringResource(R.string.area_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()))
+    val area = state.visibleArea
+    val tiles = area?.let { TileMath.count(it.south, it.west, it.north, it.east, OfflineMaps.MIN_ZOOM, OfflineMaps.MAX_ZOOM) }
+    val tooLarge = tiles != null && tiles > OfflineMaps.MAX_TILES
+
+    Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
+        WpTopBar(stringResource(R.string.offline_maps), onBack = { vm.open(Screen.Settings) })
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            WpPrimaryButton(
+                stringResource(R.string.download_visible_area),
+                icon = WpIcons.Download,
+                enabled = area != null && !tooLarge && state.online,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val a = area ?: return@WpPrimaryButton
+                    val theme = state.theme ?: return@WpPrimaryButton
+                    scope.launch {
+                        runCatching {
+                            val id = vm.offline.download(newAreaName, theme.styleUri, a.south, a.west, a.north, a.east, density)
+                            refresh()
+                            vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
+                        }.onFailure { error = it.message }
+                    }
+                },
+            )
+            if (tiles != null) {
+                Text(
+                    if (tooLarge) stringResource(R.string.area_too_large)
+                    else stringResource(R.string.download_estimate, "%,d".format(tiles), Formatter.formatShortFileSize(context, TileMath.estimateBytes(tiles))),
+                    style = WpType.small, color = if (tooLarge) t.accent else t.onSurfaceDim, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            error?.let { Text(it, style = WpType.small, color = t.accent, modifier = Modifier.padding(top = 8.dp)) }
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            if (areas.isEmpty()) item { Text(stringResource(R.string.no_offline_areas), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp)) }
+            items(areas, key = { it.id }) { stored ->
+                val a = live[stored.id] ?: stored
+                val pct = if (a.required > 0) (a.completed * 100 / a.required).toInt() else 0
+                WpListRow(
+                    title = a.name,
+                    subtitle = if (a.complete) stringResource(R.string.downloaded, Formatter.formatShortFileSize(context, a.bytes)) else stringResource(R.string.downloading, pct),
+                    leading = { WpIconTile(WpIcons.Map, filled = a.complete, size = 44.dp) },
+                    trailing = { WpIconButton(WpIcons.Trash, stringResource(R.string.delete), { scope.launch { vm.offline.delete(a.id); live.remove(a.id); refresh() } }, size = 44.dp) },
+                )
+            }
+        }
+    }
+}

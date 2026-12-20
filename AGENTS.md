@@ -34,6 +34,9 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 - Updates must never interrupt active navigation.
 
 ## 5. Testing ("test the app properly")
+- Commands: `./gradlew lint testDebugUnitTest assembleRelease` (same as CI), `./gradlew :app:recordRoborazziDebug` for screenshots, `python tools/themegen/generate.py --check` for theme styles.
+- UI tests and screenshots use the Pixel 8 size (`PIXEL_8` qualifiers in app tests; `pixel_8` emulator profile in CI).
+- On Windows, run Gradle from PowerShell (the bash sandbox blocks the loopback sockets Gradle and the Android CLI need).
 - No feature is done without tests. Follow SPEC.md §10.
 - Minimum for every change: unit tests for new logic, and existing tests still green.
 - New theme or voice pack: the pack validation tests must pass.

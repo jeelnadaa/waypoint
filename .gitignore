@@ -38,3 +38,6 @@ tools/voicegen/models/
 
 # Local design previewer (generated)
 .design-preview/
+
+# Satoshi font download cache (license: never commit)
+.fonts-cache/

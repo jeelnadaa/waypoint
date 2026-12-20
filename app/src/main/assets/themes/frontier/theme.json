@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "frontier",
+  "name": "Frontier",
+  "version": "1.0.0",
+  "description": "Parchment and ink. Dotted trails, dried-red ink for the route.",
+  "style": "style.json",
+  "fonts": { "display": "fonts/display.ttf" },
+  "displayScale": 0.9,
+  "ui": {
+    "dark": false,
+    "surface": "#F3E8CF", "surface2": "#E6D6B0", "onSurface": "#2E2115", "onSurfaceDim": "#6B5536",
+    "accent": "#A2321F", "onAccent": "#FFF4E2", "line": "#CDB98C", "border": "#6B4A23",
+    "borderWidth": 2, "radius": 6
+  },
+  "map": {
+    "land": "#E6D4AA", "water": "#86AEA8", "park": "#BDC28E", "building": "#D9C596",
+    "roadMinor": "#C2A673", "roadMajor": "#8F6B3B", "highway": "#6B4521", "highwayCasing": "#4A2F14",
+    "label": "#4E3620", "labelHalo": "#E6D4AA",
+    "route": "#A2321F", "routeCasing": "#F3E8CF", "routeAlt": "#8B7656",
+    "player": "#A2321F", "playerStroke": "#F3E8CF",
+    "minorDash": [2, 1.5], "routeDash": [0.1, 2]
+  },
+  "lexicon": {
+    "saved_places": { "one": "Hideout", "other": "Hideouts" },
+    "home": "Homestead", "work": "Ranch", "destination": "Bounty", "stop": "Watering hole",
+    "start_navigation": "Ride out", "arrived": "Bounty claimed", "search_hint": "Scout the land",
+    "rerouting": "Changin' trails", "xp": "Notoriety"
+  },
+  "defaultVoice": "outlaw",
+  "minAppVersion": 1
+}
