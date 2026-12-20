@@ -1,0 +1,59 @@
+package io.github.jeelnadaa.waypoint.car
+
+import io.github.jeelnadaa.waypoint.core.map.MapOverlayColors
+import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.SavedPlace
+import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
+import io.github.jeelnadaa.waypoint.core.themes.Lexicon
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Everything the car screens need from the app. The app implements it, so :car never depends on :app
+ * and phone and car share one navigation session, one search, one set of saved places.
+ */
+interface CarHost {
+    /** The active world: map style, overlay colours and its words. */
+    val world: StateFlow<CarWorld>
+    val units: StateFlow<Units>
+    /** Player arrow, or null without a fix (or without location permission). */
+    val player: StateFlow<PlayerMarker?>
+    /** The running trip, or null. */
+    val trip: StateFlow<CarTrip?>
+    val saved: StateFlow<List<SavedPlace>>
+    val muted: StateFlow<Boolean>
+
+    /** Location permission is granted (asked for on the phone; the car cannot show the system dialog). */
+    fun locationAllowed(): Boolean
+
+    suspend fun search(query: String, near: GeoPoint?): List<Place>
+
+    /** Driving routes from the player's position to [destination]; throws when routing fails. */
+    suspend fun routesTo(destination: Place): List<Route>
+    fun startTrip(route: Route, destination: Place)
+    fun endTrip()
+    fun toggleMute()
+}
+
+/** Implemented by the Application so the car service can find the host. */
+interface CarHostProvider {
+    val carHost: CarHost
+}
+
+data class CarWorld(val id: String, val styleUri: String, val colors: MapOverlayColors, val lexicon: Lexicon) {
+    companion object {
+        /** Until the world is read from settings: default words, no map yet. */
+        val LOADING = CarWorld("", "", MapOverlayColors(0, 0, 0, 0, 0, null), Lexicon.DEFAULT)
+    }
+}
+
+data class CarTrip(
+    val route: Route,
+    val destinationName: String,
+    val guidance: GuidanceState?,
+    val rerouting: Boolean,
+    val arrived: Boolean,
+)

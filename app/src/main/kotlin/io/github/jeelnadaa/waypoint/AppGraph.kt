@@ -61,6 +61,15 @@ class AppGraph(private val app: Application) {
         NavigationSession(appScope, router = { stops, mode, units -> valhalla.route(stops, mode, units) }, say = { voicePlayer.say(it) }, game = game)
     }
 
+    /** Voice mute, shared by phone and car. */
+    val muted = kotlinx.coroutines.flow.MutableStateFlow(false)
+    fun setMuted(on: Boolean) {
+        muted.value = on
+        voicePlayer.muted = on
+    }
+
+    val trips by lazy { io.github.jeelnadaa.waypoint.navigation.TripStarter(app, this) }
+
     /** Latest units setting, for places that cannot suspend (notifications). */
     @Volatile var currentUnits: Units = Units.METRIC
     fun unitsNow(): Units = currentUnits

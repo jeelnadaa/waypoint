@@ -2,12 +2,18 @@ package io.github.jeelnadaa.waypoint
 
 import android.app.Application
 import android.os.StrictMode
+import io.github.jeelnadaa.waypoint.car.AppCarHost
+import io.github.jeelnadaa.waypoint.car.CarHost
+import io.github.jeelnadaa.waypoint.car.CarHostProvider
 import io.github.jeelnadaa.waypoint.update.UpdateWorker
 import org.maplibre.android.MapLibre
 
-open class WaypointApp : Application() {
+open class WaypointApp : Application(), CarHostProvider {
     lateinit var graph: AppGraph
         private set
+
+    /** Android Auto talks to the app through this (created when a car connects). */
+    override val carHost: CarHost by lazy { AppCarHost(this, graph) }
 
     override fun onCreate() {
         super.onCreate()

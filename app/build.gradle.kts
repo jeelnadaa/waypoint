@@ -102,6 +102,7 @@ dependencies {
     implementation(project(":core:update"))
     implementation(project(":core:voice"))
     implementation(project(":feature:game"))
+    implementation(project(":car"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -1,0 +1,69 @@
+package io.github.jeelnadaa.waypoint.car
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.dp
+import io.github.jeelnadaa.waypoint.core.map.CameraRequest
+import io.github.jeelnadaa.waypoint.core.map.FollowMode
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.Route
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.ln
+
+/** What the car map shows beyond the trip itself: camera mode, gestures, route previews. Screens drive it. */
+class CarMapController {
+    private val _follow = MutableStateFlow(FollowMode.FOLLOW)
+    val follow: StateFlow<FollowMode> = _follow.asStateFlow()
+    private val _camera = MutableStateFlow<CameraRequest?>(null)
+    val camera: StateFlow<CameraRequest?> = _camera.asStateFlow()
+    /** Map area not covered by the car's template cards, so the player stays in view. */
+    private val _padding = MutableStateFlow(PaddingValues(0.dp))
+    val padding: StateFlow<PaddingValues> = _padding.asStateFlow()
+    private val _preview = MutableStateFlow<List<Route>>(emptyList())
+    /** Routes shown while choosing one (first = highlighted). */
+    val preview: StateFlow<List<Route>> = _preview.asStateFlow()
+    private val _pin = MutableStateFlow<GeoPoint?>(null)
+    /** Destination marker while previewing. */
+    val pin: StateFlow<GeoPoint?> = _pin.asStateFlow()
+    private var token = 0L
+
+    fun panBy(dxPx: Float, dyPx: Float) {
+        _follow.value = FollowMode.NONE
+        _camera.value = CameraRequest.PanBy(dxPx, dyPx, ++token)
+    }
+
+    fun zoomBy(delta: Double) {
+        _camera.value = CameraRequest.ZoomBy(delta, ++token)
+    }
+
+    /** Pinch: the car reports a scale factor; the map zooms in powers of two. */
+    fun scale(factor: Float) {
+        if (factor > 0f) zoomBy(ln(factor.toDouble()) / ln(2.0))
+    }
+
+    fun recenter(headingUp: Boolean) {
+        _follow.value = if (headingUp) FollowMode.HEADING_UP else FollowMode.FOLLOW
+    }
+
+    fun showPreview(routes: List<Route>, destination: GeoPoint) {
+        _preview.value = routes
+        _pin.value = destination
+        _follow.value = FollowMode.NONE
+        val points = routes.firstOrNull()?.points ?: listOf(destination)
+        _camera.value = CameraRequest.Fit(points, ++token)
+    }
+
+    fun clearPreview() {
+        _preview.value = emptyList()
+        _pin.value = null
+    }
+
+    fun setVisibleArea(left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int, dpi: Int) {
+        val px = dpi / 160f
+        _padding.value = PaddingValues(
+            start = (left / px).dp, top = (top / px).dp,
+            end = ((width - right).coerceAtLeast(0) / px).dp, bottom = ((height - bottom).coerceAtLeast(0) / px).dp,
+        )
+    }
+}

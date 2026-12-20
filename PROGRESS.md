@@ -6,7 +6,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 **Latest release:** v0.1.6 (first release: Phase 1 + Phase 2 steps 1–4)
 
 ## In progress
-- Phase 3 — Car and offline (SPEC.md §4 Phase 3): starting with Android Auto (`:car` module, Car App Library templates).
+- Phase 3 — Car and offline (SPEC.md §4 Phase 3). Android Auto built (below); next: offline routing, then downloadable theme/voice packs.
 
 ## Next
 1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
@@ -15,6 +15,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 4. Voice bake-off (SPEC.md §6.4): Chatterbox and newer expressive models against Kokoro on the 20 bake-off lines per character; owner listens blind and picks. Kokoro packs ship until then.
 
 ## Done
+- 2026-12-21 — **Android Auto** (Phase 3 step 1): `:car` module (Car App Library 1.8, min Car API 7). Themed map on the car surface (same MapLibre composable via VirtualDisplay + Presentation), pan/pinch/zoom/recenter, Search, saved places (world's words, Home/Work first), route preview with 1–3 routes, turn-by-turn NavigationTemplate (next turn arrow, road, distance, ETA, mute, End), themed rerouting/arrival messages, NavigationManager trip updates. Phone and car share one trip (start in either, end in either), world and mute via `CarHost`/`TripStarter`. Tests: 14 car tests (templates, themed words, search → preview → start, saved places, maneuver and distance mapping, gestures) + 4 app tests (shared trip, world, mute); 124 total green, lint clean, release APK 24.2 MB. **Not yet checked on the Desktop Head Unit or a real car** (needs a phone with Android Auto; owner checklist below).
 - 2026-12-21 — **First character voice packs** (Phase 2 step 5): Sergeant (Tactical Ops), Hustler (Street City), Outlaw (Frontier), 354 lines each, metric + imperial, Kokoro-82M (Apache-2.0) built-in speakers, all 1,062 lines pass the Whisper word check. Release APK 24 MB with all three packs (now arm64-only; debug keeps x86_64 for the emulator). voicegen: `--only` to redo single lines, pace-varied takes (Kokoro is deterministic, so seeded retakes were identical), homophone-aware word check; three templates reworded where the voice slurred. **Not yet heard on a phone by the owner.**
 - 2026-12-21 — **Phase 2b game layer**: `:feature:game` (explored ~20 m cells in a compact binary file, trip tracker that ignores GPS jitter and jumps, XP/levels, 9 achievements, progress store), arrival screen ("Objective complete" with XP, rank bar, this trip's distance/time/new ground, unlocked achievements, save destination), mission checklist for multi-stop trips, World map screen (fog of war, rank, totals, achievements, legend) on the third home tab, "Fog of war on the map" setting. Heat meter, speed cameras, day/night styles and chatter deferred (SPEC.md Phase 2b).
 - 2026-12-21 — Tests: 106 JVM/Robolectric tests green (+7 game rules, +2 session/game integration, +world map and arrival screens).
@@ -34,6 +35,9 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-21 — Android Auto: `minCarApiLevel` 7 (MapWithContentTemplate, Header); the car map reuses the phone's map composable on a VirtualDisplay so themes need nothing car-specific; `:car` talks to the app only through `CarHost`.
+- 2026-12-21 — Release APK is arm64-v8a only (24 MB with three voice packs); debug keeps x86_64 for the CI emulator.
+- 2026-12-21 — Voice packs: Kokoro-82M built-in speakers (bm_george and others), lines that fail the Whisper check at every pace are reworded in the character script rather than shipped slurred.
 - 2026-12-20 — Phase 2: phone text-to-speech is the fallback voice until character packs exist; packs are pre-rendered with Kokoro-82M first (Apache-2.0, built-in speakers), the expressive-model bake-off (Chatterbox, IndexTTS2, Higgs Audio) follows.
 - 2026-12-20 — Speed limits deferred (Valhalla route responses do not carry them; needs trace attributes). Recorded in SPEC.md.
 - 2026-12-20 — Phase 1 storage: DataStore (preferences + one JSON file) instead of Room; Room arrives with fog of war (Phase 2b). Faster builds, no annotation processing.
@@ -59,5 +63,5 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - [ ] Real drive: guidance timing, reroute, arrival
 - [ ] Each changed voice pack heard in the car
 - [ ] Each changed theme checked day and night
-- [ ] Android Auto on the Desktop Head Unit or a real car
+- [ ] Android Auto on the Desktop Head Unit or a real car: app shows in the launcher, map draws in the world's style, pan/zoom, search → route → start, turn card updates, voice through car speakers, End, trip started in car shows on phone
 - [ ] Update from the previous release installs cleanly

@@ -12,13 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
 import io.github.jeelnadaa.waypoint.core.map.MapMarker
-import io.github.jeelnadaa.waypoint.core.map.MapOverlayColors
 import io.github.jeelnadaa.waypoint.core.map.MapRoute
 import io.github.jeelnadaa.waypoint.core.map.MarkerKind
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
-import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
-import io.github.jeelnadaa.waypoint.core.themes.ThemePack
+import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
@@ -87,15 +85,3 @@ private fun stopMarkers(stops: List<io.github.jeelnadaa.waypoint.ui.PlanStop>): 
         val kind = if (i == stops.lastIndex) MarkerKind.DESTINATION else MarkerKind.STOP
         MapMarker("${p.id}#$i", p.point, kind, label = i.toString())
     }
-
-fun ThemePack.overlayColors(): MapOverlayColors = with(manifest.map) {
-    MapOverlayColors(
-        route = ThemeColor.parse(route),
-        routeCasing = ThemeColor.parse(routeCasing),
-        routeAlt = ThemeColor.parse(routeAlt),
-        player = ThemeColor.parse(player),
-        playerStroke = ThemeColor.parse(playerStroke),
-        routeDash = routeDash,
-        fog = ThemeColor.parse(manifest.ui.surface),
-    )
-}

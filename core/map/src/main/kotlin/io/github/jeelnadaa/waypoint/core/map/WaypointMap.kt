@@ -168,6 +168,8 @@ fun WaypointMap(
             } else if (r.points.size == 1) {
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(r.points[0].lat, r.points[0].lon), 15.0), 600)
             }
+            is CameraRequest.PanBy -> m.scrollBy(-r.dxPx, -r.dyPx)
+            is CameraRequest.ZoomBy -> m.animateCamera(CameraUpdateFactory.zoomBy(r.delta), 250)
             null -> Unit
         }
     }

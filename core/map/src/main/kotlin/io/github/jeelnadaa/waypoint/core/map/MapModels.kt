@@ -22,6 +22,10 @@ enum class FollowMode { NONE, FOLLOW, HEADING_UP }
 sealed class CameraRequest(val token: Long) {
     class Center(val point: GeoPoint, val zoom: Double?, token: Long) : CameraRequest(token)
     class Fit(val points: List<GeoPoint>, token: Long) : CameraRequest(token)
+    /** Moves the map by screen pixels (car touchpad and drag gestures). */
+    class PanBy(val dxPx: Float, val dyPx: Float, token: Long) : CameraRequest(token)
+    /** Zooms by [delta] levels, around the centre (car zoom buttons and pinch). */
+    class ZoomBy(val delta: Double, token: Long) : CameraRequest(token)
 }
 
 data class VisibleArea(val center: GeoPoint, val zoom: Double, val south: Double, val west: Double, val north: Double, val east: Double)

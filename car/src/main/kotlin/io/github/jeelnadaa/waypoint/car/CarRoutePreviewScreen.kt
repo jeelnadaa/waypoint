@@ -1,0 +1,91 @@
+package io.github.jeelnadaa.waypoint.car
+
+import androidx.car.app.CarContext
+import androidx.car.app.Screen
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.Header
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapController
+import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.Route
+import kotlinx.coroutines.launch
+
+/** Routes to a place, drawn on the map; tapping a route starts the trip. */
+class CarRoutePreviewScreen(
+    carContext: CarContext,
+    private val host: CarHost,
+    private val map: CarMapController,
+    private val destination: Place,
+) : Screen(carContext) {
+    private var routes: List<Route>? = null
+    private var failed = false
+
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = map.clearPreview()
+        })
+        lifecycleScope.launch {
+            val result = runCatching { host.routesTo(destination) }
+            routes = result.getOrNull().orEmpty()
+            failed = result.isFailure || routes.isNullOrEmpty()
+            routes?.takeIf { it.isNotEmpty() }?.let { map.showPreview(it, destination.point) }
+            invalidate()
+        }
+    }
+
+    override fun onGetTemplate(): Template {
+        val units = host.units.value
+        val start = host.world.value.lexicon.one("start_navigation")
+        val list = ListTemplate.Builder()
+            .setHeader(Header.Builder().setTitle(destination.name).setStartHeaderAction(Action.BACK).build())
+        val r = routes
+        if (r == null) {
+            list.setLoading(true)
+        } else {
+            list.setSingleList(
+                ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.car_route_failed)).apply {
+                    if (!failed) r.take(3).forEachIndexed { i, route ->
+                        val summary = carContext.getString(
+                            R.string.car_route_summary,
+                            Format.duration(route.durationSeconds), Format.distance(route.distanceMeters, units),
+                        )
+                        addItem(
+                            Row.Builder().setTitle(summary).apply {
+                                route.viaStreets.firstOrNull()?.let { addText(carContext.getString(R.string.car_via, it)) }
+                            }.addAction(CarTemplates.action(carContext, start) { start(i) })
+                                .setOnClickListener { start(i) }.build(),
+                        )
+                    }
+                }.build(),
+            )
+        }
+        return MapWithContentTemplate.Builder()
+            .setContentTemplate(list.build())
+            .setMapController(MapController.Builder().setMapActionStrip(zoomStrip(carContext, map)).build())
+            .build()
+    }
+
+    internal fun start(index: Int) {
+        val route = routes?.getOrNull(index) ?: return
+        host.startTrip(route, destination)
+        map.clearPreview()
+        screenManager.popToRoot()
+    }
+
+    companion object {
+        fun zoomStrip(ctx: CarContext, map: CarMapController): ActionStrip = ActionStrip.Builder()
+            .addAction(Action.PAN)
+            .addAction(CarTemplates.iconAction(ctx, R.drawable.ic_car_zoom_in) { map.zoomBy(1.0) })
+            .addAction(CarTemplates.iconAction(ctx, R.drawable.ic_car_zoom_out) { map.zoomBy(-1.0) })
+            .build()
+    }
+}

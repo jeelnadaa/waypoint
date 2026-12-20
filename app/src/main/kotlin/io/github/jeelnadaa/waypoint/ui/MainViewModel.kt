@@ -90,7 +90,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(saved = sorted, recents = p.recents) }
         }.launchIn(viewModelScope)
         cameraSnapshots.filterNotNull().debounce(1_500).onEach { graph.settings.saveCamera(it) }.launchIn(viewModelScope)
-        graph.navigation.state.onEach { n -> _state.update { it.copy(nav = n) } }.launchIn(viewModelScope)
+        graph.navigation.state.onEach { n -> _state.update { tripSync(it.copy(nav = n), n) } }.launchIn(viewModelScope)
+        graph.muted.onEach { m -> _state.update { it.copy(muted = m) } }.launchIn(viewModelScope)
         graph.voicePlayer.speaking.onEach { u -> _state.update { it.copy(subtitle = u) } }.launchIn(viewModelScope)
         graph.settings.settings.onEach { graph.currentUnits = it.units }.launchIn(viewModelScope)
         graph.settings.settings.map { it.fogOnMap }.distinctUntilChanged().onEach { refreshExplored() }.launchIn(viewModelScope)
@@ -339,27 +340,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val here = player.value?.fix?.point ?: route.points.first()
         val stops = m.stops.map { RouteStop(it.place?.point ?: here, it.place?.name.orEmpty(), it.passThrough) }
         viewModelScope.launch {
-            val s = _state.value
-            val units = s.settings?.units ?: Units.METRIC
-            val director = io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(activeVoicePack(), s.tokens.lexicon, units)
-            graph.navigation.start(route, stops, m.mode, units, director)
-            io.github.jeelnadaa.waypoint.navigation.NavigationService.start(getApplication())
+            graph.trips.start(route, stops, m.mode)
             _state.update { it.copy(mapMode = MapMode.Trip(m.stops), follow = FollowMode.HEADING_UP) }
         }
     }
 
     fun endTrip() {
-        graph.navigation.stop()
-        io.github.jeelnadaa.waypoint.navigation.NavigationService.stop(getApplication())
+        graph.trips.end()
         _state.update { it.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) }
+    }
+
+    /** A trip started or ended elsewhere (Android Auto) switches the phone into or out of the trip screen. */
+    private fun tripSync(s: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState = when {
+        nav != null && s.mapMode !is MapMode.Trip -> s.copy(
+            mapMode = MapMode.Trip(listOf(PlanStop(null)) + nav.remainingStops.mapIndexed { i, st ->
+                PlanStop(Place("trip#$i", st.name, st.point), st.passThrough)
+            }),
+            follow = FollowMode.HEADING_UP,
+        )
+        nav == null && s.mapMode is MapMode.Trip -> s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW)
+        else -> s
     }
 
     fun toggleHud() = _state.update { s -> (s.mapMode as? MapMode.Trip)?.let { s.copy(mapMode = it.copy(hud = !it.hud)) } ?: s }
 
     fun toggleMute() {
-        val muted = !_state.value.muted
-        graph.voicePlayer.muted = muted
-        _state.update { it.copy(muted = muted) }
+        graph.setMuted(!graph.muted.value)
     }
 
     // --- Voices -------------------------------------------------------------------------------------
@@ -367,9 +373,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The voice to use: the world's own when "voice follows world" is on, else the chosen one (null = phone TTS). */
     suspend fun activeVoicePack(): io.github.jeelnadaa.waypoint.core.voice.VoicePack? {
         val s = _state.value
-        val follows = s.settings?.voiceFollowsTheme ?: true
-        val id = if (follows) s.theme?.manifest?.defaultVoice else s.settings?.voiceId
-        return graph.voices.byId(id)
+        return graph.trips.voiceFor(s.settings ?: return null, s.theme)
     }
 
     fun chooseVoice(id: String) = viewModelScope.launch {
