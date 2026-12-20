@@ -24,6 +24,8 @@ data class Settings(
     val autoDownloadUpdates: Boolean,
     /** Chosen voice when it does not follow the world: a pack id, or [PHONE_VOICE]. */
     val voiceId: String?,
+    /** Show fog of war on the main map (the World map always shows it). */
+    val fogOnMap: Boolean = false,
 ) {
     companion object {
         const val PHONE_VOICE = "phone"
@@ -44,6 +46,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             } else null,
             autoDownloadUpdates = p[AUTO_UPDATES] ?: true,
             voiceId = p[VOICE_ID],
+            fogOnMap = p[FOG_ON_MAP] ?: false,
         )
     }
 
@@ -53,6 +56,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setTravelMode(mode: TravelMode) = store.edit { it[MODE] = mode.name }
     suspend fun setAutoDownloadUpdates(on: Boolean) = store.edit { it[AUTO_UPDATES] = on }
     suspend fun setVoice(id: String) = store.edit { it[VOICE_ID] = id }
+    suspend fun setFogOnMap(on: Boolean) = store.edit { it[FOG_ON_MAP] = on }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
         it[LAST_LON] = c.center.lon
@@ -66,6 +70,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val MODE = stringPreferencesKey("travel_mode")
         val AUTO_UPDATES = booleanPreferencesKey("auto_download_updates")
         val VOICE_ID = stringPreferencesKey("voice_id")
+        val FOG_ON_MAP = booleanPreferencesKey("fog_on_map")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")
         val LAST_ZOOM = doublePreferencesKey("last_zoom")

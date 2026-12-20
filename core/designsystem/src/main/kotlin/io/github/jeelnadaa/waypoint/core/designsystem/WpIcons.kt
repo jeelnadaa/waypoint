@@ -55,5 +55,7 @@ object WpIcons {
     val Volume by lazy { icon("volume", "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12") }
     val VolumeOff by lazy { icon("volume-off", "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6") }
     val Play by lazy { icon("play", "M7 4l13 8-13 8z", fill = true) }
+    val Star by lazy { icon("star", "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z") }
+    val Trophy by lazy { icon("trophy", "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6") }
     val Globe by lazy { icon("globe", "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18") }
 }

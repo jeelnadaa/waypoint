@@ -47,6 +47,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             routes = routesFor(state),
             markers = markersFor(state),
             follow = state.follow,
+            explored = state.explored,
             cameraRequest = state.cameraRequest,
             initialCenter = state.settings?.lastCamera?.center,
             initialZoom = state.settings?.lastCamera?.zoom ?: 15.0,
@@ -57,6 +58,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             onUserGesture = vm::onUserGesture,
             modifier = Modifier.fillMaxSize(),
         )
+        if (state.screen == io.github.jeelnadaa.waypoint.ui.Screen.WorldMap) return@Box
         when (val mode = state.mapMode) {
             MapMode.Browse -> BrowseOverlay(state, player, vm, onRequestLocation)
             is MapMode.PlaceSelected -> PlaceSheet(state, player, mode, vm)
@@ -94,5 +96,6 @@ fun ThemePack.overlayColors(): MapOverlayColors = with(manifest.map) {
         player = ThemeColor.parse(player),
         playerStroke = ThemeColor.parse(playerStroke),
         routeDash = routeDash,
+        fog = ThemeColor.parse(manifest.ui.surface),
     )
 }

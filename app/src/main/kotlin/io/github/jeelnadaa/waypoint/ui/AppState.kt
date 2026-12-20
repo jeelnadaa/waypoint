@@ -21,6 +21,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object Offline : Screen
     data object Voices : Screen
+    data object WorldMap : Screen
     data class WorldPicker(val firstRun: Boolean) : Screen
 }
 
@@ -81,6 +82,10 @@ data class AppUiState(
     val subtitle: io.github.jeelnadaa.waypoint.core.voice.Utterance? = null,
     val voices: List<io.github.jeelnadaa.waypoint.core.voice.VoicePack> = emptyList(),
     val muted: Boolean = false,
+    val progress: io.github.jeelnadaa.waypoint.feature.game.Progress = io.github.jeelnadaa.waypoint.feature.game.Progress(),
+    val exploredCells: Int = 0,
+    /** Explored cell centres in the visible area, when fog is shown. */
+    val explored: List<io.github.jeelnadaa.waypoint.core.model.GeoPoint>? = null,
 )
 
 /** Player state is separate from [AppUiState]: it changes ~20 times a second and only the map reads it. */

@@ -70,6 +70,7 @@ fun WaypointRoot(vm: MainViewModel) {
                     Screen.Settings -> SettingsScreen(state, vm)
                     Screen.Offline -> OfflineMapsScreen(state, vm)
                     Screen.Voices -> io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(state, vm)
+                    Screen.WorldMap -> io.github.jeelnadaa.waypoint.ui.game.WorldMapScreen(state, vm)
                     is Screen.WorldPicker -> WorldPickerScreen(state, vm, screen.firstRun)
                 }
             }

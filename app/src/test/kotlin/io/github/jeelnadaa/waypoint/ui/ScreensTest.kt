@@ -165,5 +165,34 @@ class ScreensTest {
         vm.endTrip()
     }
 
+    @Test fun worldMapShowsRankStatsAndAchievements() {
+        val vm = viewModel("street")
+        waitFor { vm.state.value.progress == vm.state.value.progress } // game data loaded with the view model
+        show(vm) { io.github.jeelnadaa.waypoint.ui.game.WorldMapScreen(it, vm) }
+        compose.onNodeWithText("WORLD MAP").assertIsDisplayed()
+        compose.onNodeWithText("LEVEL 1 · REP", substring = true).assertIsDisplayed() // Street City calls XP "Rep"
+        compose.onNodeWithText("First contact").assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/world_map_street.png")
+    }
+
+    @Test fun arrivalShowsThemedTitleAndXp() {
+        val vm = viewModel("tactical")
+        val trip = startTrip(vm)
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        // Finish the drive: along the leg, round the corner to the destination.
+        val km = 0.0089932
+        var t = 2L
+        var lat = 37.0 + 1.6 * km
+        while (lat <= 37.0 + 2 * km) { app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(lat, -122.0), 5f, 0.0, 13.0, 0.0, t++)); lat += 0.0001 }
+        var lon = -122.0
+        while (lon >= -122.0 - km - 0.0003) { app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 2 * km, lon), 5f, 270.0, 13.0, 0.0, t++)); lon -= 0.0001 }
+        waitFor { vm.state.value.nav?.result != null }
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithText("OBJECTIVE COMPLETE").assertIsDisplayed()
+        compose.onNodeWithText("+", substring = true).assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/arrival_tactical.png")
+        vm.endTrip()
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() = onNode(androidx.compose.ui.test.isRoot())
 }

@@ -34,4 +34,6 @@ data class MapOverlayColors(
     val player: Int,
     val playerStroke: Int,
     val routeDash: List<Float>?,
+    /** Fog of war colour (usually the theme surface); drawn semi-transparent. */
+    val fog: Int = 0xFF000000.toInt(),
 )

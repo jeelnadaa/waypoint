@@ -2,12 +2,11 @@
 
 Keep this file current at the end of every task (see AGENTS.md §2).
 
-**Current phase:** 2 — Navigation and voices (in progress; Phase 1 done, first release pending a green CI run)
-**Latest release:** none yet
+**Current phase:** 2b — Game layer (built); Phase 2 finishing (first character voice packs generating)
+**Latest release:** v0.1.6 (first release: Phase 1 + Phase 2 steps 1–4)
 
 ## In progress
 - Phase 2 step 5: generating the first character voice packs (Sergeant, Hustler, Outlaw) with Kokoro-82M.
-- Waiting for a green CI run on `main` to publish the first release.
 
 ## Next
 1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
@@ -16,6 +15,9 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 4. Phase 2 (starts as soon as the Phase 1 release is green): guidance engine → `:core:voice` → trip screen + HUD → foreground service → voicegen and first character packs (SPEC.md §4 Phase 2 delivery order).
 
 ## Done
+- 2026-12-21 — **Phase 2b game layer**: `:feature:game` (explored ~20 m cells in a compact binary file, trip tracker that ignores GPS jitter and jumps, XP/levels, 9 achievements, progress store), arrival screen ("Objective complete" with XP, rank bar, this trip's distance/time/new ground, unlocked achievements, save destination), mission checklist for multi-stop trips, World map screen (fog of war, rank, totals, achievements, legend) on the third home tab, "Fog of war on the map" setting. Heat meter, speed cameras, day/night styles and chatter deferred (SPEC.md Phase 2b).
+- 2026-12-21 — Tests: 106 JVM/Robolectric tests green (+7 game rules, +2 session/game integration, +world map and arrival screens).
+- 2026-12-20 — First release **v0.1.6** published by CI (all jobs green incl. emulator tests on the Pixel 8 profile).
 - 2026-12-20 — **Phase 2 steps 1–4 and the voicegen pipeline**: guidance engine (speed-based announcement points, stop arrivals, off-route after 5 s with 10 s reroute limit, heading-aware rerouting), `:core:voice` (voice.json with subtitle text per clip, validator, no-repeat variant picker, audio focus with ducking, phone-TTS fallback with themed sentences), navigation session in a foreground service (guidance continues with the screen off, next turn in the notification), trip screen with next/then turns, voice subtitles, mute, reroute state and Driving HUD, voice picker, `tools/voicegen` (scripts with `{lex:}` words, Kokoro/Chatterbox adapters, Whisper word check, loudness normalisation, Opus packager) with 3 character scripts.
 - 2026-12-20 — Performance fix found by the CI emulator test: compass jitter kept the arrow animating and the UI recomposing ~16×/s while standing still. Deadbands added (map and view model).
 - 2026-12-20 — Tests: 93 JVM/Robolectric tests green locally (+16 guidance engine simulated drives, +7 voice director, +4 navigation session, +3 voice pack, +deadband, voice picker screen); 8 voicegen pytest tests green.

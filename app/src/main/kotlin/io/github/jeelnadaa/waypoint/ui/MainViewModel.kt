@@ -93,7 +93,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.navigation.state.onEach { n -> _state.update { it.copy(nav = n) } }.launchIn(viewModelScope)
         graph.voicePlayer.speaking.onEach { u -> _state.update { it.copy(subtitle = u) } }.launchIn(viewModelScope)
         graph.settings.settings.onEach { graph.currentUnits = it.units }.launchIn(viewModelScope)
+        graph.settings.settings.map { it.fogOnMap }.distinctUntilChanged().onEach { refreshExplored() }.launchIn(viewModelScope)
         viewModelScope.launch { _state.update { it.copy(voices = graph.voices.all()) } }
+        viewModelScope.launch {
+            graph.game.init()
+            graph.game.progress.collect { p -> _state.update { it.copy(progress = p, exploredCells = graph.game.cells.size) } }
+        }
         watchConnectivity()
         if (!BuildConfig.DEBUG) checkForUpdate(silent = true)
     }
@@ -104,13 +109,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Navigation between screens ---------------------------------------------------------------
 
-    fun open(screen: Screen) = _state.update { it.copy(screen = screen) }
+    fun open(screen: Screen) {
+        _state.update { it.copy(screen = screen) }
+        refreshExplored()
+    }
 
     fun back(): Boolean {
         val s = _state.value
         when {
             s.screen is Screen.WorldPicker && (s.screen as Screen.WorldPicker).firstRun -> return false
-            s.screen !is Screen.Map -> _state.update { it.copy(screen = if (it.screen == Screen.Offline || it.screen == Screen.Voices) Screen.Settings else Screen.Map) }
+            s.screen !is Screen.Map -> {
+                _state.update { it.copy(screen = if (it.screen == Screen.Offline || it.screen == Screen.Voices) Screen.Settings else Screen.Map) }
+                refreshExplored()
+            }
             s.mapMode is MapMode.Trip && (s.mapMode as MapMode.Trip).hud -> toggleHud()
             s.mapMode is MapMode.Trip -> endTrip()
             s.mapMode is MapMode.Planning -> {
@@ -153,6 +164,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onCameraIdle(area: VisibleArea) {
         _state.update { it.copy(visibleArea = area) }
         cameraSnapshots.value = CameraSnapshot(area.center, area.zoom)
+        refreshExplored()
+    }
+
+    private var exploredJob: Job? = null
+
+    /** Fog shows on the World map, or on the main map when the owner switched it on. */
+    private fun fogWanted(s: AppUiState) = s.screen == Screen.WorldMap || s.settings?.fogOnMap == true
+
+    fun refreshExplored() {
+        val s = _state.value
+        val area = s.visibleArea
+        if (!fogWanted(s) || area == null || !graph.game.ready) {
+            if (s.explored != null && !fogWanted(s)) _state.update { it.copy(explored = null) }
+            return
+        }
+        exploredJob?.cancel()
+        exploredJob = viewModelScope.launch(Dispatchers.Default) {
+            // Pad the box a little so panning does not show empty edges.
+            val padLat = (area.north - area.south) * 0.25
+            val padLon = (area.east - area.west) * 0.25
+            val cells = graph.game.cells.within(area.south - padLat, area.west - padLon, area.north + padLat, area.east + padLon)
+            _state.update { it.copy(explored = cells) }
+        }
+    }
+
+    fun setFogOnMap(on: Boolean) = viewModelScope.launch {
+        graph.settings.setFogOnMap(on)
+        refreshExplored()
     }
 
     fun onUserGesture() = _state.update { it.copy(follow = FollowMode.NONE) }

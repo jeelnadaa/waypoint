@@ -98,6 +98,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:update"))
     implementation(project(":core:voice"))
+    implementation(project(":feature:game"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

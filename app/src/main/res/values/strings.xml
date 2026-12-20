@@ -84,6 +84,27 @@
     <string name="voices_original">Every voice is an original character, recorded ahead of time and played offline.</string>
     <string name="arrived_title">%1$s</string>
 
+    <!-- Game layer (Phase 2b) -->
+    <string name="world_map">World map</string>
+    <string name="level">Level %1$d</string>
+    <string name="xp_to_next">%1$s / %2$s XP to level %3$d</string>
+    <string name="xp_earned">+%1$d XP</string>
+    <string name="stat_trips">Trips</string>
+    <string name="stat_distance">Distance</string>
+    <string name="stat_new_ground">New ground</string>
+    <string name="stat_explored">Places explored</string>
+    <string name="stat_time">Time</string>
+    <string name="achievements">Achievements</string>
+    <string name="achievement_unlocked">Achievement unlocked: %1$s</string>
+    <string name="level_up">Level up! Level %1$d</string>
+    <string name="fog_on_map">Fog of war on the map</string>
+    <string name="fog_on_map_sub">Dim unexplored ground; your trails glow</string>
+    <string name="section_game">Game layer</string>
+    <string name="legend_you">You</string>
+    <string name="legend_explored">Explored</string>
+    <string name="legend_unexplored">Unexplored</string>
+    <string name="legend">Legend</string>
+
     <!-- Saved -->
     <string name="rename">Rename</string>
     <string name="delete">Delete</string>

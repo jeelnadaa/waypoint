@@ -38,7 +38,7 @@ Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, ga
 | Search / geocoding | Photon (komoot), Nominatim as fallback | Free, autocomplete-friendly |
 | Routing | Valhalla (public FOSSGIS server first, self-host option) | Turn-by-turn maneuvers, lanes, multiple modes |
 | Location | Fused Location Provider | Battery and accuracy |
-| Storage | DataStore (settings; saved places and recents as one JSON file) in Phase 1; Room added for fog of war and stats in Phase 2b | Phase 1 data is tiny; no annotation processing keeps builds fast |
+| Storage | DataStore (settings; saved places and recents as one JSON file); explored cells in a compact binary file; totals and achievements as JSON | No database or annotation processing needed: fast builds, fast start |
 | DI | Manual constructor injection (`AppGraph`) | No reflection or code generation: faster startup and faster builds |
 | Networking | OkHttp + kotlinx.serialization (no Retrofit) | Smallest, fastest stack; no reflection |
 | Reading font | **Satoshi** (Fontshare, ITF Free Font License) | Brand typeface for all reading text. The license allows embedding in the app but not publishing the font files, so they are never committed: the build downloads them from Fontshare (`./gradlew fetchFonts`, CI caches them) |
@@ -131,14 +131,16 @@ The player arrow always points where the phone is facing, also when standing sti
 5. `tools/voicegen` pipeline (scripts, model adapters, auto-QA, packager) and the first character packs for the Phase 1 worlds (Sergeant, Hustler, Outlaw).
 
 ### Phase 2b — Game layer (all optional, toggles in settings)
-- **Objective Complete** banner and sound on arrival.
-- **Fog of war**: roads never driven stay darkened; driven road segments are revealed and stored locally.
-- **XP and levels** for distance and new roads; **achievements**.
-- **Heat meter**: rises when over the speed limit; speed camera warnings from OSM data.
-- **Missions**: multi-stop trips shown as an objective checklist.
-- **Day/night cycle**: theme variant follows sunrise/sunset.
-- **Pause-menu map**: full map screen styled like a game menu with legend.
-- Character chatter: rare idle lines on long straight roads (rate-limited, can be disabled).
+- **Objective Complete** screen on arrival: themed title ("Objective complete", "Bounty claimed"), XP earned, distance, time, new ground explored, any achievement unlocked.
+- **Fog of war (explored ground):** every place you travel is recorded as ~20 m grid cells (stored on the phone only, compact binary file, no database needed). The World map screen dims everything with a fog layer and your explored ground glows on top in the world's colour; the main map shows the fog only when "Fog of war on the map" is switched on (off by default, so everyday navigation stays bright). "Explored" = distinct cells, also shown as km of new ground.
+- **XP and levels:** 10 XP per km of new ground, 2 XP per km of known ground, 50 XP per arrival, 25 XP per stop. Level n needs 500·n·(n+1)/2 XP in total. Level titles come from the lexicon key `xp` plus a rank list in the theme (default ranks if none).
+- **Achievements** (stored locally): First objective, 10 objectives, 100 objectives, 100 km, 1,000 km, 50 km of new ground, Night shift (10 arrivals between 20:00 and 05:00), Explorer (1,000 distinct cells), Multi-stop (a trip with 3+ stops).
+- **Missions:** a multi-stop trip shows its stops as a checklist in the trip screen; each stop ticks off when reached.
+- **Pause-menu map ("World map"):** full-screen map styled as a game menu with legend, fog of war, rank (level, XP to next level), totals and achievements. Reached from the home screen's third tab (named by the world's `xp` word, e.g. "Rank").
+- **Deferred to when speed limits exist (Phase 3, self-hosted Valhalla trace attributes):** the heat meter, speed-camera warnings and the "Clean record" achievement.
+- **Deferred:** day/night style variants (needs a second generated style per theme) and character chatter on long straights (needs `chatter` lines in every voice pack); both follow in Phase 3.
+
+**Phase 2b delivery order:** progress store (cells, totals, achievements) → XP/level rules → arrival screen → fog overlay → mission checklist → world map screen → settings toggles. Every step lands with tests.
 
 ### Phase 3 — Car and offline
 - Android Auto: map surface with the active theme, NavigationTemplate, search, saved places, voice guidance through the car.

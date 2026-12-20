@@ -71,7 +71,77 @@ fun TripOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Trip, vm:
         onDispose { view.keepScreenOn = false }
     }
     val units = state.settings?.units ?: Units.METRIC
-    if (mode.hud) HudOverlay(state, player, units, vm) else StandardTrip(state, mode, units, vm)
+    when {
+        state.nav?.guidance?.arrived == true -> ArrivalOverlay(state, mode, units, vm)
+        mode.hud -> HudOverlay(state, player, units, vm)
+        else -> StandardTrip(state, mode, units, vm)
+    }
+}
+
+/** "Objective complete": themed arrival with XP, rank progress, trip stats and unlocked achievements. */
+@Composable
+private fun ArrivalOverlay(state: AppUiState, mode: MapMode.Trip, units: Units, vm: MainViewModel) {
+    val t = Wp.tokens
+    val result = state.nav?.result
+    val destination = mode.stops.lastOrNull()?.place
+    Box(Modifier.fillMaxSize().background(t.surface.copy(alpha = 0.55f))) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(wpShape(t.radius)).background(t.surface)
+                .border(BorderStroke(t.borderWidth, t.border), wpShape(t.radius))
+                .windowInsetsPadding(WindowInsets.navigationBars).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(WpIcons.Flag, null, tint = t.accent, modifier = Modifier.size(44.dp))
+                Text(Wp.lex("arrived", 1).uppercase(), style = WpType.display(32.sp, bold = true).copy(letterSpacing = 1.sp), color = t.accent)
+                destination?.name?.let { Text(it, style = WpType.title, color = t.onSurface) }
+            }
+            state.subtitle?.let { Subtitle(it) }
+            if (result != null) {
+                Text(stringResource(R.string.xp_earned, result.xp.toInt()), style = WpType.display(28.sp, bold = true), color = t.accent)
+                if (result.levelAfter > result.levelBefore) Text(stringResource(R.string.level_up, result.levelAfter), style = WpType.title, color = t.onSurface)
+                io.github.jeelnadaa.waypoint.ui.game.RankCard(result.progress)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // This trip only (lifetime totals are on the World map screen).
+                    io.github.jeelnadaa.waypoint.ui.game.StatTile(stringResource(R.string.stat_distance), Format.distance(result.trip.meters, units), Modifier.weight(1f))
+                    io.github.jeelnadaa.waypoint.ui.game.StatTile(stringResource(R.string.stat_time), Format.duration(result.trip.seconds.toDouble()), Modifier.weight(1f))
+                    io.github.jeelnadaa.waypoint.ui.game.StatTile(stringResource(R.string.stat_new_ground), Format.distance(result.trip.newGroundMeters, units), Modifier.weight(1f))
+                }
+                result.unlocked.forEach { io.github.jeelnadaa.waypoint.ui.game.AchievementRow(it, unlocked = true) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (destination != null) {
+                    WpSecondaryButton(stringResource(R.string.save_place), {
+                        vm.savePlace(destination, destination.name, io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind.CUSTOM)
+                    }, modifier = Modifier.weight(1f), icon = WpIcons.Save)
+                }
+                io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton(stringResource(R.string.done), vm::endTrip, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Multi-stop trips: the stops as an objective checklist (SPEC.md Phase 2b missions). */
+@Composable
+private fun MissionChecklist(stops: List<io.github.jeelnadaa.waypoint.ui.PlanStop>, done: Int) {
+    val t = Wp.tokens
+    val targets = stops.drop(1)
+    if (targets.size < 2) return
+    Column(
+        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        targets.forEachIndexed { i, stop ->
+            val complete = i < done
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(20.dp).clip(wpShape(4.dp)).background(if (complete) t.accent else t.surface2), contentAlignment = Alignment.Center) {
+                    if (complete) Icon(WpIcons.Check, null, tint = t.onAccent, modifier = Modifier.size(14.dp))
+                }
+                val word = if (i == targets.lastIndex) Wp.lex("destination", 1) else Wp.lex("stop", 1)
+                Text("$word · ${stop.place?.name.orEmpty()}", style = WpType.label, color = if (complete) t.onSurfaceDim else t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable
@@ -87,6 +157,7 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
                 g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then) }
             }
             nav?.rerouteError?.let { Text(stringResource(R.string.reroute_failed, it), style = WpType.small, color = t.accent) }
+            MissionChecklist(mode.stops, nav?.stopsDone ?: 0)
             state.subtitle?.let { Subtitle(it) }
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

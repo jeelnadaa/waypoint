@@ -55,9 +55,10 @@ class AppGraph(private val app: Application) {
     /** Application-wide scope for work that outlives screens (navigation, rerouting). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val voices by lazy { VoiceRepository(app.assets) }
+    val game by lazy { io.github.jeelnadaa.waypoint.game.GameRecorder(File(app.filesDir, "game")) }
     val voicePlayer by lazy { VoicePlayer(app) }
     val navigation by lazy {
-        NavigationSession(appScope, router = { stops, mode, units -> valhalla.route(stops, mode, units) }, say = { voicePlayer.say(it) })
+        NavigationSession(appScope, router = { stops, mode, units -> valhalla.route(stops, mode, units) }, say = { voicePlayer.say(it) }, game = game)
     }
 
     /** Latest units setting, for places that cannot suspend (notifications). */

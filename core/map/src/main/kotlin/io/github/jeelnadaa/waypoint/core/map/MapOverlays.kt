@@ -3,7 +3,14 @@ package io.github.jeelnadaa.waypoint.core.map
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleBlur
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
+import org.maplibre.android.style.layers.PropertyFactory.visibility
+import org.maplibre.geojson.Polygon
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
@@ -44,6 +51,9 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
     private val routes = GeoJsonSource(SRC_ROUTES)
     private val markers = GeoJsonSource(SRC_MARKERS)
     private val player = GeoJsonSource(SRC_PLAYER)
+    private val explored = GeoJsonSource(SRC_EXPLORED)
+    private val fogLayer: FillLayer
+    private val exploredLayer: CircleLayer
     private val accuracyLayer: CircleLayer
     private var lastAccuracyKey = ""
 
@@ -54,6 +64,21 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         style.addImage(IMG_STOP, MarkerBitmaps.dot(colors.route, colors.playerStroke, density))
         style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.playerStroke, colors.route, density, sizeDp = 18))
 
+        style.addSource(explored)
+        // Fog of war: one world-sized polygon, then explored cells glowing through (hidden until enabled).
+        style.addSource(GeoJsonSource(SRC_FOG, Feature.fromGeometry(Polygon.fromLngLats(listOf(listOf(
+            Point.fromLngLat(-180.0, -85.0), Point.fromLngLat(180.0, -85.0), Point.fromLngLat(180.0, 85.0),
+            Point.fromLngLat(-180.0, 85.0), Point.fromLngLat(-180.0, -85.0),
+        ))))))
+        fogLayer = FillLayer(LYR_FOG, SRC_FOG).withProperties(fillColor(colors.fog), fillOpacity(0.62f), visibility(Property.NONE))
+        style.addLayer(fogLayer)
+        // A cell is ~22 m: radius in px follows the zoom so explored ground reads as a continuous glow.
+        exploredLayer = CircleLayer(LYR_EXPLORED, SRC_EXPLORED).withProperties(
+            circleColor(colors.player), circleOpacity(0.32f), circleBlur(0.6f),
+            circleRadius(Expression.interpolate(Expression.exponential(2f), Expression.zoom(), Expression.stop(10, 0.3f), Expression.stop(20, 300f))),
+            circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP), visibility(Property.NONE),
+        )
+        style.addLayer(exploredLayer)
         style.addSource(routes)
         style.addSource(markers)
         style.addSource(player)
@@ -91,6 +116,13 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         )
         style.addLayer(SymbolLayer(LYR_CONE, SRC_PLAYER).withProperties(iconImage(Expression.get("cone")), *rotate.toTypedArray()))
         style.addLayer(SymbolLayer(LYR_ARROW, SRC_PLAYER).withProperties(iconImage(IMG_ARROW), *rotate.toTypedArray()))
+    }
+
+    fun setFog(cells: List<GeoPoint>?) {
+        val v = if (cells == null) Property.NONE else Property.VISIBLE
+        fogLayer.setProperties(visibility(v))
+        exploredLayer.setProperties(visibility(v))
+        explored.setGeoJson(FeatureCollection.fromFeatures(cells.orEmpty().map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }))
     }
 
     fun setRoutes(list: List<MapRoute>) {
@@ -147,6 +179,10 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         private const val SRC_ROUTES = "wp-routes"
         private const val SRC_MARKERS = "wp-markers"
         private const val SRC_PLAYER = "wp-player"
+        private const val SRC_FOG = "wp-fog"
+        private const val SRC_EXPLORED = "wp-explored"
+        private const val LYR_FOG = "wp-fog"
+        private const val LYR_EXPLORED = "wp-explored"
         private const val LYR_ROUTE_ALT = "wp-route-alt"
         private const val LYR_ROUTE_CASING = "wp-route-casing"
         private const val LYR_ROUTE = "wp-route"

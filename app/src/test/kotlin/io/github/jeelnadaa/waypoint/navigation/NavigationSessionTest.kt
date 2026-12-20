@@ -89,4 +89,36 @@ class NavigationSessionTest {
         assertThat(session.state.value).isNull()
         session.onFix(fix(0.0, 0.0, 0)) // ignored after stop
     }
+
+    @Test fun arrivalRecordsXpAndAchievements() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val game = io.github.jeelnadaa.waypoint.game.GameRecorder(null, io = UnconfinedTestDispatcher(testScheduler)).also { it.init() }
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {}, clock = { now }, game = game)
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        var lat = 0.0
+        while (lat <= 2 * km) { session.onFix(fix(lat, 0.0, now)); lat += 14 / 111_195.0; now += 1000 }
+        var lon = 0.0
+        while (lon >= -0.5 * km - 0.0003) { session.onFix(fix(2 * km, lon, now, bearing = 270.0)); lon -= 14 / 111_195.0; now += 1000 }
+        testScheduler.advanceUntilIdle()
+        val result = session.state.value!!.result!!
+        assertThat(result.xp).isAtLeast(50 + 25) // arrival + one stop, plus distance
+        assertThat(result.unlocked.map { it.name }).contains("FIRST_OBJECTIVE")
+        assertThat(game.progress.value.objectives).isEqualTo(1)
+        assertThat(game.progress.value.meters).isWithin(150.0).of(2500.0)
+        assertThat(session.state.value!!.stopsDone).isEqualTo(1)
+    }
+
+    @Test fun endingEarlyStillCountsDistanceWithoutArrival() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val game = io.github.jeelnadaa.waypoint.game.GameRecorder(null, io = UnconfinedTestDispatcher(testScheduler)).also { it.init() }
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {}, clock = { now }, game = game)
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        var lat = 0.0
+        while (lat <= 0.5 * km) { session.onFix(fix(lat, 0.0, now)); lat += 14 / 111_195.0; now += 1000 }
+        session.stop()
+        testScheduler.advanceUntilIdle()
+        assertThat(game.progress.value.objectives).isEqualTo(0)
+        assertThat(game.progress.value.meters).isWithin(50.0).of(500.0)
+        assertThat(game.progress.value.xp).isGreaterThan(0)
+    }
 }

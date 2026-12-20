@@ -10,6 +10,9 @@ import io.github.jeelnadaa.waypoint.core.nav.GuidanceEventType
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
 import io.github.jeelnadaa.waypoint.core.voice.VoiceDirector
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
+import io.github.jeelnadaa.waypoint.feature.game.TripResult
+import io.github.jeelnadaa.waypoint.feature.game.TripTracker
+import io.github.jeelnadaa.waypoint.game.GameRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +29,10 @@ data class NavState(
     val guidance: GuidanceState?,
     val rerouting: Boolean = false,
     val rerouteError: String? = null,
+    /** Stops reached so far (mission checklist). */
+    val stopsDone: Int = 0,
+    /** What the trip earned, once arrived (SPEC.md Phase 2b). */
+    val result: TripResult? = null,
 )
 
 /**
@@ -37,7 +44,9 @@ class NavigationSession(
     private val router: suspend (stops: List<RouteStop>, mode: TravelMode, units: Units) -> List<Route>,
     private val say: (Utterance) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val game: GameRecorder? = null,
 ) {
+    private var tracker: TripTracker? = null
     private val _state = MutableStateFlow<NavState?>(null)
     val state: StateFlow<NavState?> = _state
 
@@ -52,10 +61,17 @@ class NavigationSession(
         this.units = units
         this.director = director
         engine = GuidanceEngine(route, units, clock)
+        tracker = game?.takeIf { it.ready }?.startTrip(clock())
         _state.value = NavState(route, stops.drop(1), mode, guidance = null)
     }
 
     fun stop() {
+        // A trip ended early still counts its distance (no arrival bonus).
+        val t = tracker
+        if (t != null && _state.value?.result == null && t.meters > 100) {
+            scope.launch { game?.finish(t, arrived = false, nowMs = clock()) }
+        }
+        tracker = null
         rerouteJob?.cancel()
         engine = null
         director = null
@@ -65,10 +81,20 @@ class NavigationSession(
     fun onFix(fix: LocationFix) {
         val e = engine ?: return
         val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble())
+        tracker?.onFix(fix.point, fix.accuracyMeters.toDouble(), fix.speedMps)
         update.events.forEach { ev ->
             director?.utteranceFor(ev)?.let(say)
             if (ev.type == GuidanceEventType.ARRIVED_STOP) {
-                _state.update { s -> s?.copy(remainingStops = s.remainingStops.drop(1)) }
+                tracker?.let { it.stopsReached++ }
+                _state.update { s -> s?.copy(remainingStops = s.remainingStops.drop(1), stopsDone = s.stopsDone + 1) }
+            }
+            if (ev.type == GuidanceEventType.ARRIVED) {
+                val t = tracker
+                if (t != null && game != null) scope.launch {
+                    val result = game.finish(t, arrived = true, nowMs = clock())
+                    _state.update { it?.copy(result = result) }
+                }
+                tracker = null
             }
         }
         _state.update { it?.copy(guidance = update.state) }

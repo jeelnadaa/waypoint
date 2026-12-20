@@ -172,7 +172,7 @@ private fun BottomTabs(vm: MainViewModel) {
         listOf(
             Triple(WpIcons.Map, stringResource(R.string.tab_map), null),
             Triple(WpIcons.Flag, Wp.lex("saved_places"), Screen.Saved),
-            Triple(WpIcons.Settings, stringResource(R.string.tab_settings), Screen.Settings),
+            Triple(WpIcons.Star, Wp.lex("xp"), Screen.WorldMap),
         ).forEach { (icon, label, target) ->
             val active = target == null
             Column(

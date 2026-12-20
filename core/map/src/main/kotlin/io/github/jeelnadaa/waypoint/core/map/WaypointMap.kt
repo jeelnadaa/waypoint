@@ -52,6 +52,8 @@ fun WaypointMap(
     routes: List<MapRoute>,
     markers: List<MapMarker>,
     follow: FollowMode,
+    /** Fog of war with explored ground glowing through; null = no fog. */
+    explored: List<GeoPoint>? = null,
     cameraRequest: CameraRequest?,
     initialCenter: GeoPoint?,
     initialZoom: Double,
@@ -149,6 +151,7 @@ fun WaypointMap(
 
     LaunchedEffect(overlays, routes) { overlays?.setRoutes(routes) }
     LaunchedEffect(overlays, markers) { overlays?.setMarkers(markers) }
+    LaunchedEffect(overlays, explored) { overlays?.setFog(explored) }
 
     LaunchedEffect(map, cameraRequest?.token) {
         val m = map ?: return@LaunchedEffect

@@ -62,6 +62,9 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             onClick = { vm.setUnits(if (s?.units == Units.IMPERIAL) Units.METRIC else Units.IMPERIAL) },
         )
 
+        WpSectionHeader(stringResource(R.string.section_game))
+        WpSwitchRow(stringResource(R.string.fog_on_map), s?.fogOnMap ?: false, vm::setFogOnMap, description = stringResource(R.string.fog_on_map_sub))
+
         WpSectionHeader(stringResource(R.string.section_maps))
         WpListRow(stringResource(R.string.offline_maps), subtitle = stringResource(R.string.offline_maps_sub), trailing = chevron, onClick = { vm.open(Screen.Offline) })
 
