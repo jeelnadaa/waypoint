@@ -10,7 +10,7 @@ class VoiceRepository(private val assets: AssetManager) {
     @Volatile private var cache: List<VoicePack>? = null
 
     suspend fun all(): List<VoicePack> = cache ?: withContext(Dispatchers.IO) {
-        val folders = assets.list(ROOT).orEmpty().map { it.substringBefore('/') }.distinct().sorted()
+        val folders = assets.list(ROOT).orEmpty().map { it.substringBefore('/') }.filterNot { it.startsWith(".") }.distinct().sorted()
         folders.mapNotNull { folder ->
             val dir = "$ROOT/$folder"
             runCatching {

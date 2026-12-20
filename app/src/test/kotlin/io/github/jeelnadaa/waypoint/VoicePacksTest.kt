@@ -8,7 +8,7 @@ import java.io.File
 
 /** Every bundled voice pack must load, validate and belong to a bundled world (AGENTS.md §5). */
 class VoicePacksTest {
-    private val packs = File("src/main/assets/voices").listFiles { f -> f.isDirectory }.orEmpty().sortedBy { it.name }
+    private val packs = File("src/main/assets/voices").listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().sortedBy { it.name }
     private val themes = File("src/main/assets/themes").listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.toSet()
 
     @Test fun everyPackValidates() {

@@ -41,3 +41,6 @@ tools/voicegen/models/
 
 # Satoshi font download cache (license: never commit)
 .fonts-cache/
+
+# voicegen builds packs aside before swapping them in
+app/src/main/assets/voices/.*.partial/

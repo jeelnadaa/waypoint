@@ -126,5 +126,44 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/voices_tactical.png")
     }
 
+    private fun startTrip(vm: MainViewModel): MapMode.Trip {
+        val km = 0.0089932
+        val a = GeoPoint(37.0, -122.0); val b = GeoPoint(37.0 + 2 * km, -122.0); val c = GeoPoint(37.0 + 2 * km, -122.0 - km)
+        val m = { type: Int, idx: Int, street: String -> io.github.jeelnadaa.waypoint.core.model.Maneuver(type, "", listOf(street), 0.0, 0.0, idx) }
+        val route = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, b, c), 3000.0, 300.0, listOf(m(1, 0, "Grand Blvd"), m(15, 1, "Harbor Ave"), m(8, 2, "Mission St"), m(4, 2, "")))),
+            3000.0, 300.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val stops = listOf(io.github.jeelnadaa.waypoint.core.model.RouteStop(a), io.github.jeelnadaa.waypoint.core.model.RouteStop(c, "Saloon"))
+        app.graph.navigation.start(route, stops, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE, io.github.jeelnadaa.waypoint.core.model.Units.METRIC,
+            io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(null, vm.state.value.tokens.lexicon, io.github.jeelnadaa.waypoint.core.model.Units.METRIC))
+        app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 1.6 * km, -122.0), 5f, 0.0, 13.0, 0.0, 1))
+        waitFor { vm.state.value.nav?.guidance?.next != null }
+        return MapMode.Trip(listOf(PlanStop(null), PlanStop(Place("s", "Saloon", c))))
+    }
+
+    @Test fun tripShowsNextTurnThemedDestinationAndEnds() {
+        val vm = viewModel("frontier")
+        val trip = startTrip(vm)
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithText("Harbor Ave").assertIsDisplayed()
+        compose.onNodeWithText("400 m").assertIsDisplayed() // ~1.6 km along a 2 km leg
+        compose.onNodeWithText("BOUNTY · Saloon").assertIsDisplayed() // Frontier's word for destination
+        compose.onRoot().captureRoboImage("src/test/screenshots/trip_frontier.png")
+        vm.endTrip()
+        waitFor { vm.state.value.nav == null }
+    }
+
+    @Test fun drivingHudShowsBigTurnAndStats() {
+        val vm = viewModel("tactical")
+        val trip = startTrip(vm).copy(hud = true)
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithText("Harbor Ave").assertIsDisplayed()
+        compose.onNodeWithText("Back to full map").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/hud_tactical.png")
+        vm.endTrip()
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() = onNode(androidx.compose.ui.test.isRoot())
 }

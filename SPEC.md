@@ -112,7 +112,7 @@ The player arrow always points where the phone is facing, also when standing sti
 - The app is fully usable with the network off: map, player arrow, compass, saved places, theme switching.
 
 ### Phase 2 — Navigation and voices
-- Turn-by-turn guidance with banner, next-maneuver preview, lane guidance where Valhalla returns lane data.
+- Turn-by-turn guidance with banner and next-maneuver preview ("Then ..."). Lane guidance is deferred: Valhalla route responses carry no lane data (it needs a separate trace-attributes request per route); revisit with the self-hosted server.
 - Live ETA, remaining distance, arrival time; per-stop arrival ("Checkpoint reached") on multi-stop routes.
 - Off-route detection and automatic rerouting from the current position and heading (§7.1).
 - Voice guidance from voice packs (§6). Voice follows the theme or is chosen in the voice picker.
@@ -317,7 +317,7 @@ If the app is ever distributed beyond personal use, every model license must be 
 **Who computes what.** Route geometry, distances, travel times and turn instructions come from **Valhalla**, an open-source routing engine (public FOSSGIS server now, self-hostable later). Place search comes from **Photon**. Our own code does everything on the phone: decoding the route line (polyline6), tracking progress along it (distance left, ETA, off-route detection), heading fusion, and deciding when to announce what.
 
 **Multi-stop routes.** One Valhalla request carries the ordered list of locations: start, stops, destination. Stops are `type: "break"` (arrive there, a leg ends) or `"through"` (pass via, no leg). The response has one leg per break; the app shows per-leg and total distance/time, and during navigation announces each stop as it is reached (`arrive_stop` voice event, themed: "Waypoint reached", "Checkpoint"...). Limit: 8 stops (keeps requests fast and within public-server fair use). Alternatives are only requested for routes without stops (Valhalla limitation).
-- Requests routes from Valhalla with costing per mode, returns alternatives, maneuvers, lanes, speed limits when present.
+- Requests routes from Valhalla with costing per mode, returns alternatives and maneuvers (lanes and speed limits need trace attributes: deferred).
 - Map-matches the GPS position to the route (snap within tolerance).
 - Announces each maneuver at bucketed distances scaled by speed (e.g. highway: 2 km, 500 m, now; city: 300 m, 100 m, now).
 - Off-route when the position is more than ~40 m from the route for more than ~5 s (tunable); then plays `reroute` and requests a new route from the current position and heading.

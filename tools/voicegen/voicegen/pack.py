@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 
 from . import adapters, qa, script
 
@@ -10,7 +11,8 @@ ASSETS = script.ROOT / "app" / "src" / "main" / "assets" / "voices"
 
 
 def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path = ASSETS,
-          units: str = "both", use_asr: bool = True, log=print) -> dict:
+          units: str = "both", use_asr: bool = True, log=None) -> dict:
+    log = log or (lambda *a: print(*a, flush=True))
     character = script.load_character(char_dir)
     lines = script.expand(character, units)
     leaks = script.default_word_leaks(character, lines)
@@ -22,7 +24,11 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
     voice = character["voices"].get(adapter_name) or (character["id"] if adapter_name == "tone" else None)
     if voice is None:
         raise ValueError(f"{character['id']}: no voice configured for model '{adapter_name}'")
-    out = out_root / character["id"]
+    final = out_root / character["id"]
+    # Build next to the final folder and swap it in at the end: the app never sees a half-written pack.
+    out = out_root / f".{character['id']}.partial"
+    if out.exists():
+        shutil.rmtree(out)
     (out / "clips").mkdir(parents=True, exist_ok=True)
     manifest_lines: dict = {}
     rejected = 0
@@ -34,6 +40,8 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
             report = checker.check(line.text, audio)
             if best_report is None or (report.ok, report.score) > (best_report.ok, best_report.score):
                 best, best_report = audio, report
+            if report.ok and report.transcript is not None:
+                break  # verified correct: no need for more takes
         if not best_report.ok:
             rejected += 1
             log(f"  ! {line.event}/{line.slot}#{line.variant}: {'; '.join(best_report.problems)} (kept best take)")
@@ -60,5 +68,8 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
         f"`python -m voicegen build {character['id']} --model {adapter_name}`.\n",
         encoding="utf-8", newline="\n",
     )
+    if final.exists():
+        shutil.rmtree(final)
+    out.rename(final)
     log(f"{character['id']}: {len(lines)} lines, {rejected} below the QA bar")
     return manifest

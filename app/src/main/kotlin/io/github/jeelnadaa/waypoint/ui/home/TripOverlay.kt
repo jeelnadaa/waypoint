@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -239,7 +241,13 @@ private fun Stat(value: String, label: String, modifier: Modifier = Modifier, ac
         modifier.clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall)).padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = WpType.display(26.sp, bold = true), color = if (accent) t.accent else t.onSurface, maxLines = 1)
+        // Shrinks to fit: "12:02 AM" and long distances must never be cut off.
+        BasicText(
+            value,
+            style = WpType.display(26.sp, bold = true).copy(color = if (accent) t.accent else t.onSurface),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 26.sp),
+        )
         Text(label, style = WpType.small, color = t.onSurfaceDim, maxLines = 1)
     }
 }

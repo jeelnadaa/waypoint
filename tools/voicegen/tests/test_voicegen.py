@@ -53,3 +53,13 @@ def test_build_writes_a_valid_pack(tmp_path):
                 assert (out / c["file"]).stat().st_size > 200
                 assert c["text"]
     assert "not cloned" in (out / "SOURCE.md").read_text(encoding="utf-8")
+    assert not (tmp_path / ".sergeant.partial").exists()  # built aside, then swapped in
+
+
+def test_word_check_normalises_numbers_and_spelling():
+    from voicegen.qa import word_error_rate
+    assert word_error_rate("Two hundred metres. Left turn.", "200 meters left turn.") == 0
+    assert word_error_rate("Aight, hang a left.", "Alright, hang left") == 0
+    assert word_error_rate("Keep ridin' for a hundred metres.", "Keep riding for 100 meters.") == 0
+    assert word_error_rate("Hold course for three kilometres.", "Hold course for 3 km.") == 0
+    assert word_error_rate("Left in three hundred metres.", "Right in three hundred meters") > 0

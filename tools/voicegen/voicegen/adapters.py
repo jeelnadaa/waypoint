@@ -50,7 +50,9 @@ class KokoroAdapter(Adapter):
     def _pipe(self, voice: str):
         lang = voice[0]  # 'a' American, 'b' British
         if lang not in self.pipelines:
-            self.pipelines[lang] = self.KPipeline(lang_code=lang)
+            import torch
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.pipelines[lang] = self.KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M", device=device)
         return self.pipelines[lang]
 
     def synthesize(self, text, voice, style="", speed=1.0, seed=0):

@@ -50,8 +50,37 @@ def normalize(a: Audio, target_lufs: float = TARGET_LUFS) -> Audio:
     return Audio(x.astype(np.float32), a.rate)
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+_SPELLING = {"metres": "meters", "metre": "meter", "kilometres": "kilometers", "kilometre": "kilometer", "aight": "alright",
+             "ok": "okay", "km": "kilometers", "m": "meters", "mi": "miles", "ft": "feet",
+             # "a hundred" vs "100" (Whisper writes digits): articles and "one" carry no meaning here.
+             "a": "", "an": "", "the": "", "and": "", "one": ""}
+
+
+def _number_words(n: int) -> str:
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + ("" if n % 10 == 0 else " " + _ONES[n % 10])
+    if n < 1000:
+        return _ONES[n // 100] + " hundred" + ("" if n % 100 == 0 else " " + _number_words(n % 100))
+    return _number_words(n // 1000) + " thousand" + ("" if n % 1000 == 0 else " " + _number_words(n % 1000))
+
+
 def _words(s: str) -> list[str]:
-    return re.sub(r"[^a-z0-9 ]", " ", s.lower().replace("'", "")).split()
+    """Normalised words: numbers spelled out, British/American spelling unified, filler articles dropped."""
+    s = s.lower().replace("'", "").replace("-", " ")
+    s = re.sub(r"\d+", lambda m: " " + _number_words(int(m.group())) + " ", s)
+    words = re.sub(r"[^a-z ]", " ", s).split()
+    out = []
+    for w in words:
+        w = _SPELLING.get(w, w)
+        if w.endswith("ing") and len(w) > 4:  # dialect g-dropping: "ridin'" is heard as "riding"
+            w = w[:-1]
+        if w:
+            out.append(w)
+    return out
 
 
 def word_error_rate(ref: str, hyp: str) -> float:
@@ -76,7 +105,12 @@ class Checker:
         if use_asr:
             try:
                 from faster_whisper import WhisperModel
-                self.asr = WhisperModel("small.en", device="auto", compute_type="auto")
+                # CPU by default: works everywhere. Set VOICEGEN_ASR_DEVICE=cuda when CUDA libraries are installed.
+                import os
+                device = os.environ.get("VOICEGEN_ASR_DEVICE", "cpu")
+                model = os.environ.get("VOICEGEN_ASR_MODEL", "base.en")  # base.en: accurate enough for short scripted lines, fast on CPU
+                self.asr = WhisperModel(model, device=device, compute_type="int8" if device == "cpu" else "float16",
+                                        cpu_threads=int(os.environ.get("VOICEGEN_ASR_THREADS", "8")))
             except ImportError:
                 self.asr = None
 
@@ -97,7 +131,9 @@ class Checker:
                 segments, _ = self.asr.transcribe(f.name, language="en", beam_size=3)
                 transcript = " ".join(s.text for s in segments).strip()
             wer = word_error_rate(text, transcript)
-            if wer > 0.15:
+            # Short lines may miss one word (often a dialect word such as "changin'"); longer ones 15%.
+            allowed = max(1, round(0.15 * len(_words(text)))) / max(1, len(_words(text)))
+            if wer > allowed + 1e-9:
                 problems.append(f"wrong words (WER {wer:.2f}): '{transcript}'")
         # Prefer correct words, then lengths that fit comfortably.
         score = (1 - wer) * 10 - max(0.0, dur - 3.0)
