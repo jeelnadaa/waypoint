@@ -126,4 +126,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

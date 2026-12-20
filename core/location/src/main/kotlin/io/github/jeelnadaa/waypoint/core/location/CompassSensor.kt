@@ -5,9 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Build
+import android.hardware.display.DisplayManager
 import android.view.Surface
-import android.view.WindowManager
+import android.view.Display
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -58,10 +58,14 @@ class CompassSensor(private val context: Context) {
         awaitClose { sensorManager.unregisterListener(listener) }
     }.conflate()
 
-    @Suppress("DEPRECATION")
+    private val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+
+    /**
+     * Rotation of the phone's built-in screen. Uses DisplayManager because [context] is the application
+     * context, which has no display of its own (Context.getDisplay() throws on Android 11+).
+     */
     private fun displayRotation(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) context.display.rotation
-        else (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
+        displayManager.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
 
     companion object {
         fun axesFor(rotation: Int): Pair<Int, Int> = when (rotation) {
