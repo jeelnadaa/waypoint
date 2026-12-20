@@ -22,7 +22,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 class OfflineRoutingTest {
-    @Test fun routesMonacoWithTheEngineOnTheDevice() = runBlocking {
+    @Test fun routesMonacoWithTheEngineOnTheDevice() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val http = OkHttpClient()
         val monaco = RoutingCatalog(http, BuildConfig.ROUTING_URL).fetch().first { it.id == "monaco" }
