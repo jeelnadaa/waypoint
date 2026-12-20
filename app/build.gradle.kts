@@ -24,6 +24,8 @@ android {
         version = release(37) { minorApiLevel = 1 }
     }
 
+    // Strips debug symbols from native libraries (Valhalla: 133 MB -> a fraction). CI installs the same NDK.
+    ndkVersion = "30.0.16248370"
     defaultConfig {
         applicationId = "io.github.jeelnadaa.waypoint"
         minSdk = 26
@@ -34,6 +36,8 @@ android {
 
         buildConfigField("String", "UPDATE_REPO", "\"jeelnadaa/waypoint\"")
         // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
+        // Offline routing regions: routing.json on the repo's "routing" release (SPEC.md §7.2).
+        buildConfigField("String", "ROUTING_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/routing/routing.json\"")
         buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
         buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de\"")
@@ -104,6 +108,7 @@ dependencies {
     implementation(project(":core:update"))
     implementation(project(":core:voice"))
     implementation(project(":core:packs"))
+    implementation(project(":core:routing"))
     implementation(project(":feature:game"))
     implementation(project(":car"))
 

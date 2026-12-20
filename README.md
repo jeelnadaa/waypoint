@@ -9,6 +9,7 @@ fog of war, XP and achievements, and Android Auto support.
 ## Planned features
 - Real map (OpenStreetMap data) with switchable original themes: Street City, Frontier, Neon Grid, Blockworld, Retro 8-bit, Tactical Ops, Fantasy Realm
 - Search, routes for driving / walking / cycling, saved places
+- Offline routing: download a region (Settings → Offline maps → Offline routing, e.g. India) and routes are planned on the phone with no internet
 - Wording follows the theme: saved places become Waypoints, Hideouts or Save Points; "You have arrived" becomes "Objective complete" or "Bounty claimed". Character voices use the same words.
 - Turn-by-turn navigation with performed character voices (pre-rendered, not robotic)
 - Game layer: objective-complete arrivals, fog of war, XP, achievements, heat meter, missions
@@ -42,11 +43,12 @@ The first build downloads the Satoshi font from Fontshare (license: never commit
 ```
 SPEC.md        product and technical spec (source of truth)
 app/           the Android app (screens, view models, theme packs in assets/themes)
-core/          modules: model, designsystem, themes, map, location, search, nav, data, update, voice
+core/          modules: model, designsystem, themes, map, location, search, nav, routing, data, update, voice, packs
 feature/game   game layer: explored ground, XP, levels, achievements
 car/           Android Auto (Car App Library screens, map on the car surface)
 tools/voicegen generates character voice packs (Kokoro + Whisper check)
 packs/         downloadable theme and voice packs (published to the "packs" release by CI)
+tools/routing  regions.json + build_region.py: offline routing tiles, built by .github/workflows/routing-tiles.yml
 tools/packs    builds the pack zips and packs.json
 tools/themegen generates each theme's MapLibre style from its theme.json
 DESIGN.md      visual design summary and link to the design canvas

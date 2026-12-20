@@ -101,6 +101,7 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                     trailing = { WpIconButton(WpIcons.Trash, stringResource(R.string.delete), { scope.launch { vm.offline.delete(a.id); live.remove(a.id); refresh() } }, size = 44.dp) },
                 )
             }
+            routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
         }
     }
 }

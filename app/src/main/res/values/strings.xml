@@ -157,4 +157,11 @@
     <string name="pack_error_checksum">The download was damaged. Try again.</string>
     <string name="pack_error_invalid">This pack is broken and was not installed.</string>
     <string name="pack_error_too_new">Needs a newer version of Waypoint.</string>
+    <!-- Offline routing (SPEC.md §7.2) -->
+    <string name="offline_routing">Offline routing</string>
+    <string name="offline_routing_sub">Download a region\'s roads to plan routes without internet. Routes outside downloaded regions use the online server.</string>
+    <string name="routing_download_size">Download · %1$s</string>
+    <string name="routing_ready">Ready offline · %1$s</string>
+    <string name="routing_update">Newer map data · %1$s</string>
+    <string name="routing_no_space">Not enough free space on the phone.</string>
 </resources>

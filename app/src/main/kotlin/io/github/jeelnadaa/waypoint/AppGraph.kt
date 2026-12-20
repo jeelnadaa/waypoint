@@ -20,6 +20,10 @@ import io.github.jeelnadaa.waypoint.navigation.NavigationSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -28,7 +32,11 @@ import java.util.concurrent.TimeUnit
 /**
  * Manual dependency injection: plain constructors, created lazily, no reflection (SPEC.md §13).
  */
-class AppGraph(private val app: Application, private val packsUrl: String = BuildConfig.PACKS_URL) {
+class AppGraph(
+    private val app: Application,
+    private val packsUrl: String = BuildConfig.PACKS_URL,
+    private val routingUrl: String = BuildConfig.ROUTING_URL,
+) {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .cache(Cache(File(app.cacheDir, "http"), 50L * 1024 * 1024))
@@ -42,6 +50,26 @@ class AppGraph(private val app: Application, private val packsUrl: String = Buil
     }
     val photon by lazy { PhotonClient(BuildConfig.PHOTON_URL, http) }
     val valhalla by lazy { ValhallaClient(BuildConfig.VALHALLA_URL, http) }
+
+    /** Offline routing regions (tiles from the repo's "routing" release, SPEC.md §7.2). */
+    val routingAreas: io.github.jeelnadaa.waypoint.core.routing.RoutingAreaManager by lazy {
+        io.github.jeelnadaa.waypoint.core.routing.RoutingAreaManager(
+            io.github.jeelnadaa.waypoint.core.routing.RoutingCatalog(http, routingUrl),
+            io.github.jeelnadaa.waypoint.core.routing.RoutingAreaInstaller(http, File(app.filesDir, "routing")),
+            appScope,
+        ).also { m ->
+            // A region added, updated or removed: the phone's engine reopens on the next route.
+            m.state.map { s -> s.installed.map { it.area.id to it.area.version } }.distinctUntilChanged()
+                .onEach { router.reset() }.launchIn(appScope)
+        }
+    }
+
+    /** Routes on the phone inside downloaded regions, online everywhere else. */
+    val router: io.github.jeelnadaa.waypoint.core.routing.HybridRouter by lazy {
+        io.github.jeelnadaa.waypoint.core.routing.HybridRouter(valhalla, valhalla, { routingAreas.state.value.installed }) { area ->
+            io.github.jeelnadaa.waypoint.core.routing.OnDeviceRouter(app, area.tilesPath, area.area.id)
+        }
+    }
     private val packsDir get() = File(app.filesDir, "packs")
     val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE, File(packsDir, "themes")) }
     val settings by lazy { SettingsRepository(Stores.settings(app)) }
@@ -74,7 +102,7 @@ class AppGraph(private val app: Application, private val packsUrl: String = Buil
     val game by lazy { io.github.jeelnadaa.waypoint.game.GameRecorder(File(app.filesDir, "game")) }
     val voicePlayer by lazy { VoicePlayer(app) }
     val navigation by lazy {
-        NavigationSession(appScope, router = { stops, mode, units -> valhalla.route(stops, mode, units) }, say = { voicePlayer.say(it) }, game = game)
+        NavigationSession(appScope, router = { stops, mode, units -> router.route(stops, mode, units) }, say = { voicePlayer.say(it) }, game = game)
     }
 
     /** Voice mute, shared by phone and car. */

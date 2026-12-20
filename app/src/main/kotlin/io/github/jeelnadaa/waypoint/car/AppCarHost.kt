@@ -60,7 +60,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override suspend fun routesTo(destination: Place): List<Route> {
         val here = here() ?: error("No GPS position yet")
-        return graph.valhalla.route(listOf(RouteStop(here), RouteStop(destination.point, destination.name)), TravelMode.DRIVE, units.value)
+        return graph.router.route(listOf(RouteStop(here), RouteStop(destination.point, destination.name)), TravelMode.DRIVE, units.value)
     }
 
     override fun startTrip(route: Route, destination: Place) {

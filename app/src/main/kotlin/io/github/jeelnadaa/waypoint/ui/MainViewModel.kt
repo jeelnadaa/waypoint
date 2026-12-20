@@ -97,6 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.settings.settings.map { it.fogOnMap }.distinctUntilChanged().onEach { refreshExplored() }.launchIn(viewModelScope)
         viewModelScope.launch { _state.update { it.copy(voices = graph.voices.all()) } }
         graph.packs.state.onEach { p -> _state.update { it.copy(packs = p) } }.launchIn(viewModelScope)
+        graph.routingAreas.state.onEach { a -> _state.update { it.copy(routingAreas = a) } }.launchIn(viewModelScope)
         graph.packsChanged.onEach { kind -> reloadPacks(kind) }.launchIn(viewModelScope)
         viewModelScope.launch {
             graph.game.init()
@@ -115,6 +116,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // --- Downloadable packs --------------------------------------------------------------------------
 
     fun refreshPacks() { graph.packs.refresh() }
+    fun refreshRoutingAreas() { graph.routingAreas.refresh() }
+    fun installRoutingArea(entry: io.github.jeelnadaa.waypoint.core.routing.AreaEntry) { graph.routingAreas.install(entry.area) }
+    fun removeRoutingArea(id: String) = graph.routingAreas.remove(id)
     fun installPack(entry: io.github.jeelnadaa.waypoint.core.packs.PackEntry) { graph.packs.install(entry.info) }
     fun removePack(kind: io.github.jeelnadaa.waypoint.core.packs.PackKind, id: String) = graph.packs.remove(kind, id)
 
@@ -143,6 +147,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The pack list is fetched only where it is shown.
         val p = graph.packs.state.value
         if ((screen == Screen.Voices || screen is Screen.WorldPicker) && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
+        val r = graph.routingAreas.state.value
+        if (screen == Screen.Offline && (r.entries.isEmpty() || r.catalogError != null) && !r.loading) refreshRoutingAreas()
     }
 
     fun back(): Boolean {
@@ -348,7 +354,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 RouteStop(point, st.place?.name ?: "", st.passThrough)
             }
-            val result = runCatching { graph.valhalla.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
+            val result = runCatching { graph.router.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
             _state.update { s ->
                 val cur = s.mapMode as? MapMode.Planning ?: return@update s
                 result.fold(

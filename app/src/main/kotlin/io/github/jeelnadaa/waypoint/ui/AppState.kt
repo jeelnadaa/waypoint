@@ -83,6 +83,8 @@ data class AppUiState(
     val voices: List<io.github.jeelnadaa.waypoint.core.voice.VoicePack> = emptyList(),
     /** Downloadable theme and voice packs. */
     val packs: io.github.jeelnadaa.waypoint.core.packs.PacksState = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
+    /** Regions for offline routing (SPEC.md §7.2). */
+    val routingAreas: io.github.jeelnadaa.waypoint.core.routing.AreasState = io.github.jeelnadaa.waypoint.core.routing.AreasState(),
     val muted: Boolean = false,
     val progress: io.github.jeelnadaa.waypoint.feature.game.Progress = io.github.jeelnadaa.waypoint.feature.game.Progress(),
     val exploredCells: Int = 0,

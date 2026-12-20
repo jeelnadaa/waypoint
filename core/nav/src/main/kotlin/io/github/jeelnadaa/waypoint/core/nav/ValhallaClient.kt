@@ -28,6 +28,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class RoutingException(message: String) : Exception(message)
 
+/** Anything that turns stops into routes: the Valhalla server, Valhalla on the phone, or both. */
+interface Router {
+    /** Returns the main route first, then alternatives. */
+    suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units = Units.METRIC): List<Route>
+}
+
 /**
  * Routes from a Valhalla server. Route geometry, distances, times and turn instructions come from
  * Valhalla; everything else (progress, heading, announcements) is computed on the phone.
@@ -36,9 +42,9 @@ class ValhallaClient(
     private val baseUrl: String,
     private val http: OkHttpClient,
     private val language: String = "en-US",
-) {
+) : Router {
     /** Returns the main route first, then alternatives (only requested when there are no stops). */
-    suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units = Units.METRIC): List<Route> {
+    override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> {
         require(stops.size >= 2) { "need a start and a destination" }
         require(stops.size <= MAX_LOCATIONS) { "at most ${MAX_STOPS} stops between start and destination" }
         val body = requestJson(stops, mode, units)
@@ -54,7 +60,8 @@ class ValhallaClient(
         }
     }
 
-    internal fun requestJson(stops: List<RouteStop>, mode: TravelMode, units: Units): String = buildJsonObject {
+    /** The /route request body; the on-device engine takes the same JSON. */
+    fun requestJson(stops: List<RouteStop>, mode: TravelMode, units: Units): String = buildJsonObject {
         putJsonArray("locations") {
             stops.forEachIndexed { i, s ->
                 addJsonObject {
@@ -125,7 +132,7 @@ class ValhallaClient(
 
         private fun JsonObject.num(key: String) = this[key]?.jsonPrimitive?.doubleOrNull
 
-        private fun errorMessage(body: String): String? = runCatching {
+        fun errorMessage(body: String): String? = runCatching {
             json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
 

@@ -1,0 +1,19 @@
+{
+ "_comment": "Regions whose routing tiles are built by .github/workflows/routing-tiles.yml (SPEC.md §7.2). bbox = west, south, east, north. test = two [lat, lon] points that must route.",
+ "regions": [
+  {
+   "id": "monaco",
+   "name": "Monaco (test region)",
+   "pbf": "https://download.geofabrik.de/europe/monaco-latest.osm.pbf",
+   "bbox": [7.40, 43.72, 7.44, 43.76],
+   "test": [[43.7384, 7.4246], [43.7311, 7.4197]]
+  },
+  {
+   "id": "india",
+   "name": "India",
+   "pbf": "https://download.geofabrik.de/asia/india-latest.osm.pbf",
+   "bbox": [68.0, 6.5, 97.5, 35.7],
+   "test": [[28.6139, 77.2090], [28.5355, 77.3910]]
+  }
+ ]
+}

@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +19,7 @@ import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.ui.saved.SavedPlacesScreen
 import io.github.jeelnadaa.waypoint.ui.search.SearchScreen
 import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
+import io.github.jeelnadaa.waypoint.ui.settings.routingAreasSection
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
 import org.junit.Rule
 import org.junit.Test
@@ -152,6 +154,32 @@ class ScreensTest {
         }
         compose.onNodeWithText("Couldn't load the list. Check your connection.").performClick()
         assertThat(retried).isTrue()
+    }
+
+    @Test fun offlineRoutingRegionsShowSizeStateAndActions() {
+        val vm = viewModel("tactical")
+        fun area(id: String, name: String, version: Int) = io.github.jeelnadaa.waypoint.core.routing.RoutingArea(
+            id, name, listOf(68.0, 6.5, 97.5, 35.7), version, "3.9.2", tarSize = 2_400_000_000, tarSha256 = "00",
+            parts = listOf(io.github.jeelnadaa.waypoint.core.routing.TilePart("a", 900_000_000, "00"), io.github.jeelnadaa.waypoint.core.routing.TilePart("b", 300_000_000, "00")))
+        val routing = io.github.jeelnadaa.waypoint.core.routing.AreasState(entries = listOf(
+            io.github.jeelnadaa.waypoint.core.routing.AreaEntry(area("india", "India", 20261221), installedVersion = null),
+            io.github.jeelnadaa.waypoint.core.routing.AreaEntry(area("monaco", "Monaco (test region)", 20261221), installedVersion = 20261221),
+        ))
+        var installed: String? = null
+        var removed: String? = null
+        show(vm) {
+            androidx.compose.foundation.lazy.LazyColumn {
+                routingAreasSection(routing, { installed = it.area.id }, { removed = it }, {})
+            }
+        }
+        compose.onNodeWithText("OFFLINE ROUTING").assertIsDisplayed()
+        compose.onNodeWithText("Download · 1.2 GB").assertIsDisplayed()
+        compose.onNodeWithText("Ready offline · 2.4 GB").assertIsDisplayed()
+        compose.onNodeWithText("India").performClick()
+        assertThat(installed).isEqualTo("india")
+        compose.onNodeWithContentDescription("Remove Monaco (test region)").performClick()
+        assertThat(removed).isEqualTo("monaco")
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_routing_tactical.png")
     }
 
     @Test fun voicePickerOffersThePhoneVoice() {
