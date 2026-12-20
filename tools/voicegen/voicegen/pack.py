@@ -11,7 +11,9 @@ ASSETS = script.ROOT / "app" / "src" / "main" / "assets" / "voices"
 
 
 def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path = ASSETS,
-          units: str = "both", use_asr: bool = True, log=None) -> dict:
+          units: str = "both", use_asr: bool = True, log=None, only: set[str] | None = None) -> dict:
+    """Builds the whole pack, or with [only] ("event/slot#variant" keys) regenerates just those lines of an
+    existing pack and keeps every other clip as it is."""
     log = log or (lambda *a: print(*a, flush=True))
     character = script.load_character(char_dir)
     lines = script.expand(character, units)
@@ -29,10 +31,21 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
     out = out_root / f".{character['id']}.partial"
     if out.exists():
         shutil.rmtree(out)
+    if only:
+        if not (final / "voice.json").exists():
+            raise ValueError(f"{character['id']}: --only needs an existing pack to patch")
+        known = {line.key for line in lines}
+        unknown = sorted(set(only) - known)
+        if unknown:
+            raise ValueError(f"unknown lines: {unknown[:3]}")
+        shutil.copytree(final, out)
     (out / "clips").mkdir(parents=True, exist_ok=True)
     manifest_lines: dict = {}
     rejected = 0
     for n, line in enumerate(lines, 1):
+        manifest_lines.setdefault(line.event, {}).setdefault(line.slot, []).append({"file": line.file, "text": line.text})
+        if only and line.key not in only:
+            continue
         best, best_report = None, None
         for seed in range(takes):
             audio = adapter.synthesize(line.text, voice, line.style, character.get("speed", 1.0), seed)
@@ -46,7 +59,6 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
             rejected += 1
             log(f"  ! {line.event}/{line.slot}#{line.variant}: {'; '.join(best_report.problems)} (kept best take)")
         qa.encode_ogg(best, str(out / line.file), qa.THEME_FX.get(character.get("fx", ""), ""))
-        manifest_lines.setdefault(line.event, {}).setdefault(line.slot, []).append({"file": line.file, "text": line.text})
         if n % 25 == 0:
             log(f"  {n}/{len(lines)} lines")
     manifest = {
@@ -71,5 +83,6 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
     if final.exists():
         shutil.rmtree(final)
     out.rename(final)
-    log(f"{character['id']}: {len(lines)} lines, {rejected} below the QA bar")
+    done = len(only) if only else len(lines)
+    log(f"{character['id']}: {done} lines generated, {rejected} below the QA bar")
     return manifest

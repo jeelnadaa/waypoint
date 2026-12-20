@@ -37,6 +37,18 @@ class ToneAdapter(Adapter):
         return Audio((0.3 * np.sin(2 * math.pi * freq * t) * env).astype(np.float32), rate)
 
 
+# Kokoro is deterministic: the same text and speed always give the same audio, so a seed alone cannot make a
+# new take. Each take changes the pace a little, and slower takes also pause at commas (clearer words).
+_TAKE_PACE = [1.0, 0.92, 1.06, 0.86, 0.97, 1.1, 0.9, 1.02]
+
+
+def take_variant(text: str, speed: float, seed: int) -> tuple[str, float]:
+    pace = _TAKE_PACE[seed % len(_TAKE_PACE)]
+    if pace < 0.95:
+        text = text.replace(", ", ". ")
+    return text, speed * pace
+
+
 class KokoroAdapter(Adapter):
     """Kokoro-82M (Apache-2.0): fast, small, runs on CPU or GPU. Built-in speakers such as am_onyx, am_puck, bm_george."""
     name = "kokoro"
@@ -56,8 +68,7 @@ class KokoroAdapter(Adapter):
         return self.pipelines[lang]
 
     def synthesize(self, text, voice, style="", speed=1.0, seed=0):
-        import torch
-        torch.manual_seed(seed)
+        text, speed = take_variant(text, speed, seed)
         chunks = [np.asarray(audio, dtype=np.float32) for _, _, audio in self._pipe(voice)(text, voice=voice, speed=speed)]
         return Audio(np.concatenate(chunks) if chunks else np.zeros(1, np.float32), 24_000)
 

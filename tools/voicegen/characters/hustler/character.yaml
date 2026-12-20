@@ -19,15 +19,15 @@ lines:
     at: ["Just cruise for {dist}."]
   turn_left:
     at: ["{Dist}, hang a left.", "Left comin' up in {dist}. Don't sleep on it."]
-    now: ["Left here, left here!", "Hang it left. Now."]
+    now: ["Go left! Go left!", "Hang it left. Now."]
   turn_right:
     at: ["{Dist}, swing right.", "Right comin' up in {dist}. Don't sleep on it."]
     now: ["Right here, right here!", "Swing it right. Now."]
   slight_left:
-    at: ["{Dist}, ease left."]
+    at: ["{Dist}, slide left."]
     now: ["Ease left."]
   slight_right:
-    at: ["{Dist}, ease right."]
+    at: ["{Dist}, slide right."]
     now: ["Ease right."]
   sharp_left:
     at: ["{Dist}, sharp left, watch it."]

@@ -63,3 +63,37 @@ def test_word_check_normalises_numbers_and_spelling():
     assert word_error_rate("Keep ridin' for a hundred metres.", "Keep riding for 100 meters.") == 0
     assert word_error_rate("Hold course for three kilometres.", "Hold course for 3 km.") == 0
     assert word_error_rate("Left in three hundred metres.", "Right in three hundred meters") > 0
+    # Sound-alikes Whisper cannot separate are not mistakes in the take.
+    assert word_error_rate("One mile, bear right, partner.", "one-mile bare rights partners.") == 0
+    assert word_error_rate("Roundabout ahead.", "Round about ahead.") == 0
+    assert word_error_rate("Off course. Retasking.", "Of course retasking.") == 0
+    assert word_error_rate("Deviation detected. Re-tasking.", "Deviation detected, retasking.") == 0
+    assert word_error_rate("Two miles, we spinnin' it around.", "Two miles we spin in it around.") == 0
+    # Real slurs still fail.
+    assert word_error_rate("One mile, sharp right, watch it.", "Will Miles Sharp rate watch it?") > 0.3
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_only_regenerates_the_named_lines(tmp_path):
+    quiet = lambda *_: None
+    pack.build(CHARS / "sergeant", "tone", takes=1, out_root=tmp_path, units="metric", use_asr=False, log=quiet)
+    out = tmp_path / "sergeant"
+    before = {p.name: p.stat().st_mtime_ns for p in (out / "clips").iterdir()}
+    first = script.expand(script.load_character(CHARS / "sergeant"), "metric")[0]
+    import time; time.sleep(0.05)
+    manifest = pack.build(CHARS / "sergeant", "tone", takes=1, out_root=tmp_path, units="metric", use_asr=False,
+                          log=quiet, only={first.key})
+    after = {p.name: p.stat().st_mtime_ns for p in (out / "clips").iterdir()}
+    assert after.keys() == before.keys()
+    changed = [n for n in after if after[n] != before[n]]
+    assert changed == [first.file.split("/")[-1]]
+    assert json.loads((out / "voice.json").read_text(encoding="utf-8")) == manifest
+    with pytest.raises(ValueError):
+        pack.build(CHARS / "sergeant", "tone", out_root=tmp_path, units="metric", use_asr=False, log=quiet, only={"nope/now#0"})
+
+
+def test_kokoro_takes_differ():
+    from voicegen.adapters import take_variant
+    takes = {take_variant("One mile, sharp right.", 1.1, seed) for seed in range(4)}
+    assert len(takes) == 4
+    assert take_variant("One mile, sharp right.", 1.1, 0) == ("One mile, sharp right.", 1.1)

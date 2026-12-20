@@ -55,7 +55,12 @@ _TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 _SPELLING = {"metres": "meters", "metre": "meter", "kilometres": "kilometers", "kilometre": "kilometer", "aight": "alright",
              "ok": "okay", "km": "kilometers", "m": "meters", "mi": "miles", "ft": "feet",
              # "a hundred" vs "100" (Whisper writes digits): articles and "one" carry no meaning here.
-             "a": "", "an": "", "the": "", "and": "", "one": ""}
+             "a": "", "an": "", "the": "", "and": "", "one": "",
+             # Homophones Whisper cannot tell apart from the audio: the take said the right thing.
+             "bare": "bear", "of": "off", "rite": "right", "write": "right", "root": "route", "rout": "route"}
+# Compounds Whisper splits into two words.
+_JOINS = {"round about": "roundabout", "u turn": "uturn", "you turn": "uturn", "way point": "waypoint",
+          "re tasking": "retasking", "spin in": "spinnin"}
 
 
 def _number_words(n: int) -> str:
@@ -72,11 +77,17 @@ def _words(s: str) -> list[str]:
     """Normalised words: numbers spelled out, British/American spelling unified, filler articles dropped."""
     s = s.lower().replace("'", "").replace("-", " ")
     s = re.sub(r"\d+", lambda m: " " + _number_words(int(m.group())) + " ", s)
-    words = re.sub(r"[^a-z ]", " ", s).split()
+    s = re.sub(r"[^a-z ]", " ", s)
+    s = " " + " ".join(s.split()) + " "
+    for a, b in _JOINS.items():
+        s = s.replace(f" {a} ", f" {b} ")
+    words = s.split()
     out = []
     for w in words:
         w = _SPELLING.get(w, w)
         if w.endswith("ing") and len(w) > 4:  # dialect g-dropping: "ridin'" is heard as "riding"
+            w = w[:-1]
+        if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):  # "rights"/"right's" vs "right": same sound in fast speech
             w = w[:-1]
         if w:
             out.append(w)

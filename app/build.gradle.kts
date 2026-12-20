@@ -31,7 +31,6 @@ android {
         versionCode = ciVersionCode ?: 1
         versionName = ciVersionName ?: "$versionMajor.$versionMinor.0-local"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
 
         buildConfigField("String", "UPDATE_REPO", "\"jeelnadaa/waypoint\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
@@ -56,8 +55,12 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Unsigned when the keystore is not available (local builds); CI always signs.
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            // Phones only: every current Android phone is arm64. Keeps the release APK in budget (SPEC.md §13).
+            ndk { abiFilters += "arm64-v8a" }
         }
         debug {
+            // Debug also runs on the x86_64 emulator (CI instrumented tests).
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }

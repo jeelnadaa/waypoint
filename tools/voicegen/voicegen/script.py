@@ -44,6 +44,11 @@ class Line:
     def file(self) -> str:
         return f"clips/{self.event}_{self.slot.replace('.', '_')}_{chr(97 + self.variant)}.ogg"
 
+    @property
+    def key(self) -> str:
+        """Stable id used by `voicegen build --only`, e.g. "turn_left/1mi#0"."""
+        return f"{self.event}/{self.slot}#{self.variant}"
+
 
 def load_character(char_dir: pathlib.Path) -> dict:
     return yaml.safe_load((char_dir / "character.yaml").read_text(encoding="utf-8"))

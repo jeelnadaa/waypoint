@@ -21,7 +21,7 @@ lines:
     at: ["Hold course for {dist}."]
   turn_left:
     style: firm
-    at: ["{Dist}. Left turn.", "Left in {dist}. Stay sharp."]
+    at: ["{Dist}. Left turn.", "{Dist} out. Go left. Stay sharp."]
     now: ["Left. Now!", "Turn left. Execute."]
   turn_right:
     style: firm

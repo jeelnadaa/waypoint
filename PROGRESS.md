@@ -6,15 +6,16 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 **Latest release:** v0.1.6 (first release: Phase 1 + Phase 2 steps 1–4)
 
 ## In progress
-- Phase 2 step 5: generating the first character voice packs (Sergeant, Hustler, Outlaw) with Kokoro-82M.
+- Phase 3 — Car and offline (SPEC.md §4 Phase 3): starting with Android Auto (`:car` module, Car App Library templates).
 
 ## Next
 1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
 2. Decide where to self-host Valhalla (owner's Oracle instance; needs the region to cover).
 3. Phase 1.5: baseline profile + macrobenchmark startup/frame tests (SPEC.md §13).
-4. Phase 2 (starts as soon as the Phase 1 release is green): guidance engine → `:core:voice` → trip screen + HUD → foreground service → voicegen and first character packs (SPEC.md §4 Phase 2 delivery order).
+4. Voice bake-off (SPEC.md §6.4): Chatterbox and newer expressive models against Kokoro on the 20 bake-off lines per character; owner listens blind and picks. Kokoro packs ship until then.
 
 ## Done
+- 2026-12-21 — **First character voice packs** (Phase 2 step 5): Sergeant (Tactical Ops), Hustler (Street City), Outlaw (Frontier), 354 lines each, metric + imperial, Kokoro-82M (Apache-2.0) built-in speakers, all 1,062 lines pass the Whisper word check. Release APK 24 MB with all three packs (now arm64-only; debug keeps x86_64 for the emulator). voicegen: `--only` to redo single lines, pace-varied takes (Kokoro is deterministic, so seeded retakes were identical), homophone-aware word check; three templates reworded where the voice slurred. **Not yet heard on a phone by the owner.**
 - 2026-12-21 — **Phase 2b game layer**: `:feature:game` (explored ~20 m cells in a compact binary file, trip tracker that ignores GPS jitter and jumps, XP/levels, 9 achievements, progress store), arrival screen ("Objective complete" with XP, rank bar, this trip's distance/time/new ground, unlocked achievements, save destination), mission checklist for multi-stop trips, World map screen (fog of war, rank, totals, achievements, legend) on the third home tab, "Fog of war on the map" setting. Heat meter, speed cameras, day/night styles and chatter deferred (SPEC.md Phase 2b).
 - 2026-12-21 — Tests: 106 JVM/Robolectric tests green (+7 game rules, +2 session/game integration, +world map and arrival screens).
 - 2026-12-20 — First release **v0.1.6** published by CI (all jobs green incl. emulator tests on the Pixel 8 profile).
