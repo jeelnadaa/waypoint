@@ -96,6 +96,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.settings.settings.onEach { graph.currentUnits = it.units }.launchIn(viewModelScope)
         graph.settings.settings.map { it.fogOnMap }.distinctUntilChanged().onEach { refreshExplored() }.launchIn(viewModelScope)
         viewModelScope.launch { _state.update { it.copy(voices = graph.voices.all()) } }
+        graph.packs.state.onEach { p -> _state.update { it.copy(packs = p) } }.launchIn(viewModelScope)
+        graph.packsChanged.onEach { kind -> reloadPacks(kind) }.launchIn(viewModelScope)
         viewModelScope.launch {
             graph.game.init()
             graph.game.progress.collect { p -> _state.update { it.copy(progress = p, exploredCells = graph.game.cells.size) } }
@@ -110,9 +112,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Navigation between screens ---------------------------------------------------------------
 
+    // --- Downloadable packs --------------------------------------------------------------------------
+
+    fun refreshPacks() { graph.packs.refresh() }
+    fun installPack(entry: io.github.jeelnadaa.waypoint.core.packs.PackEntry) { graph.packs.install(entry.info) }
+    fun removePack(kind: io.github.jeelnadaa.waypoint.core.packs.PackKind, id: String) = graph.packs.remove(kind, id)
+
+    private fun reloadPacks(kind: io.github.jeelnadaa.waypoint.core.packs.PackKind) = viewModelScope.launch {
+        when (kind) {
+            io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE -> _state.update { it.copy(voices = graph.voices.all()) }
+            io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME -> {
+                val packs = graph.themes.all()
+                packs.forEach { tokensFor(it) }
+                _state.update { it.copy(themes = packs, tokensByTheme = tokenCache.toMap()) }
+            }
+        }
+    }
+
+    /** The world's own voice is downloaded in the background when it is not on the phone yet. */
+    private fun fetchWorldVoice(theme: io.github.jeelnadaa.waypoint.core.themes.ThemePack) {
+        val voice = theme.manifest.defaultVoice ?: return
+        graph.appScope.launch {
+            if (graph.voices.byId(voice) == null) graph.packs.ensure(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, voice)
+        }
+    }
+
     fun open(screen: Screen) {
         _state.update { it.copy(screen = screen) }
         refreshExplored()
+        // The pack list is fetched only where it is shown.
+        val p = graph.packs.state.value
+        if ((screen == Screen.Voices || screen is Screen.WorldPicker) && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
     }
 
     fun back(): Boolean {
@@ -146,6 +176,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val tokens = tokensFor(pack)
             _state.update { it.copy(theme = pack, tokens = tokens, screen = if (finish) Screen.Map else it.screen) }
             graph.settings.setTheme(pack.id)
+            if (_state.value.settings?.voiceFollowsTheme != false) fetchWorldVoice(pack)
         }
     }
 

@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Manual dependency injection: plain constructors, created lazily, no reflection (SPEC.md §13).
  */
-class AppGraph(private val app: Application) {
+class AppGraph(private val app: Application, private val packsUrl: String = BuildConfig.PACKS_URL) {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .cache(Cache(File(app.cacheDir, "http"), 50L * 1024 * 1024))
@@ -42,7 +42,8 @@ class AppGraph(private val app: Application) {
     }
     val photon by lazy { PhotonClient(BuildConfig.PHOTON_URL, http) }
     val valhalla by lazy { ValhallaClient(BuildConfig.VALHALLA_URL, http) }
-    val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE) }
+    private val packsDir get() = File(app.filesDir, "packs")
+    val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE, File(packsDir, "themes")) }
     val settings by lazy { SettingsRepository(Stores.settings(app)) }
     val places by lazy { PlacesRepository(Stores.places(app)) }
     val locationSource by lazy { LocationSource(app) }
@@ -54,7 +55,22 @@ class AppGraph(private val app: Application) {
 
     /** Application-wide scope for work that outlives screens (navigation, rerouting). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val voices by lazy { VoiceRepository(app.assets) }
+    val voices by lazy { VoiceRepository(app.assets, File(packsDir, "voices")) }
+    val packs by lazy {
+        io.github.jeelnadaa.waypoint.core.packs.PackManager(
+            io.github.jeelnadaa.waypoint.core.packs.PackCatalog(http, packsUrl),
+            io.github.jeelnadaa.waypoint.core.packs.PackInstaller(http, packsDir, BuildConfig.VERSION_CODE),
+            appScope,
+        ) { kind ->
+            when (kind) {
+                io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME -> themes.invalidate()
+                io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE -> voices.invalidate()
+            }
+            packsChanged.tryEmit(kind)
+        }
+    }
+    /** Fires after a pack was installed or removed, so screens reload worlds or voices. */
+    val packsChanged = kotlinx.coroutines.flow.MutableSharedFlow<io.github.jeelnadaa.waypoint.core.packs.PackKind>(extraBufferCapacity = 4)
     val game by lazy { io.github.jeelnadaa.waypoint.game.GameRecorder(File(app.filesDir, "game")) }
     val voicePlayer by lazy { VoicePlayer(app) }
     val navigation by lazy {

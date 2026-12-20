@@ -207,9 +207,48 @@ jobs:
           path: '**/build/reports/androidTests/**'
           if-no-files-found: ignore
 
+  packs:
+    # Downloadable theme and voice packs (SPEC.md §5.4): zips + packs.json on the "packs" pre-release.
+    # The app release below waits for this, so no released app expects a pack the catalog does not have.
+    name: Publish downloadable packs
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # pack versions count the commits that touched each pack
+
+      - name: Build packs
+        run: python3 tools/packs/build_packs.py --out dist-packs
+
+      - name: Upload to the packs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          if ! gh release view packs --repo "$repo" >/dev/null 2>&1; then
+            # A pre-release is never "latest", so the app's update check keeps reading app releases only.
+            gh release create packs --repo "$repo" --prerelease --latest=false --title "Downloadable packs" \
+              --notes "Theme and voice packs the app downloads (SPEC.md §5.4). Rebuilt from packs/ on every push to main."
+          fi
+          shopt -s nullglob
+          zips=(dist-packs/*.zip)
+          # Zips first, catalog last: the app never sees a catalog that points at a missing file.
+          if [ ${#zips[@]} -gt 0 ]; then gh release upload packs "${zips[@]}" --repo "$repo" --clobber; fi
+          gh release upload packs dist-packs/packs.json --repo "$repo" --clobber
+          keep=$(jq -r '.packs[].file' dist-packs/packs.json)
+          gh release view packs --repo "$repo" --json assets -q '.assets[].name' | while read -r a; do
+            [ "$a" = "packs.json" ] && continue
+            echo "$keep" | grep -qxF "$a" || gh release delete-asset packs "$a" --repo "$repo" --yes
+          done
+
   release:
     name: Publish GitHub Release
-    needs: [build, instrumented]
+    needs: [build, instrumented, packs]
     if: needs.build.outputs.has_app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -115,6 +115,45 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/search_frontier.png")
     }
 
+    @Test fun downloadableVoicesShowSizeProgressAndOffline() {
+        val vm = viewModel("frontier")
+        val pk = io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE
+        fun info(id: String, name: String) = io.github.jeelnadaa.waypoint.core.packs.PackInfo(pk, id, name, "Frontier · gravelly old outlaw",
+            theme = "frontier", version = 2, size = 4_200_000, sha256 = "00", file = "$id.zip")
+        val entries = listOf(
+            io.github.jeelnadaa.waypoint.core.packs.PackEntry(info("outlaw", "Outlaw"), installedVersion = null),
+            io.github.jeelnadaa.waypoint.core.packs.PackEntry(info("hustler", "Hustler"), installedVersion = null, progress = 0.42f),
+            io.github.jeelnadaa.waypoint.core.packs.PackEntry(info("sergeant2", "Old Sergeant"), installedVersion = 2), // installed, up to date: hidden
+        )
+        val catalog = io.github.jeelnadaa.waypoint.core.packs.PacksState(entries)
+        var installed: String? = null
+        show(vm) {
+            androidx.compose.foundation.layout.Column {
+                io.github.jeelnadaa.waypoint.ui.DownloadablePacks("More voices", entries, catalog, { installed = it.info.id }, {})
+            }
+        }
+        compose.onNodeWithText("MORE VOICES").assertIsDisplayed()
+        compose.onNodeWithText("Frontier · gravelly old outlaw · 4.0 MB").assertIsDisplayed()
+        compose.onNodeWithText("Downloading 42%").assertIsDisplayed()
+        compose.onNodeWithText("Old Sergeant").assertDoesNotExist()
+        compose.onNodeWithText("Outlaw").performClick()
+        assertThat(installed).isEqualTo("outlaw")
+        compose.onRoot().captureRoboImage("src/test/screenshots/voices_download_frontier.png")
+    }
+
+    @Test fun downloadableListSaysWhenOffline() {
+        val vm = viewModel("street")
+        var retried = false
+        show(vm) {
+            androidx.compose.foundation.layout.Column {
+                io.github.jeelnadaa.waypoint.ui.DownloadablePacks("More voices", emptyList(),
+                    io.github.jeelnadaa.waypoint.core.packs.PacksState(catalogError = io.github.jeelnadaa.waypoint.core.packs.PackError.NETWORK), {}, { retried = true })
+            }
+        }
+        compose.onNodeWithText("Couldn't load the list. Check your connection.").performClick()
+        assertThat(retried).isTrue()
+    }
+
     @Test fun voicePickerOffersThePhoneVoice() {
         val vm = viewModel("tactical")
         show(vm) { io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(it, vm) }

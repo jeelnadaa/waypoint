@@ -7,7 +7,7 @@ cd tools/voicegen
 python -m venv .venv && .venv\Scripts\activate          # Windows
 pip install -r requirements.txt kokoro faster-whisper   # + torch (CPU wheel is enough for Kokoro)
 python -m voicegen script outlaw                         # print every expanded line
-python -m voicegen build outlaw --model kokoro --takes 2 # writes app/src/main/assets/voices/outlaw
+python -m voicegen build outlaw --model kokoro --takes 2 # writes packs/voices/outlaw (built-in characters: app/src/main/assets/voices)
 python -m voicegen build outlaw --takes 6 --only "turn_left/1mi#0,merge/now#0"  # redo just these lines of a pack
 python -m pytest tests                                   # pipeline tests (no model needed)
 ```

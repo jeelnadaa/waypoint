@@ -13,6 +13,9 @@ class TestWaypointApp : WaypointApp() {
     }
 
     override fun initNative() = Unit
+
+    /** Nothing listens there: the catalog fails fast, as if offline. */
+    override fun packsUrl() = "http://127.0.0.1:9/packs.json"
 }
 
 /** Pixel 8: 1080 x 2400 px, ~412 x 915 dp. All UI tests and screenshots use this size. */

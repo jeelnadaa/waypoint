@@ -1,6 +1,7 @@
 id: sergeant
 name: Sergeant
 theme: tactical
+builtin: true       # ships in the APK (voice of the default world); other characters are downloadable packs
 description: Tactical Ops · strict radio drill sergeant
 personality: Clipped, confident, radio discipline. Never jokes during a manoeuvre, allows himself one dry line on arrival.
 fx: radio          # radio band-pass hides synthesis artefacts and fits the world

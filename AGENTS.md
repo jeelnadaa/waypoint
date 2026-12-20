@@ -31,6 +31,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 ## 4. Auto-update must keep working
 - The update checker (`:core:update`) reads the latest GitHub Release and its `update.json`.
 - Do not change the release asset names (`app-release.apk`, `update.json`) or the `update.json` format without updating both the workflow and the app in the same commit, plus tests.
+- The `packs` release must stay a pre-release (never "latest"), and `packs.json` keeps its schema unless the app and `tools/packs` change together (SPEC.md §5.4).
 - Updates must never interrupt active navigation.
 
 ## 5. Testing ("test the app properly")
@@ -46,7 +47,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 - If you could not run something (for example the emulator tests), say so in PROGRESS.md and in your report.
 
 ## 6. Themes and voices are packs, not code
-- New themes go in `app/src/main/assets/themes/<id>/` following SPEC.md §5. New voices go in `app/src/main/assets/voices/<id>/` following §6.
+- New themes go in `app/src/main/assets/themes/<id>/` (built in) or `packs/themes/<id>/` (downloadable) following SPEC.md §5. New voices go in `packs/voices/<id>/` (downloadable, the default) or `app/src/main/assets/voices/<id>/` only for the default world's voice, following §6 and §5.4.
 - No theme- or voice-specific `if`/`when` branches in Kotlin. If a theme needs something new, add a field to the manifest schema (bump `schema`, keep old packs loading) and document it in SPEC.md.
 - Voice lines are generated with `tools/voicegen` and pass its auto-QA before they are committed.
 - **No hard-coded UI text.** Every user-facing string goes in `strings.xml` and is read through the themed-text lookup, so a theme's `lexicon` can rename it (SPEC.md §5.1). This includes Android Auto screens and notifications.

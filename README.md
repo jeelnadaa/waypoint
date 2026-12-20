@@ -14,7 +14,7 @@ fog of war, XP and achievements, and Android Auto support.
 - Game layer: objective-complete arrivals, fog of war, XP, achievements, heat meter, missions
 - Android Auto: the themed map on the car screen, search, saved places, route choice, turn-by-turn with the character voice through the car speakers
 - Auto-update from GitHub Releases
-- New themes and voices are drop-in packs
+- New themes and voices are drop-in packs; extra voices and worlds download inside the app (Voices → More voices, world picker → More worlds), checked before they are used
 
 ## Install (once the first release exists)
 1. On your phone, open the repo's **Releases** page and download `app-release.apk` from the latest release.
@@ -46,6 +46,8 @@ core/          modules: model, designsystem, themes, map, location, search, nav,
 feature/game   game layer: explored ground, XP, levels, achievements
 car/           Android Auto (Car App Library screens, map on the car surface)
 tools/voicegen generates character voice packs (Kokoro + Whisper check)
+packs/         downloadable theme and voice packs (published to the "packs" release by CI)
+tools/packs    builds the pack zips and packs.json
 tools/themegen generates each theme's MapLibre style from its theme.json
 DESIGN.md      visual design summary and link to the design canvas
 PROGRESS.md    current status, next steps, decisions

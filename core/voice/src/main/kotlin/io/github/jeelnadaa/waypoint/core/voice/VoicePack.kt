@@ -25,7 +25,7 @@ data class VoiceManifest(
     }
 }
 
-data class VoicePack(val manifest: VoiceManifest, val assetDir: String) {
+data class VoicePack(val manifest: VoiceManifest, val location: io.github.jeelnadaa.waypoint.core.model.PackLocation) {
     val id get() = manifest.id
     fun clips(event: String, slot: String): List<VoiceClip> = manifest.lines[event]?.get(slot).orEmpty()
 }

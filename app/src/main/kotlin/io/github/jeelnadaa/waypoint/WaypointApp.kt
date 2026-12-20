@@ -20,10 +20,13 @@ open class WaypointApp : Application(), CarHostProvider {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectNetwork().penaltyLog().build())
         }
-        graph = AppGraph(this)
+        graph = AppGraph(this, packsUrl())
         initNative()
         if (!BuildConfig.DEBUG) UpdateWorker.schedule(this)
     }
+
+    /** Where the pack catalog lives. Overridden in JVM tests, which must not use the network. */
+    protected open fun packsUrl(): String = BuildConfig.PACKS_URL
 
     /** Native map engine. Overridden in JVM tests, where the native library cannot load. */
     protected open fun initNative() {

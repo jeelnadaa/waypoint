@@ -81,6 +81,8 @@ data class AppUiState(
     val nav: io.github.jeelnadaa.waypoint.navigation.NavState? = null,
     val subtitle: io.github.jeelnadaa.waypoint.core.voice.Utterance? = null,
     val voices: List<io.github.jeelnadaa.waypoint.core.voice.VoicePack> = emptyList(),
+    /** Downloadable theme and voice packs. */
+    val packs: io.github.jeelnadaa.waypoint.core.packs.PacksState = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
     val muted: Boolean = false,
     val progress: io.github.jeelnadaa.waypoint.feature.game.Progress = io.github.jeelnadaa.waypoint.feature.game.Progress(),
     val exploredCells: Int = 0,

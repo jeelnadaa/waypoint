@@ -33,6 +33,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "UPDATE_REPO", "\"jeelnadaa/waypoint\"")
+        // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
+        buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
         buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de\"")
     }
@@ -101,6 +103,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:update"))
     implementation(project(":core:voice"))
+    implementation(project(":core:packs"))
     implementation(project(":feature:game"))
     implementation(project(":car"))
 

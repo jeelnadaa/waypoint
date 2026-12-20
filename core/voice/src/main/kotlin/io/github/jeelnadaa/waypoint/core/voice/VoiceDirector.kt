@@ -9,8 +9,8 @@ import kotlin.random.Random
 /** What to say: a recorded clip when the pack has one, otherwise text for the phone's TTS. */
 data class Utterance(
     val text: String,
-    /** Asset path of the clip, or null to speak [text] with TTS. */
-    val assetPath: String?,
+    /** The clip: an asset path (built-in pack) or an absolute file path (downloaded pack); null = speak [text] with TTS. */
+    val clip: String?,
     val speaker: String,
 )
 
@@ -36,7 +36,7 @@ class VoiceDirector(
             val options = if (clips.size > 1) clips.filter { it.file != lastVariant[key] } else clips
             val pick = options[random.nextInt(options.size)]
             lastVariant[key] = pick.file
-            return Utterance(pick.text, "${pack!!.assetDir}/${pick.file}", speaker)
+            return Utterance(pick.text, pack!!.location.path(pick.file), speaker)
         }
         return Utterance(FallbackPhrases.sentence(e, event, lexicon, units), null, speaker)
     }

@@ -144,4 +144,17 @@
     <string name="downloaded">Ready offline · %1$s</string>
     <string name="no_offline_areas">No offline areas yet. Areas you have viewed are cached automatically.</string>
     <string name="area_name">Area %1$s</string>
+    <!-- Downloadable packs (SPEC.md §5.4) -->
+    <string name="voices_more">More voices</string>
+    <string name="worlds_more">More worlds</string>
+    <string name="packs_offline">Couldn\'t load the list. Check your connection.</string>
+    <string name="pack_size">%1$s · %2$s MB</string>
+    <string name="pack_downloading">Downloading %1$d%%</string>
+    <string name="pack_download">Download %1$s</string>
+    <string name="pack_update">Update %1$s</string>
+    <string name="pack_remove">Remove %1$s</string>
+    <string name="pack_error_network">Couldn\'t download. Check your connection.</string>
+    <string name="pack_error_checksum">The download was damaged. Try again.</string>
+    <string name="pack_error_invalid">This pack is broken and was not installed.</string>
+    <string name="pack_error_too_new">Needs a newer version of Waypoint.</string>
 </resources>

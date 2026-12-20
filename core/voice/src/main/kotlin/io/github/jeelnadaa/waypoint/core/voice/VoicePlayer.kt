@@ -51,7 +51,7 @@ class VoicePlayer(context: Context) {
                 if (muted) continue
                 _speaking.value = u
                 audio.requestAudioFocus(focus)
-                runCatching { if (u.assetPath != null) playClip(u.assetPath) else speak(u.text) }
+                runCatching { val clip = u.clip; if (clip != null) playClip(clip) else speak(u.text) }
                 audio.abandonAudioFocusRequest(focus)
                 kotlinx.coroutines.delay(SUBTITLE_LINGER_MS)
                 if (_speaking.value == u) _speaking.value = null
@@ -71,7 +71,11 @@ class VoicePlayer(context: Context) {
         val player = MediaPlayer()
         cont.invokeOnCancellation { runCatching { player.release() } }
         try {
-            app.assets.openFd(path).use { fd -> player.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+            if (path.startsWith("/")) {
+                player.setDataSource(path) // downloaded pack
+            } else {
+                app.assets.openFd(path).use { fd -> player.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+            }
             player.setAudioAttributes(attributes)
             player.setOnCompletionListener { it.release(); if (cont.isActive) cont.resume(Unit) }
             player.setOnErrorListener { mp, _, _ -> mp.release(); if (cont.isActive) cont.resume(Unit); true }

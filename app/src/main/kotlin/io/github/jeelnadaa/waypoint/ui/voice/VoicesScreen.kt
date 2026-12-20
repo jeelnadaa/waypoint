@@ -24,7 +24,9 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
+import io.github.jeelnadaa.waypoint.core.packs.PackKind
 import io.github.jeelnadaa.waypoint.ui.AppUiState
+import io.github.jeelnadaa.waypoint.ui.DownloadablePacks
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.Screen
 
@@ -49,6 +51,9 @@ fun VoicesScreen(state: AppUiState, vm: MainViewModel) {
                     trailing = {
                         if (selected) Icon(WpIcons.Check, null, tint = t.accent)
                         WpIconButton(WpIcons.Play, stringResource(R.string.voice_sample, pack.manifest.name), { vm.previewVoice(pack.id) }, size = 44.dp)
+                        if (pack.location.downloaded) {
+                            WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, pack.manifest.name), { vm.removePack(PackKind.VOICE, pack.id) }, size = 44.dp)
+                        }
                     },
                     onClick = { vm.chooseVoice(pack.id) },
                 )
@@ -65,6 +70,9 @@ fun VoicesScreen(state: AppUiState, vm: MainViewModel) {
                     },
                     onClick = { vm.chooseVoice(Settings.PHONE_VOICE) },
                 )
+            }
+            item {
+                DownloadablePacks(stringResource(R.string.voices_more), state.packs.of(PackKind.VOICE), state.packs, vm::installPack, vm::refreshPacks)
             }
             item { Text(stringResource(R.string.voices_original), style = WpType.small, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp)) }
         }

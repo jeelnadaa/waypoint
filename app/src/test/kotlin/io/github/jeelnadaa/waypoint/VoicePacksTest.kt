@@ -6,10 +6,15 @@ import io.github.jeelnadaa.waypoint.core.voice.VoiceValidator
 import org.junit.Test
 import java.io.File
 
-/** Every bundled voice pack must load, validate and belong to a bundled world (AGENTS.md §5). */
+/**
+ * Every voice pack, built in (assets/voices) or downloadable (packs/voices), must load, validate and belong to a
+ * world (AGENTS.md §5).
+ */
 class VoicePacksTest {
-    private val packs = File("src/main/assets/voices").listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().sortedBy { it.name }
-    private val themes = File("src/main/assets/themes").listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.toSet()
+    private fun dirs(path: String) = File(path).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().toList()
+    private val builtIn = dirs("src/main/assets/voices")
+    private val packs = (builtIn + dirs("../packs/voices")).sortedBy { it.name }
+    private val themes = (dirs("src/main/assets/themes") + dirs("../packs/themes")).map { it.name }.toSet()
 
     @Test fun everyPackValidates() {
         packs.forEach { dir ->
@@ -32,7 +37,16 @@ class VoicePacksTest {
         val names = packs.map { it.name }.toSet()
         File("src/main/assets/themes").listFiles { f -> f.isDirectory }.orEmpty().forEach { dir ->
             val voice = Regex("\"defaultVoice\"\\s*:\\s*\"([a-z0-9-]+)\"").find(File(dir, "theme.json").readText())?.groupValues?.get(1)
-            if (voice != null && voice in names) assertWithMessage(dir.name).that(File("src/main/assets/voices/$voice/voice.json").isFile).isTrue()
+            if (voice != null && voice in names) {
+                val found = File("src/main/assets/voices/$voice/voice.json").isFile || File("../packs/voices/$voice/voice.json").isFile
+                assertWithMessage(dir.name).that(found).isTrue()
+            }
         }
+    }
+
+    @Test fun theDefaultWorldsVoiceIsBuiltIn() {
+        // First run works offline: the default world (Tactical Ops) must not need a download to talk.
+        assertWithMessage("built-in voices").that(builtIn.map { it.name }).contains("sergeant")
+        assertWithMessage("no pack is both built in and downloadable").that(builtIn.map { it.name }.toSet() intersect dirs("../packs/voices").map { it.name }.toSet()).isEmpty()
     }
 }

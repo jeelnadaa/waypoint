@@ -32,12 +32,12 @@ class VoiceDirectorTest {
         }}
     """.trimIndent()
 
-    private val pack = VoicePack(VoiceManifest.parse(packJson), "voices/sergeant")
+    private val pack = VoicePack(VoiceManifest.parse(packJson), io.github.jeelnadaa.waypoint.core.model.PackLocation.Asset("voices/sergeant"))
 
     @Test fun recordedClipIsUsedWithItsSubtitle() {
         val d = VoiceDirector(pack, tactical, Units.METRIC)
         val u = d.utteranceFor(GuidanceEvent(GuidanceEventType.MANEUVER, left, bucket = null))!!
-        assertThat(u.assetPath).isEqualTo("voices/sergeant/clips/tl_now_a.ogg")
+        assertThat(u.clip).isEqualTo("voices/sergeant/clips/tl_now_a.ogg")
         assertThat(u.text).isEqualTo("Left. Now!")
         assertThat(u.speaker).isEqualTo("Sergeant")
     }
@@ -45,14 +45,14 @@ class VoiceDirectorTest {
     @Test fun variantsNeverRepeatBackToBack() {
         val d = VoiceDirector(pack, tactical, Units.METRIC, Random(7))
         val e = GuidanceEvent(GuidanceEventType.MANEUVER, left, bucket = DistanceBuckets.snap(200.0, Units.METRIC))
-        val picks = List(20) { d.utteranceFor(e)!!.assetPath }
+        val picks = List(20) { d.utteranceFor(e)!!.clip }
         picks.zipWithNext().forEach { (a, b) -> assertThat(a).isNotEqualTo(b) }
     }
 
     @Test fun missingLineFallsBackToThemedTts() {
         val d = VoiceDirector(pack, tactical, Units.METRIC)
         val u = d.utteranceFor(GuidanceEvent(GuidanceEventType.MANEUVER, left, bucket = DistanceBuckets.snap(500.0, Units.METRIC)))!!
-        assertThat(u.assetPath).isNull()
+        assertThat(u.clip).isNull()
         assertThat(u.text).isEqualTo("In 500 metres, turn left onto Harbor Ave.")
     }
 
@@ -87,5 +87,12 @@ class VoiceDirectorTest {
             contains("does not match folder")
             contains("missing file 'clips/tl_now_a.ogg'")
         }
+    }
+
+    @Test fun downloadedPacksPlayFromAbsolutePaths() {
+        val downloaded = VoicePack(VoiceManifest.parse(packJson), io.github.jeelnadaa.waypoint.core.model.PackLocation.Files("/data/user/0/app/files/packs/voices/sergeant"))
+        val d = VoiceDirector(downloaded, Lexicon.DEFAULT, Units.METRIC)
+        val u = d.utteranceFor(GuidanceEvent(GuidanceEventType.DEPART))!!
+        assertThat(u.clip).startsWith("/data/user/0/app/files/packs/voices/sergeant/clips/")
     }
 }

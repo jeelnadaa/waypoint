@@ -44,3 +44,4 @@ tools/voicegen/models/
 
 # voicegen builds packs aside before swapping them in
 app/src/main/assets/voices/.*.partial/
+dist-packs/

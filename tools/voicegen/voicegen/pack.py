@@ -8,14 +8,19 @@ import shutil
 from . import adapters, qa, script
 
 ASSETS = script.ROOT / "app" / "src" / "main" / "assets" / "voices"
+# Downloadable packs (SPEC.md §5.4): published to the "packs" release, not built into the APK.
+PACKS = script.ROOT / "packs" / "voices"
 
 
-def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path = ASSETS,
+def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path | None = None,
           units: str = "both", use_asr: bool = True, log=None, only: set[str] | None = None) -> dict:
     """Builds the whole pack, or with [only] ("event/slot#variant" keys) regenerates just those lines of an
     existing pack and keeps every other clip as it is."""
     log = log or (lambda *a: print(*a, flush=True))
     character = script.load_character(char_dir)
+    # Only characters marked `builtin: true` ship inside the APK; the rest are downloadable packs.
+    out_root = out_root or (ASSETS if character.get("builtin") else PACKS)
+    out_root.mkdir(parents=True, exist_ok=True)
     lines = script.expand(character, units)
     leaks = script.default_word_leaks(character, lines)
     if leaks:

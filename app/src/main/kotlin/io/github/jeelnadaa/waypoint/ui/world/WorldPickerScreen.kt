@@ -98,6 +98,12 @@ fun WorldPickerScreen(state: AppUiState, vm: MainViewModel, firstRun: Boolean) {
                     }
                 }
             }
+            item {
+                io.github.jeelnadaa.waypoint.ui.DownloadablePacks(
+                    stringResource(R.string.worlds_more), state.packs.of(io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME),
+                    state.packs, vm::installPack, vm::refreshPacks,
+                )
+            }
         }
         WpPrimaryButton(
             stringResource(R.string.enter_world),

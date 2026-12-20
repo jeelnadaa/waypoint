@@ -53,11 +53,14 @@ data class WpTokens(
 
 val LocalWpTokens = staticCompositionLocalOf { WpTokens.Fallback }
 
-/** Builds tokens from a theme pack, loading its fonts from assets. Call off the main thread. */
+/** Builds tokens from a theme pack, loading its fonts (from assets or app storage). Call off the main thread. */
 fun ThemePack.toTokens(assets: AssetManager): WpTokens {
     fun color(hex: String) = Color(ThemeColor.parse(hex))
     fun font(path: String?): FontFamily? = path?.let {
-        runCatching { FontFamily(Typeface.createFromAsset(assets, assetPath(it))) }.getOrNull()
+        runCatching {
+            val typeface = if (location.downloaded) Typeface.createFromFile(file(it)) else Typeface.createFromAsset(assets, file(it))
+            FontFamily(typeface)
+        }.getOrNull()
     }
     val ui = manifest.ui
     val display = font(manifest.fonts.display) ?: FontFamily.SansSerif
