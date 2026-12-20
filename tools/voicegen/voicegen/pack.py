@@ -1,0 +1,64 @@
+"""Builds a voice pack folder: clips/*.ogg + voice.json + SOURCE.md (SPEC.md §6.2)."""
+from __future__ import annotations
+
+import json
+import pathlib
+
+from . import adapters, qa, script
+
+ASSETS = script.ROOT / "app" / "src" / "main" / "assets" / "voices"
+
+
+def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path = ASSETS,
+          units: str = "both", use_asr: bool = True, log=print) -> dict:
+    character = script.load_character(char_dir)
+    lines = script.expand(character, units)
+    leaks = script.default_word_leaks(character, lines)
+    if leaks:
+        raise ValueError(f"lines use default words instead of the world's: {leaks[:3]}")
+    adapter = adapters.get(adapter_name)
+    checker = qa.Checker(use_asr=use_asr)
+    # The test adapter needs no model voice; real models must have one configured.
+    voice = character["voices"].get(adapter_name) or (character["id"] if adapter_name == "tone" else None)
+    if voice is None:
+        raise ValueError(f"{character['id']}: no voice configured for model '{adapter_name}'")
+    out = out_root / character["id"]
+    (out / "clips").mkdir(parents=True, exist_ok=True)
+    manifest_lines: dict = {}
+    rejected = 0
+    for n, line in enumerate(lines, 1):
+        best, best_report = None, None
+        for seed in range(takes):
+            audio = adapter.synthesize(line.text, voice, line.style, character.get("speed", 1.0), seed)
+            audio = qa.normalize(qa.trim_silence(audio))
+            report = checker.check(line.text, audio)
+            if best_report is None or (report.ok, report.score) > (best_report.ok, best_report.score):
+                best, best_report = audio, report
+        if not best_report.ok:
+            rejected += 1
+            log(f"  ! {line.event}/{line.slot}#{line.variant}: {'; '.join(best_report.problems)} (kept best take)")
+        qa.encode_ogg(best, str(out / line.file), qa.THEME_FX.get(character.get("fx", ""), ""))
+        manifest_lines.setdefault(line.event, {}).setdefault(line.slot, []).append({"file": line.file, "text": line.text})
+        if n % 25 == 0:
+            log(f"  {n}/{len(lines)} lines")
+    manifest = {
+        "schema": 1,
+        "id": character["id"],
+        "name": character["name"],
+        "theme": character["theme"],
+        "description": character["description"],
+        "units": ["metric", "imperial"] if units == "both" else [units],
+        "lines": manifest_lines,
+    }
+    (out / "voice.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    (out / "SOURCE.md").write_text(
+        f"# {character['name']}\n\n"
+        f"Original character voice. Generated with the `{adapter_name}` model "
+        f"(model voice `{voice}`), not cloned from any real person.\n\n"
+        f"Model license: {character['licenses'].get(adapter_name, 'test adapter, not for release')}\n\n"
+        f"Script: tools/voicegen/characters/{character['id']}/character.yaml. Regenerate with "
+        f"`python -m voicegen build {character['id']} --model {adapter_name}`.\n",
+        encoding="utf-8", newline="\n",
+    )
+    log(f"{character['id']}: {len(lines)} lines, {rejected} below the QA bar")
+    return manifest

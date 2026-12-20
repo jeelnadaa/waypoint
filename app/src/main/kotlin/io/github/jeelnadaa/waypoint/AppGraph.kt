@@ -13,6 +13,13 @@ import io.github.jeelnadaa.waypoint.core.search.PhotonClient
 import io.github.jeelnadaa.waypoint.core.themes.ThemeRepository
 import io.github.jeelnadaa.waypoint.core.update.UpdateChecker
 import io.github.jeelnadaa.waypoint.core.update.UpdateInstaller
+import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.voice.VoicePlayer
+import io.github.jeelnadaa.waypoint.core.voice.VoiceRepository
+import io.github.jeelnadaa.waypoint.navigation.NavigationSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -44,6 +51,18 @@ class AppGraph(private val app: Application) {
     val updates by lazy { UpdateChecker(http, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE) }
     val installer by lazy { UpdateInstaller(app) }
     val updateFile: File get() = File(app.cacheDir, "updates/app-release.apk")
+
+    /** Application-wide scope for work that outlives screens (navigation, rerouting). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val voices by lazy { VoiceRepository(app.assets) }
+    val voicePlayer by lazy { VoicePlayer(app) }
+    val navigation by lazy {
+        NavigationSession(appScope, router = { stops, mode, units -> valhalla.route(stops, mode, units) }, say = { voicePlayer.say(it) })
+    }
+
+    /** Latest units setting, for places that cannot suspend (notifications). */
+    @Volatile var currentUnits: Units = Units.METRIC
+    fun unitsNow(): Units = currentUnits
 
     companion object {
         const val USER_AGENT = "Waypoint/${BuildConfig.VERSION_NAME} (Android; personal use; +https://github.com/jeelnadaa/waypoint)"

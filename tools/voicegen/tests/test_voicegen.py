@@ -1,0 +1,55 @@
+import json
+import pathlib
+import shutil
+
+import pytest
+
+from voicegen import pack, script
+
+CHARS = pathlib.Path(__file__).resolve().parents[1] / "characters"
+NAMES = ["sergeant", "hustler", "outlaw"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_script_covers_required_events_and_buckets(name):
+    c = script.load_character(CHARS / name)
+    lines = script.expand(c)
+    events = {l.event for l in lines}
+    assert set(script.REQUIRED) <= events
+    for ev in ("turn_left", "turn_right"):
+        slots = {l.slot for l in lines if l.event == ev}
+        assert set(script.METRIC) | set(script.IMPERIAL) | {"now"} <= slots
+    assert all(len(l.text) < 80 for l in lines), "lines must stay short (under ~3 s)"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_lines_use_the_worlds_words(name):
+    c = script.load_character(CHARS / name)
+    lines = script.expand(c)
+    lex = script.theme_lexicon(c["theme"])
+    arrived = script.lex_word(lex, "arrived")
+    assert any(arrived in l.text for l in lines if l.event == "arrive")
+    assert script.default_word_leaks(c, lines) == []
+
+
+def test_unknown_placeholder_or_event_fails():
+    c = script.load_character(CHARS / "sergeant")
+    bad = dict(c, lines={**c["lines"], "teleport": {"now": ["Zap."]}})
+    with pytest.raises(ValueError):
+        script.expand(bad)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_build_writes_a_valid_pack(tmp_path):
+    manifest = pack.build(CHARS / "sergeant", "tone", takes=1, out_root=tmp_path, units="metric", use_asr=False, log=lambda *_: None)
+    out = tmp_path / "sergeant"
+    data = json.loads((out / "voice.json").read_text(encoding="utf-8"))
+    assert data == manifest
+    for event in script.REQUIRED:
+        assert data["lines"][event]
+    for slots in data["lines"].values():
+        for clips in slots.values():
+            for c in clips:
+                assert (out / c["file"]).stat().st_size > 200
+                assert c["text"]
+    assert "not cloned" in (out / "SOURCE.md").read_text(encoding="utf-8")

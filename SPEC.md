@@ -112,13 +112,23 @@ The player arrow always points where the phone is facing, also when standing sti
 - The app is fully usable with the network off: map, player arrow, compass, saved places, theme switching.
 
 ### Phase 2 — Navigation and voices
-- Turn-by-turn guidance with banner, next-maneuver preview, lane guidance where data exists.
-- Live ETA, remaining distance, arrival time.
-- Off-route detection and automatic rerouting.
-- Voice guidance from voice packs. Voice can follow the theme or be chosen separately.
-- Driving HUD mode: full-screen minimap style, speed, speed limit (OSM data when available).
+- Turn-by-turn guidance with banner, next-maneuver preview, lane guidance where Valhalla returns lane data.
+- Live ETA, remaining distance, arrival time; per-stop arrival ("Checkpoint reached") on multi-stop routes.
+- Off-route detection and automatic rerouting from the current position and heading (§7.1).
+- Voice guidance from voice packs (§6). Voice follows the theme or is chosen in the voice picker.
+- **Fallback voice:** when a pack is missing a line (or no pack is installed yet), the phone's own text-to-speech reads the same themed sentence, so guidance always works. It is replaced by recorded packs as they are generated.
+- Voice subtitles on screen (the line the character just said), as in the design.
+- Driving HUD mode: big next turn, the map seen through a circular window around the player, speed, arrival time, distance left. (The heat meter joins it in Phase 2b.)
+- Speed limits: shown only when the route data carries them; not requested in Phase 2 (deferred, needs Valhalla trace attributes).
 - Audio focus: ducks music, routes to car speakers (`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`).
-- Keep screen on and foreground service while navigating.
+- Foreground service (type `location`) while navigating: guidance continues with the screen off; the notification shows the next turn. Screen stays on while the trip screen is visible.
+
+**Phase 2 delivery order** (each step lands with its tests):
+1. Guidance engine in `:core:nav` (pure Kotlin, simulated drives in tests).
+2. `:core:voice`: voice pack format, loader/validator, variant picker, audio player with ducking, TTS fallback.
+3. Trip screen upgrade: guidance banner, subtitles, reroute state, stop arrivals, HUD mode.
+4. Foreground navigation service.
+5. `tools/voicegen` pipeline (scripts, model adapters, auto-QA, packager) and the first character packs for the Phase 1 worlds (Sergeant, Hustler, Outlaw).
 
 ### Phase 2b — Game layer (all optional, toggles in settings)
 - **Objective Complete** banner and sound on arrival.
@@ -237,17 +247,20 @@ voices/<id>/
   "units": ["metric", "imperial"],
   "lines": {
     "turn_left": {
-      "in": { "200m": ["tl_200m_a.ogg", "tl_200m_b.ogg"], "500m": ["tl_500m_a.ogg"] },
-      "now": ["tl_now_a.ogg", "tl_now_b.ogg", "tl_now_c.ogg"]
+      "200m": [ { "file": "clips/tl_200m_a.ogg", "text": "Two hundred. Bear left, partner." },
+                { "file": "clips/tl_200m_b.ogg", "text": "Left in two hundred." } ],
+      "now":  [ { "file": "clips/tl_now_a.ogg", "text": "Left here!" } ]
     },
-    "arrive": { "now": ["arrive_a.ogg", "arrive_b.ogg"] },
-    "reroute": { "now": ["reroute_a.ogg", "reroute_b.ogg"] }
-  },
-  "fallbackVoice": "system-tts"
+    "arrive": { "now": [ { "file": "clips/arrive_a.ogg", "text": "Bounty claimed." } ] },
+    "reroute": { "now": [ { "file": "clips/reroute_a.ogg", "text": "Lost the trail. Changin' course." } ] }
+  }
 }
 ```
+- Inner keys are distance bucket keys (`200m`, `1.5km`, `500ft`, `0.25mi`...) or `now`. Every clip carries its `text`, which is shown as the on-screen subtitle.
+- Event keys: `depart`, `continue`, `turn_left`, `turn_right`, `slight_left`, `slight_right`, `sharp_left`, `sharp_right`, `uturn`, `keep_left`, `keep_right`, `ramp_left`, `ramp_right`, `exit_left`, `exit_right`, `merge`, `roundabout`, `ferry`, `arrive_soon`, `arrive`, `arrive_stop`, `reroute`, `back_on_route`. Valhalla maneuver types map onto these (`VoiceEvents`).
+- Required in every pack: `depart`, `turn_left`, `turn_right`, `arrive_soon`, `arrive`, `arrive_stop`, `reroute`. Anything missing falls back to the phone's text-to-speech reading a themed sentence.
 
-- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive at a stop, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
+- **Events** (Phase 2 ships the set listed under the format below; speeding, speed cameras, traffic, chatter, saved-place and GPS events arrive with Phase 2b): depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive at a stop, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
 - **Distance buckets**: metric 50, 100, 200, 300, 500, 800 m, 1, 1.5, 2, 3, 5 km. Imperial 100, 300, 500, 1000 ft, ¼, ½, ¾, 1, 2, 3, 5 mi. The guidance engine snaps to the nearest bucket.
 - **Whole sentences, no stitching**: every (maneuver × distance) combination is rendered as one complete sentence, so intonation is natural. Stitching (`distance clip + maneuver clip`) is only a fallback for missing combinations.
 - **Variants**: 2–5 per line. The picker never plays the same variant twice in a row.
@@ -310,6 +323,18 @@ If the app is ever distributed beyond personal use, every model license must be 
 - Off-route when the position is more than ~40 m from the route for more than ~5 s (tunable); then plays `reroute` and requests a new route from the current position and heading.
 - Recomputes ETA continuously.
 - Fully testable with recorded GPS traces (GPX) and recorded Valhalla responses; no network needed in tests.
+
+### 7.1 Guidance engine (Phase 2)
+`GuidanceEngine` is pure Kotlin. Input: the active route, each GPS fix (position, speed, accuracy) and a clock. Output: `GuidanceState` (next maneuver, distance to it, the one after, remaining distance/time, off-route flag) and a stream of `GuidanceEvent`s for the voice and UI.
+- **Announcement points** per maneuver, chosen by current speed so the driver hears it ~the same time ahead:
+  - fast (>= 80 km/h): 2 km, 500 m, now
+  - normal (>= 30 km/h): 500 m, 200 m, now
+  - slow / walking / cycling: 200 m, 50 m, now
+  - "now" fires when the maneuver is within max(30 m, 4 s of travel).
+  Each point fires at most once per maneuver; the spoken distance is snapped to the nearest bucket of §6.2.
+- **Depart** on start; **arrive soon** at 300 m before the destination; **arrived** within 25 m (or passing the end); **arrive at a stop** for every intermediate break location, then guidance continues with the next leg.
+- **Off route:** distance to the route > max(40 m, 1.5 x GPS accuracy) for more than 5 s → `REROUTING` event and a new route request from the current position (heading passed to Valhalla as `heading` so it does not route backwards). At most one reroute every 10 s. Back within 25 m cancels the off-route state.
+- Clock and fixes are injected, so tests replay whole drives in milliseconds.
 
 ## 8. Auto-update
 - Each push to `main` publishes a GitHub Release `vX.Y.Z` with `app-release.apk` and `update.json`:

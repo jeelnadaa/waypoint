@@ -2,19 +2,23 @@
 
 Keep this file current at the end of every task (see AGENTS.md §2).
 
-**Current phase:** 1 — Core map (built; waiting for first CI release and a real-device check)
+**Current phase:** 2 — Navigation and voices (in progress; Phase 1 done, first release pending a green CI run)
 **Latest release:** none yet
 
 ## In progress
-- First push of Phase 1 to `main`: CI builds, runs emulator tests (Pixel 8 profile) and publishes the first release.
+- Phase 2 step 5: generating the first character voice packs (Sergeant, Hustler, Outlaw) with Kokoro-82M.
+- Waiting for a green CI run on `main` to publish the first release.
 
 ## Next
 1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
 2. Decide where to self-host Valhalla (owner's Oracle instance; needs the region to cover).
 3. Phase 1.5: baseline profile + macrobenchmark startup/frame tests (SPEC.md §13).
-4. Phase 2: turn-by-turn guidance and voices.
+4. Phase 2 (starts as soon as the Phase 1 release is green): guidance engine → `:core:voice` → trip screen + HUD → foreground service → voicegen and first character packs (SPEC.md §4 Phase 2 delivery order).
 
 ## Done
+- 2026-12-20 — **Phase 2 steps 1–4 and the voicegen pipeline**: guidance engine (speed-based announcement points, stop arrivals, off-route after 5 s with 10 s reroute limit, heading-aware rerouting), `:core:voice` (voice.json with subtitle text per clip, validator, no-repeat variant picker, audio focus with ducking, phone-TTS fallback with themed sentences), navigation session in a foreground service (guidance continues with the screen off, next turn in the notification), trip screen with next/then turns, voice subtitles, mute, reroute state and Driving HUD, voice picker, `tools/voicegen` (scripts with `{lex:}` words, Kokoro/Chatterbox adapters, Whisper word check, loudness normalisation, Opus packager) with 3 character scripts.
+- 2026-12-20 — Performance fix found by the CI emulator test: compass jitter kept the arrow animating and the UI recomposing ~16×/s while standing still. Deadbands added (map and view model).
+- 2026-12-20 — Tests: 93 JVM/Robolectric tests green locally (+16 guidance engine simulated drives, +7 voice director, +4 navigation session, +3 voice pack, +deadband, voice picker screen); 8 voicegen pytest tests green.
 - 2026-12-20 — Wrote SPEC.md, AGENTS.md, CLAUDE.md, README.md, PROGRESS.md.
 - 2026-12-20 — Named the app Waypoint; specified themed wording for UI and voices.
 - 2026-12-20 — **Phase 1 implemented**: 10 Gradle modules (SPEC.md §3), MapLibre map with 3 theme packs (Tactical Ops, Street City, Frontier), compass-following player arrow with heading cone (§4.1), Photon search with offline fallback, place sheet, saved places with themed names, Valhalla routes with alternatives and up to 8 stops (reorder, pass-through), basic trip view (next turn, time/distance left, heading-up), offline maps (ambient cache + area download), settings, GitHub auto-update with SHA-256 check, Satoshi + per-theme display fonts.
@@ -27,6 +31,8 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-20 — Phase 2: phone text-to-speech is the fallback voice until character packs exist; packs are pre-rendered with Kokoro-82M first (Apache-2.0, built-in speakers), the expressive-model bake-off (Chatterbox, IndexTTS2, Higgs Audio) follows.
+- 2026-12-20 — Speed limits deferred (Valhalla route responses do not carry them; needs trace attributes). Recorded in SPEC.md.
 - 2026-12-20 — Phase 1 storage: DataStore (preferences + one JSON file) instead of Room; Room arrives with fog of war (Phase 2b). Faster builds, no annotation processing.
 - 2026-12-20 — Toolchain: AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Gradle 9.9.4, compileSdk 37.1, targetSdk 37, minSdk 26, MapLibre 13.8.0, JDK 21.
 - 2026-12-20 — Satoshi is downloaded at build time (`fetchFonts`), never committed (its license forbids publishing the files in a public repo).

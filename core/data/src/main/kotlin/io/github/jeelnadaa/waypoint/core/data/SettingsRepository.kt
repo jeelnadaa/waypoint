@@ -22,7 +22,13 @@ data class Settings(
     val travelMode: TravelMode,
     val lastCamera: CameraSnapshot?,
     val autoDownloadUpdates: Boolean,
-)
+    /** Chosen voice when it does not follow the world: a pack id, or [PHONE_VOICE]. */
+    val voiceId: String?,
+) {
+    companion object {
+        const val PHONE_VOICE = "phone"
+    }
+}
 
 class SettingsRepository(private val store: DataStore<Preferences>) {
     val settings: Flow<Settings> = store.data.map { p ->
@@ -37,6 +43,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 CameraSnapshot(GeoPoint(lat, lon), p[LAST_ZOOM] ?: 14.0)
             } else null,
             autoDownloadUpdates = p[AUTO_UPDATES] ?: true,
+            voiceId = p[VOICE_ID],
         )
     }
 
@@ -45,6 +52,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setVoiceFollowsTheme(on: Boolean) = store.edit { it[VOICE_FOLLOWS] = on }
     suspend fun setTravelMode(mode: TravelMode) = store.edit { it[MODE] = mode.name }
     suspend fun setAutoDownloadUpdates(on: Boolean) = store.edit { it[AUTO_UPDATES] = on }
+    suspend fun setVoice(id: String) = store.edit { it[VOICE_ID] = id }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
         it[LAST_LON] = c.center.lon
@@ -57,6 +65,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val VOICE_FOLLOWS = booleanPreferencesKey("voice_follows_theme")
         val MODE = stringPreferencesKey("travel_mode")
         val AUTO_UPDATES = booleanPreferencesKey("auto_download_updates")
+        val VOICE_ID = stringPreferencesKey("voice_id")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")
         val LAST_ZOOM = doublePreferencesKey("last_zoom")

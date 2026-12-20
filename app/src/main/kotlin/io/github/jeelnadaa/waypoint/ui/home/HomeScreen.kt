@@ -32,11 +32,11 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
         MapMode.Browse -> 290.dp
         is MapMode.PlaceSelected -> 330.dp
         is MapMode.Planning -> 330.dp
-        is MapMode.Trip -> 150.dp
+        is MapMode.Trip -> if (state.mapMode.hud) 330.dp else 150.dp
     }
     val topPanel = when (state.mapMode) {
         is MapMode.Planning -> 200.dp
-        is MapMode.Trip -> 130.dp
+        is MapMode.Trip -> if (state.mapMode.hud) 210.dp else 200.dp
         else -> 80.dp
     }
     Box(Modifier.fillMaxSize()) {
@@ -44,7 +44,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             styleUri = theme.styleUri,
             colors = colors,
             player = player?.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, player.heading.heading, player.heading.coneWidthDeg) },
-            routes = routesFor(state.mapMode),
+            routes = routesFor(state),
             markers = markersFor(state),
             follow = state.follow,
             cameraRequest = state.cameraRequest,
@@ -66,9 +66,9 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
     }
 }
 
-private fun routesFor(mode: MapMode): List<MapRoute> = when (mode) {
+private fun routesFor(state: AppUiState): List<MapRoute> = when (val mode = state.mapMode) {
     is MapMode.Planning -> mode.routes.mapIndexed { i, r -> MapRoute(r.points, primary = i == mode.selected) }
-    is MapMode.Trip -> listOf(MapRoute(mode.route.points, primary = true))
+    is MapMode.Trip -> listOfNotNull(state.nav?.route?.let { MapRoute(it.points, primary = true) })
     else -> emptyList()
 }
 

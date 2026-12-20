@@ -1,0 +1,68 @@
+id: hustler
+name: Hustler
+theme: street
+description: Street City · laid-back, cocky
+personality: Relaxed, confident, a little cheeky. Talks like he has done this drive a thousand times.
+fx: room
+speed: 1.0
+voices:
+  kokoro: am_puck
+  chatterbox: voices/reference/hustler.wav
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  chatterbox: MIT (Chatterbox)
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}. Let's get it.", "Aight. {lex:start_navigation}."]
+  continue:
+    at: ["Just cruise for {dist}."]
+  turn_left:
+    at: ["{Dist}, hang a left.", "Left comin' up in {dist}. Don't sleep on it."]
+    now: ["Left here, left here!", "Hang it left. Now."]
+  turn_right:
+    at: ["{Dist}, swing right.", "Right comin' up in {dist}. Don't sleep on it."]
+    now: ["Right here, right here!", "Swing it right. Now."]
+  slight_left:
+    at: ["{Dist}, ease left."]
+    now: ["Ease left."]
+  slight_right:
+    at: ["{Dist}, ease right."]
+    now: ["Ease right."]
+  sharp_left:
+    at: ["{Dist}, sharp left, watch it."]
+    now: ["Sharp left!"]
+  sharp_right:
+    at: ["{Dist}, sharp right, watch it."]
+    now: ["Sharp right!"]
+  uturn:
+    at: ["{Dist}, we spinnin' it around."]
+    now: ["Flip it around."]
+  keep_left:
+    at: ["{Dist}, stay left."]
+    now: ["Stay left."]
+  keep_right:
+    at: ["{Dist}, stay right."]
+    now: ["Stay right."]
+  exit_left:
+    at: ["{Dist}, exit's on the left."]
+    now: ["Take that exit. Left."]
+  exit_right:
+    at: ["{Dist}, exit's on the right."]
+    now: ["Take that exit. Right."]
+  merge:
+    now: ["Slide on in. Merge."]
+  roundabout:
+    at: ["{Dist}, roundabout. Easy."]
+    now: ["Into the roundabout."]
+  arrive_soon:
+    now: ["{lex:destination} is right up here."]
+  arrive:
+    style: excited
+    now: ["{lex:arrived}. Told you, easy.", "{lex:arrived}. We good."]
+  arrive_stop:
+    now: ["{lex:stop}. Do your thing, then we roll."]
+  reroute:
+    now: ["Nah, we good. {lex:rerouting}.", "Missed it? No sweat. {lex:rerouting}."]
+  back_on_route:
+    now: ["Back on track."]

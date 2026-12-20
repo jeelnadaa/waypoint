@@ -1,6 +1,7 @@
 package io.github.jeelnadaa.waypoint.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,9 +22,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -33,78 +44,72 @@ import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSheet
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
 import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 
-/** Phase 1 trip: route on the map, heading-up camera, next turn, time and distance left. Voices come in Phase 2. */
+/** Turn-by-turn trip (SPEC.md Phase 2): next turn, the one after, voice subtitles, time left, HUD mode. */
 @Composable
 fun TripOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Trip, vm: MainViewModel) {
-    val t = Wp.tokens
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
     val units = state.settings?.units ?: Units.METRIC
-    val progress = mode.progress
-    val next = progress?.let { TripMath.next(mode.route, it) }
+    if (mode.hud) HudOverlay(state, player, units, vm) else StandardTrip(state, mode, units, vm)
+}
+
+@Composable
+private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm: MainViewModel) {
+    val t = Wp.tokens
+    val nav = state.nav
+    val g = nav?.guidance
     Box(Modifier.fillMaxSize()) {
-        if (next != null) {
-            Row(
-                Modifier
-                    .statusBarsPadding()
-                    .padding(12.dp)
-                    .fillMaxWidth()
-                    .clip(wpShape(t.radius))
-                    .background(t.surface)
-                    .border(BorderStroke(t.borderWidth, t.border), wpShape(t.radius))
-                    .padding(14.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(Modifier.size(72.dp).clip(wpShape(t.radiusSmall)).background(t.accent), contentAlignment = Alignment.Center) {
-                    val dir = TripMath.direction(next.maneuver.type)
-                    val icon = when { dir < 0 -> WpIcons.Back; dir > 0 -> WpIcons.Chevron; else -> WpIcons.Route }
-                    Icon(icon, null, tint = t.onAccent, modifier = Modifier.size(42.dp))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Format.distance(next.distanceMeters, units), style = WpType.display(44.sp, bold = true), color = t.onSurface)
-                    Text(
-                        next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction,
-                        style = WpType.street, color = t.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        Column(Modifier.statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                nav?.rerouting == true -> Banner(WpIcons.Route, Wp.lex("rerouting", 1), null, accent = true)
+                g?.arrived == true -> Banner(WpIcons.Flag, Wp.lex("arrived", 1), nav.remainingStops.lastOrNull()?.name, accent = true)
+                g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then) }
             }
+            nav?.rerouteError?.let { Text(stringResource(R.string.reroute_failed, it), style = WpType.small, color = t.accent) }
+            state.subtitle?.let { Subtitle(it) }
+        }
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
+            WpIconButton(WpIcons.Compass, stringResource(R.string.driving_hud), vm::toggleHud)
         }
         WpSheet(Modifier.align(Alignment.BottomCenter)) {
             Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 20.dp, vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val remainingS = progress?.let { TripMath.remainingSeconds(mode.route, it) } ?: mode.route.durationSeconds
-                        val remainingM = progress?.distanceRemaining ?: mode.route.distanceMeters
-                        val arrive = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (remainingS * 1000).toLong()))
+                        val seconds = g?.secondsRemaining ?: nav?.route?.durationSeconds ?: 0.0
+                        val meters = g?.distanceRemaining ?: nav?.route?.distanceMeters ?: 0.0
+                        val arrive = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(Format.duration(remainingS), style = WpType.display(32.sp, bold = true), color = t.accent)
-                            Text("${Format.distance(remainingM, units)} · $arrive", style = WpType.label, color = t.onSurfaceDim)
+                            Text(Format.duration(seconds), style = WpType.display(32.sp, bold = true), color = t.accent)
+                            Text("${Format.distance(meters, units)} · $arrive", style = WpType.label, color = t.onSurfaceDim)
                         }
-                        val destination = mode.stops.last().place?.name.orEmpty()
-                        Text(
-                            "${Wp.lex("destination", 1).uppercase()} · $destination",
-                            style = WpType.overline.copy(fontSize = 13.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        if ((progress?.offRouteDistance ?: 0.0) > OFF_ROUTE_METERS) {
-                            Text(stringResource(R.string.off_route), style = WpType.label, color = t.accent)
-                        }
+                        val target = nav?.remainingStops?.firstOrNull()
+                        val word = if ((nav?.remainingStops?.size ?: 1) > 1) Wp.lex("stop", 1) else Wp.lex("destination", 1)
+                        Text("${word.uppercase()} · ${target?.name.orEmpty()}", style = WpType.overline.copy(fontSize = 13.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     WpIconButton(WpIcons.Close, stringResource(R.string.end_trip), vm::endTrip, size = 56.dp)
                 }
-                val total = mode.route.distanceMeters
-                val done = if (progress != null && total > 0) (progress.distanceAlong / total).toFloat().coerceIn(0f, 1f) else 0f
+                val total = nav?.route?.distanceMeters ?: 0.0
+                val done = if (g != null && total > 0) (1 - g.distanceRemaining / total).toFloat().coerceIn(0f, 1f) else 0f
                 Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(6.dp).clip(wpShape(3.dp)).background(t.line)) {
                     Box(Modifier.fillMaxWidth(done).height(6.dp).background(t.accent))
                 }
@@ -113,4 +118,128 @@ fun TripOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Trip, vm:
     }
 }
 
-private const val OFF_ROUTE_METERS = 50.0
+/** Driving HUD: big next turn, the map seen through a circular window, speed and arrival. */
+@Composable
+private fun HudOverlay(state: AppUiState, player: PlayerState?, units: Units, vm: MainViewModel) {
+    val t = Wp.tokens
+    val g = state.nav?.guidance
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(Modifier.fillMaxSize()) {
+        // Dim everything except a circle around the player. The circle sits where the map centres the
+        // player: between the top padding (210 dp + status bar) and the bottom padding (330 dp), see HomeScreen.
+        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+            val center = Offset(size.width / 2, (size.height + (210.dp + statusTop).toPx() - 330.dp.toPx()) / 2)
+            val r = size.width * 0.42f
+            drawRect(t.surface.copy(alpha = 0.96f))
+            drawCircle(Color.Black, radius = r, center = center, blendMode = BlendMode.Clear)
+            drawCircle(t.accent, radius = r, center = center, style = Stroke(width = 3.dp.toPx()))
+        }
+        Column(Modifier.statusBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            g?.next?.let { next ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TurnTile(next.maneuver.type, 88)
+                    Column {
+                        Text(Format.distance(next.distanceMeters, units), style = WpType.display(54.sp, bold = true), color = t.onSurface)
+                        Text(next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction, style = WpType.street, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            state.subtitle?.let { Subtitle(it) }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val kmh = ((player?.fix?.speedMps ?: 0.0) * if (units == Units.METRIC) 3.6 else 2.23694).roundToInt()
+                Stat(kmh.toString(), if (units == Units.METRIC) "km/h" else "mph", Modifier.weight(1f))
+                val seconds = g?.secondsRemaining ?: 0.0
+                Stat(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (seconds * 1000).toLong())), Format.duration(seconds), Modifier.weight(1f), accent = true)
+                Stat(Format.distance(g?.distanceRemaining ?: 0.0, units), Wp.lex("destination", 1), Modifier.weight(1f))
+            }
+            WpSecondaryButton(stringResource(R.string.full_map), vm::toggleHud, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun ManeuverCard(m: Maneuver, distance: Double, units: Units, then: Maneuver?) {
+    val t = Wp.tokens
+    Column(
+        Modifier.fillMaxWidth().clip(wpShape(t.radius)).background(t.surface).border(BorderStroke(t.borderWidth, t.border), wpShape(t.radius))
+            .padding(14.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            TurnTile(m.type, 72)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(Format.distance(distance, units), style = WpType.display(44.sp, bold = true), color = t.onSurface)
+                Text(m.streetNames.firstOrNull() ?: m.instruction, style = WpType.street, color = t.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (then != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.then), style = WpType.label, color = t.onSurfaceDim)
+                Icon(turnIcon(then.type), null, tint = t.onSurface, modifier = Modifier.size(18.dp))
+                Text(then.streetNames.firstOrNull() ?: then.instruction, style = WpType.label, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TurnTile(type: Int, sizeDp: Int) {
+    val t = Wp.tokens
+    Box(Modifier.size(sizeDp.dp).clip(wpShape(t.radiusSmall)).background(t.accent), contentAlignment = Alignment.Center) {
+        Icon(turnIcon(type), null, tint = t.onAccent, modifier = Modifier.size((sizeDp * 0.58f).dp))
+    }
+}
+
+private fun turnIcon(type: Int) = when (TripMath.direction(type)) {
+    -1 -> WpIcons.TurnLeft
+    1 -> WpIcons.TurnRight
+    else -> WpIcons.Straight
+}
+
+@Composable
+private fun Subtitle(u: Utterance) {
+    val t = Wp.tokens
+    Row(
+        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(Color(0xD1080A0C)).padding(horizontal = 12.dp, vertical = 10.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(30.dp).clip(wpShape(4.dp)).background(t.accent), contentAlignment = Alignment.Center) {
+            Text(u.speaker.take(1), style = WpType.display(13.sp, bold = true), color = t.onAccent)
+        }
+        Column {
+            Text(u.speaker.uppercase(), style = WpType.overline, color = t.accent)
+            Text(u.text, style = WpType.body.copy(fontSize = 15.sp), color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun Banner(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String?, accent: Boolean) {
+    val t = Wp.tokens
+    Row(
+        Modifier.fillMaxWidth().clip(wpShape(t.radius)).background(if (accent) t.accent else t.surface).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, tint = if (accent) t.onAccent else t.onSurface, modifier = Modifier.size(36.dp))
+        Column {
+            Text(title, style = WpType.display(24.sp, bold = true), color = if (accent) t.onAccent else t.onSurface)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = WpType.body, color = if (accent) t.onAccent else t.onSurfaceDim)
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier = Modifier, accent: Boolean = false) {
+    val t = Wp.tokens
+    Column(
+        modifier.clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall)).padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = WpType.display(26.sp, bold = true), color = if (accent) t.accent else t.onSurface, maxLines = 1)
+        Text(label, style = WpType.small, color = t.onSurfaceDim, maxLines = 1)
+    }
+}

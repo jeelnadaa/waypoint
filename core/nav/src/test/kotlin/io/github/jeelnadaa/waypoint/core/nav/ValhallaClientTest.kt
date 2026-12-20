@@ -46,7 +46,7 @@ class ValhallaClientTest {
     @Test fun requestCarriesStopsInOrderWithPassThrough() = runTest {
         server.enqueue(MockResponse.Builder().body(fixture).build())
         val stops = listOf(
-            RouteStop(GeoPoint(1.0, 1.0)),
+            RouteStop(GeoPoint(1.0, 1.0), headingDeg = 271.6),
             RouteStop(GeoPoint(1.5, 1.5), name = "Fuel", passThrough = false),
             RouteStop(GeoPoint(1.7, 1.7), passThrough = true),
             RouteStop(GeoPoint(2.0, 2.0)),
@@ -56,6 +56,8 @@ class ValhallaClientTest {
         val locs = sent["locations"]!!.jsonArray.map { it.jsonObject }
         assertThat(locs.map { it["type"]!!.jsonPrimitive.content }).containsExactly("break", "break", "through", "break").inOrder()
         assertThat(locs[1]["name"]!!.jsonPrimitive.content).isEqualTo("Fuel")
+        assertThat(locs[0]["heading"]!!.jsonPrimitive.content).isEqualTo("272") // reroutes keep the direction of travel
+        assertThat(locs[1].containsKey("heading")).isFalse()
         assertThat(sent["costing"]!!.jsonPrimitive.content).isEqualTo("bicycle")
         assertThat(sent.containsKey("alternates")).isFalse() // no alternatives with stops
         assertThat(sent["directions_options"]!!.jsonObject["units"]!!.jsonPrimitive.content).isEqualTo("miles")

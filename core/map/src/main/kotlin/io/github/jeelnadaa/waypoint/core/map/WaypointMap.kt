@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -175,7 +176,12 @@ fun WaypointMap(
         var shownPoint: GeoPoint? = null
         var shownHeading = 0.0
         var lastFrame = 0L
-        snapshotFlow { currentPlayer to currentFollow }.collectLatest { (target, followMode) ->
+        // Deadband: compass noise of a fraction of a degree must not keep the arrow (and the GPU) busy.
+        snapshotFlow { currentPlayer to currentFollow }.distinctUntilChanged { old, new ->
+            val a = old.first
+            val b = new.first
+            old.second == new.second && (a === b || (a != null && b != null && PlayerDeadband.same(a, b)))
+        }.collectLatest { (target, followMode) ->
             if (target == null) {
                 o.setPlayer(null)
                 return@collectLatest
@@ -208,6 +214,19 @@ fun WaypointMap(
             }
         }
     }
+}
+
+/** Changes smaller than these are not worth a frame (SPEC.md §13: no work when nothing visibly changes). */
+internal object PlayerDeadband {
+    const val HEADING_DEG = 1.5
+    const val POSITION_M = 0.5
+    const val CONE_DEG = 10.0
+
+    fun same(a: PlayerMarker, b: PlayerMarker): Boolean =
+        kotlin.math.abs(Geo.angleDelta(a.headingDeg, b.headingDeg)) < HEADING_DEG &&
+            Geo.distance(a.point, b.point) < POSITION_M &&
+            kotlin.math.abs(a.coneWidthDeg - b.coneWidthDeg) < CONE_DEG &&
+            kotlin.math.abs(a.accuracyMeters - b.accuracyMeters) < 2f
 }
 
 private const val POSITION_GLIDE_S = 0.9

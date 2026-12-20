@@ -1,0 +1,10 @@
+# Core (needed for every build and for the tests)
+numpy>=1.26
+soundfile>=0.12
+pyyaml>=6
+pyloudnorm>=0.1.1
+pytest>=8
+# Models (install what you use; see README)
+# kokoro>=0.9        # Kokoro-82M, Apache-2.0
+# chatterbox-tts     # Chatterbox, MIT (GPU recommended)
+# faster-whisper     # automatic word check of every take

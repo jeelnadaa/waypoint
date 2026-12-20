@@ -115,5 +115,16 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/search_frontier.png")
     }
 
+    @Test fun voicePickerOffersThePhoneVoice() {
+        val vm = viewModel("tactical")
+        show(vm) { io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(it, vm) }
+        compose.onNodeWithText("Phone voice").assertIsDisplayed()
+        compose.onNodeWithText("Voice follows world").assertIsDisplayed()
+        compose.onNodeWithText("Phone voice").performClick()
+        waitFor { vm.state.value.settings?.voiceId == io.github.jeelnadaa.waypoint.core.data.Settings.PHONE_VOICE }
+        assertThat(vm.state.value.settings?.voiceFollowsTheme).isFalse()
+        compose.onRoot().captureRoboImage("src/test/screenshots/voices_tactical.png")
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() = onNode(androidx.compose.ui.test.isRoot())
 }

@@ -67,6 +67,23 @@
     <string name="end_trip">End trip</string>
     <string name="off_route">Off route</string>
 
+    <!-- Navigation (Phase 2) -->
+    <string name="nav_channel">Navigation</string>
+    <string name="navigating">Navigating</string>
+    <string name="then">Then</string>
+    <string name="mute_voice">Mute voice</string>
+    <string name="unmute_voice">Unmute voice</string>
+    <string name="driving_hud">Driving HUD</string>
+    <string name="full_map">Back to full map</string>
+    <string name="reroute_failed">Could not reroute: %1$s</string>
+    <string name="voice">Voice</string>
+    <string name="voice_phone">Phone voice</string>
+    <string name="voice_phone_sub">Your phone\'s built-in text-to-speech</string>
+    <string name="voice_follows_sub">Screen and voice use the same words</string>
+    <string name="voice_sample">Play a sample of %1$s</string>
+    <string name="voices_original">Every voice is an original character, recorded ahead of time and played offline.</string>
+    <string name="arrived_title">%1$s</string>
+
     <!-- Saved -->
     <string name="rename">Rename</string>
     <string name="delete">Delete</string>
@@ -84,7 +101,7 @@
     <string name="units_metric">Metric</string>
     <string name="units_imperial">Imperial</string>
     <string name="voice_follows_world">Voice follows world</string>
-    <string name="voice_coming">Voices arrive in Phase 2</string>
+
     <string name="offline_maps">Offline maps</string>
     <string name="offline_maps_sub">Download areas to use without internet</string>
     <string name="auto_download_updates">Download updates on Wi-Fi</string>

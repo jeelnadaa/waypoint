@@ -49,5 +49,11 @@ object WpIcons {
     val Drag by lazy { icon("drag", "M8 6h.01M8 12h.01M8 18h.01M16 6h.01M16 12h.01M16 18h.01") }
     val Wifi by lazy { icon("offline", "M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01M3 3l18 18") }
     val Cup by lazy { icon("cup", "M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2") }
+    val TurnLeft by lazy { icon("turn-left", "M16 21v-8a4 4 0 0 0-4-4H5M9 5L5 9l4 4") }
+    val TurnRight by lazy { icon("turn-right", "M8 21v-8a4 4 0 0 1 4-4h7M15 5l4 4-4 4") }
+    val Straight by lazy { icon("straight", "M12 21V4M6 10l6-6 6 6") }
+    val Volume by lazy { icon("volume", "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12") }
+    val VolumeOff by lazy { icon("volume-off", "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6") }
+    val Play by lazy { icon("play", "M7 4l13 8-13 8z", fill = true) }
     val Globe by lazy { icon("globe", "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18") }
 }

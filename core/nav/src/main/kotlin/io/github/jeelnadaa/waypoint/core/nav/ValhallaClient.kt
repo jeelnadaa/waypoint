@@ -63,6 +63,10 @@ class ValhallaClient(
                     // First and last are always breaks; middle stops can be pass-through.
                     put("type", if (i != 0 && i != stops.lastIndex && s.passThrough) "through" else "break")
                     if (s.name.isNotBlank()) put("name", s.name)
+                    s.headingDeg?.let {
+                        put("heading", Math.round(it).toInt() % 360)
+                        put("heading_tolerance", 45)
+                    }
                 }
             }
         }

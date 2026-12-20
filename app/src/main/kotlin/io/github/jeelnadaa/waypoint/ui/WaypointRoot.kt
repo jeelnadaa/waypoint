@@ -37,6 +37,12 @@ fun WaypointRoot(vm: MainViewModel) {
             permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
+    // Android 13+: the navigation notification (next turn) needs this; guidance works without it.
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val tripActive = state.mapMode is MapMode.Trip
+    LaunchedEffect(tripActive) {
+        if (tripActive && android.os.Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     BackHandler(enabled = state.screen != Screen.Map || state.mapMode != MapMode.Browse) { vm.back() }
 
     if (!state.ready) return
@@ -63,6 +69,7 @@ fun WaypointRoot(vm: MainViewModel) {
                     Screen.Saved -> SavedPlacesScreen(state, vm)
                     Screen.Settings -> SettingsScreen(state, vm)
                     Screen.Offline -> OfflineMapsScreen(state, vm)
+                    Screen.Voices -> io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(state, vm)
                     is Screen.WorldPicker -> WorldPickerScreen(state, vm, screen.firstRun)
                 }
             }

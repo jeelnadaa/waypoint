@@ -1,0 +1,144 @@
+package io.github.jeelnadaa.waypoint.core.nav
+
+import com.google.common.truth.Truth.assertThat
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteLeg
+import io.github.jeelnadaa.waypoint.core.model.TravelMode
+import io.github.jeelnadaa.waypoint.core.model.Units
+import org.junit.Test
+
+/** Replays simulated drives (1 fix per second) through the engine. */
+class GuidanceEngineTest {
+    private val deg1km = 0.0089932 // ~1 km of latitude
+
+    private fun m(type: Int, idx: Int, street: String) = Maneuver(type, "", listOf(street), 0.0, 0.0, idx)
+
+    /** North 3 km, turn left onto "Harbor Ave", west 1 km, arrive. */
+    private fun lRoute(): Route {
+        val a = GeoPoint(0.0, 0.0)
+        val b = GeoPoint(3 * deg1km, 0.0)
+        val c = GeoPoint(3 * deg1km, -deg1km)
+        return Route(listOf(RouteLeg(listOf(a, b, c), 4000.0, 300.0, listOf(m(1, 0, "Grand Blvd"), m(15, 1, "Harbor Ave"), m(4, 2, "")))), 4000.0, 300.0, TravelMode.DRIVE)
+    }
+
+    private class Drive(val route: Route, units: Units = Units.METRIC) {
+        var time = 0L
+        val engine = GuidanceEngine(route, units, { time })
+        val events = mutableListOf<Pair<Double, GuidanceEvent>>()
+        private val pts = route.points
+        private val cum = DoubleArray(pts.size).also { for (i in 1 until pts.size) it[i] = it[i - 1] + Geo.distance(pts[i - 1], pts[i]) }
+
+        fun at(d: Double): GeoPoint {
+            val i = (1 until pts.size).firstOrNull { cum[it] >= d } ?: (pts.size - 1)
+            val t = ((d - cum[i - 1]) / (cum[i] - cum[i - 1])).coerceIn(0.0, 1.0)
+            return GeoPoint(pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t, pts[i - 1].lon + (pts[i].lon - pts[i - 1].lon) * t)
+        }
+
+        fun run(speedMps: Double, from: Double = 0.0, to: Double = cum.last() + 30) {
+            var d = from
+            while (d <= to) {
+                val u = engine.update(at(d.coerceAtMost(cum.last())), speedMps, 5.0)
+                u.events.forEach { events += d to it }
+                d += speedMps
+                time += 1000
+            }
+        }
+    }
+
+    @Test fun cityDriveAnnouncesAt500And200ThenNowThenArrives() {
+        val drive = Drive(lRoute())
+        drive.run(speedMps = 50 / 3.6)
+        val types = drive.events.map { it.second.type }
+        assertThat(types.first()).isEqualTo(GuidanceEventType.DEPART)
+        val turns = drive.events.filter { it.second.type == GuidanceEventType.MANEUVER }
+        assertThat(turns.map { it.second.bucket?.key }).containsExactly("500m", "200m", null).inOrder()
+        assertThat(turns.all { it.second.maneuver!!.streetNames == listOf("Harbor Ave") }).isTrue()
+        // "now" fires within the last ~30-60 m before the turn at 3 km.
+        assertThat(turns.last().first).isIn(com.google.common.collect.Range.closed(2930.0, 3000.0))
+        assertThat(types).containsAtLeast(GuidanceEventType.ARRIVE_SOON, GuidanceEventType.ARRIVED).inOrder()
+        assertThat(types.count { it == GuidanceEventType.ARRIVED }).isEqualTo(1)
+    }
+
+    @Test fun highwaySpeedAnnouncesEarly() {
+        val drive = Drive(lRoute())
+        drive.run(speedMps = 110 / 3.6)
+        val turns = drive.events.filter { it.second.type == GuidanceEventType.MANEUVER }
+        assertThat(turns.map { it.second.bucket?.key }).containsExactly("2km", "500m", null).inOrder()
+        // 4 s of travel at 110 km/h is ~122 m: "now" comes ~100 m before the turn, earlier than in town.
+        assertThat(3000.0 - turns.last().first).isAtLeast(90.0)
+    }
+
+    @Test fun startingCloseToATurnSkipsStaleFarAnnouncements() {
+        val drive = Drive(lRoute())
+        drive.run(speedMps = 50 / 3.6, from = 2700.0)
+        val turns = drive.events.filter { it.second.type == GuidanceEventType.MANEUVER }
+        // The 500 m point is already behind us: it is spoken once with the real distance, never replayed.
+        assertThat(turns.map { it.second.bucket?.key }).containsExactly("300m", "200m", null).inOrder()
+    }
+
+    @Test fun imperialUnitsUseImperialBuckets() {
+        val drive = Drive(lRoute(), Units.IMPERIAL)
+        drive.run(speedMps = 50 / 3.6)
+        val keys = drive.events.filter { it.second.type == GuidanceEventType.MANEUVER }.mapNotNull { it.second.bucket?.key }
+        assertThat(keys).containsExactly("0.25mi", "500ft").inOrder()
+    }
+
+    @Test fun drivingOffRouteTriggersOneRerouteAfterFiveSeconds() {
+        val route = lRoute()
+        var time = 0L
+        val engine = GuidanceEngine(route, Units.METRIC, { time })
+        val off = GeoPoint(0.005, 0.002) // ~220 m east of the route
+        val reroutes = mutableListOf<Long>()
+        repeat(20) {
+            val u = engine.update(off, 10.0, 8.0)
+            if (u.rerouteNeeded) reroutes += time
+            time += 1000
+        }
+        assertThat(reroutes).containsExactly(5000L, 15000L).inOrder() // first after 5 s off route, then at most every 10 s
+    }
+
+    @Test fun poorGpsAccuracyWidensTheOffRouteLimit() {
+        var time = 0L
+        val engine = GuidanceEngine(lRoute(), Units.METRIC, { time })
+        val near = GeoPoint(0.005, 0.0006) // ~67 m off
+        var rerouted = false
+        repeat(10) { rerouted = rerouted || engine.update(near, 10.0, accuracyMeters = 60.0).rerouteNeeded; time += 1000 }
+        assertThat(rerouted).isFalse() // 67 m < 1.5 x 60 m accuracy
+    }
+
+    @Test fun multiStopRouteAnnouncesEachStop() {
+        val a = GeoPoint(0.0, 0.0)
+        val b = GeoPoint(deg1km, 0.0)
+        val c = GeoPoint(2 * deg1km, 0.0)
+        val route = Route(
+            listOf(
+                RouteLeg(listOf(a, b), 1000.0, 80.0, listOf(m(1, 0, "A"), m(4, 1, ""))),
+                RouteLeg(listOf(b, c), 1000.0, 80.0, listOf(m(1, 0, "B"), m(4, 1, ""))),
+            ),
+            2000.0, 160.0, TravelMode.DRIVE,
+        )
+        val drive = Drive(route)
+        drive.run(10.0)
+        val stops = drive.events.filter { it.second.type == GuidanceEventType.ARRIVED_STOP }
+        assertThat(stops.map { it.second.stopNumber }).containsExactly(1)
+        assertThat(stops.single().first).isWithin(30.0).of(990.0)
+        assertThat(drive.events.count { it.second.type == GuidanceEventType.ARRIVED }).isEqualTo(1)
+    }
+
+    @Test fun replaceRouteDoesNotRepeatDepart() {
+        var time = 0L
+        val engine = GuidanceEngine(lRoute(), Units.METRIC, { time })
+        assertThat(engine.update(GeoPoint(0.0, 0.0), 0.0, 5.0).events.map { it.type }).contains(GuidanceEventType.DEPART)
+        engine.replaceRoute(lRoute())
+        assertThat(engine.update(GeoPoint(0.0, 0.0), 0.0, 5.0).events.map { it.type }).doesNotContain(GuidanceEventType.DEPART)
+    }
+
+    @Test fun bucketsSnapToNearest() {
+        assertThat(DistanceBuckets.snap(230.0, Units.METRIC).key).isEqualTo("200m")
+        assertThat(DistanceBuckets.snap(1300.0, Units.METRIC).key).isEqualTo("1.5km")
+        assertThat(DistanceBuckets.snap(410.0, Units.IMPERIAL).key).isEqualTo("0.25mi")
+    }
+}

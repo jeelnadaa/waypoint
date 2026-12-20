@@ -1,0 +1,72 @@
+id: sergeant
+name: Sergeant
+theme: tactical
+description: Tactical Ops · strict radio drill sergeant
+personality: Clipped, confident, radio discipline. Never jokes during a manoeuvre, allows himself one dry line on arrival.
+fx: radio          # radio band-pass hides synthesis artefacts and fits the world
+speed: 1.05
+voices:
+  kokoro: am_onyx      # deep built-in Kokoro speaker
+  chatterbox: voices/reference/sergeant.wav   # rendered from the Kokoro speaker, never a real person
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  chatterbox: MIT (Chatterbox)
+distance_words:
+  100m: one hundred metres
+lines:
+  depart:
+    style: firm
+    now: ["{lex:start_navigation}. Eyes on the road.", "Route locked. {lex:start_navigation}."]
+  continue:
+    at: ["Hold course for {dist}."]
+  turn_left:
+    style: firm
+    at: ["{Dist}. Left turn.", "Left in {dist}. Stay sharp."]
+    now: ["Left. Now!", "Turn left. Execute."]
+  turn_right:
+    style: firm
+    at: ["{Dist}. Right turn.", "Right in {dist}. Stay sharp."]
+    now: ["Right. Now!", "Turn right. Execute."]
+  slight_left:
+    at: ["{Dist}. Bear left."]
+    now: ["Bear left."]
+  slight_right:
+    at: ["{Dist}. Bear right."]
+    now: ["Bear right."]
+  sharp_left:
+    at: ["{Dist}. Hard left."]
+    now: ["Hard left. Now!"]
+  sharp_right:
+    at: ["{Dist}. Hard right."]
+    now: ["Hard right. Now!"]
+  uturn:
+    at: ["{Dist}. Prepare to turn around."]
+    now: ["Turn around. Now."]
+  keep_left:
+    at: ["{Dist}. Keep left."]
+    now: ["Keep left."]
+  keep_right:
+    at: ["{Dist}. Keep right."]
+    now: ["Keep right."]
+  exit_left:
+    at: ["{Dist}. Exit on the left."]
+    now: ["Take the exit. Left side."]
+  exit_right:
+    at: ["{Dist}. Exit on the right."]
+    now: ["Take the exit. Right side."]
+  merge:
+    now: ["Merge. Check your six."]
+  roundabout:
+    at: ["{Dist}. Roundabout ahead."]
+    now: ["Enter the roundabout."]
+  arrive_soon:
+    now: ["{lex:destination} in sight. Three hundred metres."]
+  arrive:
+    style: firm
+    now: ["{lex:arrived}. Good work, soldier.", "{lex:arrived}. Stand down."]
+  arrive_stop:
+    now: ["{lex:stop} reached. Next leg when ready."]
+  reroute:
+    now: ["Off course. {lex:rerouting}.", "Deviation detected. {lex:rerouting}."]
+  back_on_route:
+    now: ["Back on course."]

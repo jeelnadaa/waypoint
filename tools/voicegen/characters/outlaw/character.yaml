@@ -1,0 +1,68 @@
+id: outlaw
+name: Outlaw
+theme: frontier
+description: Frontier · gravelly old outlaw
+personality: Slow, gravelly, dry humour. Has seen every trail in the territory.
+fx: room
+speed: 0.92
+voices:
+  kokoro: bm_george
+  chatterbox: voices/reference/outlaw.wav
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  chatterbox: MIT (Chatterbox)
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}, partner.", "Saddle up. {lex:start_navigation}."]
+  continue:
+    at: ["Keep ridin' for {dist}."]
+  turn_left:
+    at: ["{Dist}. Bear left at the fork, partner.", "Left in {dist}."]
+    now: ["Left here, partner.", "Steer her left. Now."]
+  turn_right:
+    at: ["{Dist}. Bear right, partner.", "Right in {dist}."]
+    now: ["Right here, partner.", "Steer her right. Now."]
+  slight_left:
+    at: ["{Dist}. Drift left."]
+    now: ["Drift left."]
+  slight_right:
+    at: ["{Dist}. Drift right."]
+    now: ["Drift right."]
+  sharp_left:
+    at: ["{Dist}. Hard left, mind the bend."]
+    now: ["Hard left!"]
+  sharp_right:
+    at: ["{Dist}. Hard right, mind the bend."]
+    now: ["Hard right!"]
+  uturn:
+    at: ["{Dist}. Turn the horses round."]
+    now: ["Turn her round."]
+  keep_left:
+    at: ["{Dist}. Keep to the left trail."]
+    now: ["Keep left."]
+  keep_right:
+    at: ["{Dist}. Keep to the right trail."]
+    now: ["Keep right."]
+  exit_left:
+    at: ["{Dist}. Trail leaves on the left."]
+    now: ["Take the left trail."]
+  exit_right:
+    at: ["{Dist}. Trail leaves on the right."]
+    now: ["Take the right trail."]
+  merge:
+    now: ["Ease into the herd."]
+  roundabout:
+    at: ["{Dist}. Circle ahead."]
+    now: ["Round the circle."]
+  arrive_soon:
+    now: ["{lex:destination} is close. I can smell it."]
+  arrive:
+    style: dramatic
+    now: ["{lex:arrived}.", "{lex:arrived}. Not bad, partner."]
+  arrive_stop:
+    now: ["{lex:stop}. Rest the horses."]
+  reroute:
+    now: ["Lost the trail. {lex:rerouting}.", "Wrong turn, partner. {lex:rerouting}."]
+  back_on_route:
+    now: ["Back on the trail."]

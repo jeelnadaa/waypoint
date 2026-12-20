@@ -6,6 +6,8 @@ data class RouteStop(
     val name: String = "",
     /** true: the route passes via this point without ending a leg ("through"). */
     val passThrough: Boolean = false,
+    /** Direction of travel at this point (degrees), used when rerouting so the route does not start backwards. */
+    val headingDeg: Double? = null,
 )
 
 data class Maneuver(

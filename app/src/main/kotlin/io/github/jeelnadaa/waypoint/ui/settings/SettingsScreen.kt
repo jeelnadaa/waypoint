@@ -47,7 +47,12 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
 
         WpSectionHeader(stringResource(R.string.section_world))
         WpListRow(stringResource(R.string.world), subtitle = state.theme?.manifest?.name, trailing = chevron, onClick = { vm.open(Screen.WorldPicker(firstRun = false)) })
-        WpSwitchRow(stringResource(R.string.voice_follows_world), s?.voiceFollowsTheme ?: true, vm::setVoiceFollows, description = stringResource(R.string.voice_coming))
+        val voiceName = run {
+            val id = if (s?.voiceFollowsTheme != false) state.theme?.manifest?.defaultVoice else s.voiceId
+            state.voices.firstOrNull { it.id == id }?.manifest?.name ?: stringResource(R.string.voice_phone)
+        }
+        WpListRow(stringResource(R.string.voice), subtitle = voiceName, trailing = chevron, onClick = { vm.open(Screen.Voices) })
+        WpSwitchRow(stringResource(R.string.voice_follows_world), s?.voiceFollowsTheme ?: true, vm::setVoiceFollows, description = stringResource(R.string.voice_follows_sub))
 
         WpSectionHeader(stringResource(R.string.section_navigation))
         WpListRow(

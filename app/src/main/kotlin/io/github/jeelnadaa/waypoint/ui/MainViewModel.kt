@@ -18,7 +18,6 @@ import io.github.jeelnadaa.waypoint.core.map.FollowMode
 import io.github.jeelnadaa.waypoint.core.map.VisibleArea
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
-import io.github.jeelnadaa.waypoint.core.model.RouteProgress
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
@@ -63,6 +62,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Player position + heading. Only collected while the UI is visible, so sensors stop in the background. */
     val player: StateFlow<PlayerState?> = locationGranted
         .flatMapLatest { granted -> if (granted) graph.player.states() else flowOf(null) }
+        // Compass noise must not recompose the UI ~16 times a second while standing still.
+        .distinctUntilChanged { a, b -> a != null && b != null && PlayerChange.insignificant(a, b) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(3_000), null)
 
     init {
@@ -89,12 +90,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(saved = sorted, recents = p.recents) }
         }.launchIn(viewModelScope)
         cameraSnapshots.filterNotNull().debounce(1_500).onEach { graph.settings.saveCamera(it) }.launchIn(viewModelScope)
-        // Trip progress: recomputed on each GPS fix, off the main thread.
-        player.map { it?.fix?.point }.distinctUntilChanged().filterNotNull().onEach { pos ->
-            val trip = _state.value.mapMode as? MapMode.Trip ?: return@onEach
-            val progress = withContext(Dispatchers.Default) { RouteProgress.compute(trip.route.points, pos) }
-            _state.update { s -> (s.mapMode as? MapMode.Trip)?.let { s.copy(mapMode = it.copy(progress = progress)) } ?: s }
-        }.launchIn(viewModelScope)
+        graph.navigation.state.onEach { n -> _state.update { it.copy(nav = n) } }.launchIn(viewModelScope)
+        graph.voicePlayer.speaking.onEach { u -> _state.update { it.copy(subtitle = u) } }.launchIn(viewModelScope)
+        graph.settings.settings.onEach { graph.currentUnits = it.units }.launchIn(viewModelScope)
+        viewModelScope.launch { _state.update { it.copy(voices = graph.voices.all()) } }
         watchConnectivity()
         if (!BuildConfig.DEBUG) checkForUpdate(silent = true)
     }
@@ -111,7 +110,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         when {
             s.screen is Screen.WorldPicker && (s.screen as Screen.WorldPicker).firstRun -> return false
-            s.screen !is Screen.Map -> _state.update { it.copy(screen = if (it.screen == Screen.Offline) Screen.Settings else Screen.Map) }
+            s.screen !is Screen.Map -> _state.update { it.copy(screen = if (it.screen == Screen.Offline || it.screen == Screen.Voices) Screen.Settings else Screen.Map) }
+            s.mapMode is MapMode.Trip && (s.mapMode as MapMode.Trip).hud -> toggleHud()
             s.mapMode is MapMode.Trip -> endTrip()
             s.mapMode is MapMode.Planning -> {
                 routeJob?.cancel()
@@ -297,10 +297,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun startTrip() {
         val m = _state.value.mapMode as? MapMode.Planning ?: return
         val route = m.routes.getOrNull(m.selected) ?: return
-        _state.update { it.copy(mapMode = MapMode.Trip(route, m.stops), follow = FollowMode.HEADING_UP) }
+        val here = player.value?.fix?.point ?: route.points.first()
+        val stops = m.stops.map { RouteStop(it.place?.point ?: here, it.place?.name.orEmpty(), it.passThrough) }
+        viewModelScope.launch {
+            val s = _state.value
+            val units = s.settings?.units ?: Units.METRIC
+            val director = io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(activeVoicePack(), s.tokens.lexicon, units)
+            graph.navigation.start(route, stops, m.mode, units, director)
+            io.github.jeelnadaa.waypoint.navigation.NavigationService.start(getApplication())
+            _state.update { it.copy(mapMode = MapMode.Trip(m.stops), follow = FollowMode.HEADING_UP) }
+        }
     }
 
-    fun endTrip() = _state.update { it.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) }
+    fun endTrip() {
+        graph.navigation.stop()
+        io.github.jeelnadaa.waypoint.navigation.NavigationService.stop(getApplication())
+        _state.update { it.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) }
+    }
+
+    fun toggleHud() = _state.update { s -> (s.mapMode as? MapMode.Trip)?.let { s.copy(mapMode = it.copy(hud = !it.hud)) } ?: s }
+
+    fun toggleMute() {
+        val muted = !_state.value.muted
+        graph.voicePlayer.muted = muted
+        _state.update { it.copy(muted = muted) }
+    }
+
+    // --- Voices -------------------------------------------------------------------------------------
+
+    /** The voice to use: the world's own when "voice follows world" is on, else the chosen one (null = phone TTS). */
+    suspend fun activeVoicePack(): io.github.jeelnadaa.waypoint.core.voice.VoicePack? {
+        val s = _state.value
+        val follows = s.settings?.voiceFollowsTheme ?: true
+        val id = if (follows) s.theme?.manifest?.defaultVoice else s.settings?.voiceId
+        return graph.voices.byId(id)
+    }
+
+    fun chooseVoice(id: String) = viewModelScope.launch {
+        graph.settings.setVoice(id)
+        graph.settings.setVoiceFollowsTheme(false)
+    }
+
+    /** Plays a short sample line of a voice (or the phone voice). */
+    fun previewVoice(packId: String?) = viewModelScope.launch {
+        val pack = graph.voices.byId(packId)
+        val d = io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(pack, _state.value.tokens.lexicon, _state.value.settings?.units ?: Units.METRIC)
+        d.utteranceFor(io.github.jeelnadaa.waypoint.core.nav.GuidanceEvent(io.github.jeelnadaa.waypoint.core.nav.GuidanceEventType.DEPART))?.let(graph.voicePlayer::say)
+    }
 
     // --- Offline ------------------------------------------------------------------------------------
 

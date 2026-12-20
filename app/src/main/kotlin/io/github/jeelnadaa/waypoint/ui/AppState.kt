@@ -20,6 +20,7 @@ sealed interface Screen {
     data object Saved : Screen
     data object Settings : Screen
     data object Offline : Screen
+    data object Voices : Screen
     data class WorldPicker(val firstRun: Boolean) : Screen
 }
 
@@ -44,7 +45,8 @@ sealed interface MapMode {
         val destination: Place? get() = stops.last().place
         val intermediate: List<PlanStop> get() = stops.drop(1).dropLast(1)
     }
-    data class Trip(val route: Route, val stops: List<PlanStop>, val progress: RouteProgress? = null) : MapMode
+    /** Navigating. Live route, guidance and remaining stops are in [AppUiState.nav]. */
+    data class Trip(val stops: List<PlanStop>, val hud: Boolean = false) : MapMode
 }
 
 sealed interface UpdateUi {
@@ -75,6 +77,10 @@ data class AppUiState(
     val online: Boolean = true,
     val locationGranted: Boolean = false,
     val message: String? = null,
+    val nav: io.github.jeelnadaa.waypoint.navigation.NavState? = null,
+    val subtitle: io.github.jeelnadaa.waypoint.core.voice.Utterance? = null,
+    val voices: List<io.github.jeelnadaa.waypoint.core.voice.VoicePack> = emptyList(),
+    val muted: Boolean = false,
 )
 
 /** Player state is separate from [AppUiState]: it changes ~20 times a second and only the map reads it. */
