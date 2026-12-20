@@ -6,11 +6,11 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 **Latest release:** none yet
 
 ## In progress
-- Waiting for the owner to connect the GitHub repo (`waypoint-maps`).
+- Repo connected: `jeelnadaa/waypoint` (public). Next: signing keystore + Android scaffold.
 
 ## Next
 1. Decide the `applicationId`.
-2. Connect the GitHub repo and push.
+2. ~~Connect the GitHub repo and push.~~ Done 2026-12-20.
 3. Create the release keystore, back it up, add the four signing secrets to GitHub (SPEC.md §9).
 4. Scaffold the Android project (modules from SPEC.md §3, version catalog, `gradle.properties` with build + configuration cache, signing config from env vars, version from `-PversionCode`/`-PversionName`).
 5. First green CI run on `main` and first release `v0.1.x`.
@@ -22,7 +22,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
-- 2026-12-20 — App name: **Waypoint**, repo `waypoint-maps`.
+- 2026-12-20 — App name: **Waypoint**, repo `jeelnadaa/waypoint`.
 - 2026-12-20 — Themes rename UI words through a `lexicon` (e.g. Saved places → Waypoints / Hideouts); voices speak their home theme's words (SPEC.md §5.1, §6.6).
 - 2026-12-20 — Android first; iOS/CarPlay later.
 - 2026-12-20 — Native Kotlin + Compose (not Flutter): Android Auto needs native code and phone + car can share one core.

@@ -1,6 +1,6 @@
 # Waypoint — Product & Technical Spec
 
-> App name: **Waypoint**. Planned repo: `waypoint-maps`.
+> App name: **Waypoint**. Planned repo: `jeelnadaa/waypoint`.
 > Status: pre-development. This spec is the source of truth. Change it on purpose, in its own commit.
 
 ## 1. What it is
