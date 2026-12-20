@@ -57,7 +57,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 
 ## 8. Code conventions
 - Kotlin, Jetpack Compose, Hilt, coroutines + Flow. Follow the module layout in SPEC.md §3; `:core:*` never depends on `:app` or `:car`.
-- UI follows `DESIGN.md` and the design canvas it links: tokens only, Inter for reading text, the theme's display font for big numbers and titles, no decorative pills or chips.
+- UI follows `DESIGN.md` and the design canvas it links: tokens only, Satoshi for reading text, the theme's display font for big numbers and titles, no decorative pills or chips.
 - Dependencies go through `gradle/libs.versions.toml`.
 - Keep endpoints (tiles, search, routing, update repo) in build config, not hard-coded in classes.
 - Android Auto screens use Car App Library templates and follow driver-distraction rules.
@@ -65,5 +65,6 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 ## 9. Git
 - Small, focused commits with clear messages ("Add off-route detection to guidance engine").
 - Never commit secrets: keystores (`*.jks`, `*.keystore`), `local.properties`, API keys, `.env`.
+- Never commit Satoshi font files (license forbids publishing them); they are downloaded at build time and gitignored.
 - Commit or push only when the owner asks, or when the task they gave you includes it.
 - Do not rewrite history on `main` (no force-push).

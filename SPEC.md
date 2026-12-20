@@ -39,8 +39,12 @@ Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, ga
 | Routing | Valhalla (public FOSSGIS server first, self-host option) | Turn-by-turn maneuvers, lanes, multiple modes |
 | Location | Fused Location Provider | Battery and accuracy |
 | Storage | Room (saved places, stats, fog of war), DataStore (settings) | |
-| DI | Hilt | |
-| Networking | OkHttp + Retrofit + kotlinx.serialization | |
+| DI | Manual constructor injection (`AppGraph`) | No reflection or code generation: faster startup and faster builds |
+| Networking | OkHttp + kotlinx.serialization (no Retrofit) | Smallest, fastest stack; no reflection |
+| Reading font | **Satoshi** (Fontshare, ITF Free Font License) | Brand typeface for all reading text. The license allows embedding in the app but not publishing the font files, so they are never committed: the build downloads them from Fontshare (`./gradlew fetchFonts`, CI caches them) |
+| Display fonts | One per theme, bundled inside the theme pack (SIL OFL) | Chakra Petch, Anton, Rye, Orbitron, Silkscreen, Press Start 2P, Cinzel |
+| Offline maps | MapLibre offline regions + ambient cache | Built into the renderer; no extra tile format |
+| Heading | Rotation-vector sensor + GPS course fusion | Arrow follows the phone's direction even when standing still (§4.1) |
 | Background work | WorkManager | Update checks, downloads |
 | Android Auto | androidx.car.app (Car App Library), NavigationTemplate | Required for navigation apps in the car |
 | Build | Gradle Kotlin DSL, version catalog, build cache + configuration cache on | |
@@ -57,12 +61,13 @@ Gradle modules:
 :app                 Phone UI (Compose), navigation graph, DI setup
 :car                 Android Auto session, screens, map surface renderer
 :core:model          Shared data types (Route, Maneuver, Place, GuidanceEvent...)
+:core:designsystem   Compose theme from theme tokens, Satoshi + display fonts, components
 :core:map            MapLibre wrapper, style loading, markers, route line, camera modes
 :core:themes         Theme pack registry, loader, validator
 :core:voice          Voice pack registry, loader, validator, phrase picker, audio player
 :core:nav            Routing client, guidance engine, off-route detection, rerouting
 :core:search         Search client, recent searches
-:core:location       Location provider, mock-location support for tests
+:core:location       Location provider, compass/heading fusion, mock-location support for tests
 :core:data           Room DB, DataStore, repositories
 :core:update         GitHub release checker, downloader, installer
 :feature:game        XP, levels, achievements, fog of war, heat meter, missions
@@ -78,14 +83,32 @@ Rules:
 
 ### Phase 1 — Core map (parity foundation)
 - Map with pan, zoom, rotate, tilt. Follow mode and recenter button.
-- Theme picker with live switching. Ships with at least 3 built-in themes.
-- Player marker per theme, rotates with heading/bearing.
+- Theme picker with live switching. Ships with 3 built-in themes: Tactical Ops (flagship), Street City, Frontier.
+- Player marker per theme that points where the phone faces even when standing still, with a heading cone (§4.1).
 - Search with autocomplete, recent searches, tap-on-map reverse geocode.
 - Place sheet: name, address, category, coordinates, actions (route, save, share).
 - Route A → B, driving / walking / cycling, route alternatives, route line styled by theme.
 - Saved places: Home, Work and custom places, with icons and owner-given names. Shown on the map, in search results and as quick destinations. What they are called on screen depends on the theme ("Waypoints", "Hideouts", "Save Points"...), see §5.1.
 - Settings: units (metric / imperial), default theme, default voice, "voice follows theme" (on by default), map language.
+- Offline maps: ambient cache, region download, offline saved places (§4.2).
 - Auto-update (see §8).
+- Meets the performance budget (§13).
+
+### 4.1 Player marker and heading (Phase 1)
+The player arrow always points where the phone is facing, also when standing still, like Google Maps.
+- **Standing or slow (< 10 km/h):** heading comes from the compass: `TYPE_ROTATION_VECTOR` (fallback: accelerometer + magnetometer), remapped for the current display rotation, corrected from magnetic to true north with `GeomagneticField` declination.
+- **Moving (≥ 10 km/h with a valid GPS bearing):** heading comes from the GPS course, which is steadier in a car. Hysteresis (switch back below 7 km/h) avoids flicker.
+- **Smoothing:** circular low-pass filter on the angle (no jumps across 359°→0°), then the marker animates to the target heading on every display frame (`withFrameNanos`), shortest way round.
+- **Heading cone:** a soft cone in the theme's player colour in front of the arrow. Its width shows compass accuracy (narrow when accurate, wide when unreliable). Low accuracy for more than a few seconds shows a one-line "wave your phone in a figure 8" hint.
+- Sensors are registered only while the map is visible (lifecycle-aware) at `SENSOR_DELAY_UI`, so the compass costs no battery in the background.
+- The arrow's position also animates between GPS fixes instead of jumping.
+
+### 4.2 Offline maps (Phase 1)
+- **Ambient cache:** every tile the map has shown stays cached (MapLibre ambient cache, 250 MB, least-recently-used eviction). Areas you have seen work offline.
+- **Download a region:** pick an area on the map and download its tiles (zoom 0–14 by default; vector tiles overzoom beyond that), plus the style, glyphs and sprites of every installed theme. Shows size estimate, progress, pause/resume, delete. Uses MapLibre `OfflineManager` regions.
+- **Offline search:** saved places and recent searches work without network. Online search falls back to these when offline.
+- **Offline routing:** not in Phase 1 (needs on-device routing data, Phase 3). Without network, route requests fail with a clear message.
+- The app is fully usable with the network off: map, player arrow, compass, saved places, theme switching.
 
 ### Phase 2 — Navigation and voices
 - Turn-by-turn guidance with banner, next-maneuver preview, lane guidance where data exists.
@@ -108,7 +131,7 @@ Rules:
 
 ### Phase 3 — Car and offline
 - Android Auto: map surface with the active theme, NavigationTemplate, search, saved places, voice guidance through the car.
-- Offline region download (tiles), offline search of saved places. Offline routing is a stretch goal.
+- Offline routing (on-device routing data) and offline search beyond saved places.
 - Downloadable extra theme and voice packs from GitHub Releases.
 
 ### Later
@@ -318,7 +341,10 @@ If the app is ever distributed beyond personal use, every model license must be 
 | Data | Room in-memory | Saved places, fog of war, XP |
 | UI | Compose UI tests + Robolectric | Search flow, theme picker, place sheet, nav banner |
 | Screenshots | Roborazzi | Each theme's HUD and key screens; diffs reviewed on change |
+| Heading | JUnit + fake sensor/GPS streams | Compass heading while stationary, switch to GPS course above 10 km/h and back below 7, smoothing across 359°→0°, accuracy → cone width |
+| Offline | Instrumented | Region download state machine, app works with network off (map, saved places, theme switch) |
 | Instrumented | Emulator in CI | App launch smoke, map renders per theme, simulated drive with mock locations end to end |
+| Performance | Macrobenchmark (Phase 1.5) | Cold start, frame timing while panning; budgets in §13 |
 | Android Auto | `androidx.car.app:app-testing` | Screens/templates unit tests; manual check on the Desktop Head Unit (DHU) before Phase 3 sign-off |
 | Voicegen | pytest | Script covers all events × buckets, packager output matches schema |
 | Manual | Checklist in PROGRESS.md | Real drive with each new voice/theme before marking a phase done |
@@ -330,3 +356,26 @@ If the app is ever distributed beyond personal use, every model license must be 
 
 ## 12. Open decisions
 - Self-host Valhalla/Photon later if public servers are too slow or rate-limited.
+
+## 13. Performance budget ("insanely fast")
+Measured on a mid-range phone (Pixel 6a class) with a release build.
+
+| Metric | Budget |
+|---|---|
+| Cold start to first map frame | < 700 ms |
+| Warm start | < 250 ms |
+| Map pan/zoom | 60 fps (120 on 120 Hz screens), < 1% janky frames |
+| Theme switch | < 150 ms, no map reload flash |
+| Search results after typing stops | < 300 ms online (150 ms debounce, previous request cancelled), instant offline |
+| Route request to line on map | < 1 s on a normal connection |
+| APK size (arm64) | < 30 MB |
+
+How:
+- No reflection anywhere on the hot path: manual dependency injection (`AppGraph`), kotlinx.serialization, no Retrofit.
+- MapLibre is initialised once at process start; theme styles are read from assets (never the network) and parsed off the main thread.
+- R8 full mode, resource shrinking, release builds only for arm64-v8a and x86_64 (emulator).
+- Baseline profile and startup profile (generated by a `:baselineprofile` module on the CI emulator once it exists; Phase 1.5).
+- OkHttp with a 50 MB disk cache and HTTP/2; requests cancelled when the screen that asked for them goes away.
+- Compose: stable/immutable UI models, `derivedStateOf` for scroll-driven state, no work in composition, lazy lists with keys.
+- StrictMode in debug builds; any disk or network on the main thread fails the debug build's tests.
+- Macrobenchmark startup and frame-timing tests run in CI on the emulator when Phase 1.5 adds them; regressions over 10% fail the build.
