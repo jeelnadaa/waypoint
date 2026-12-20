@@ -1,6 +1,6 @@
-# Overworld — Product & Technical Spec
+# Waypoint — Product & Technical Spec
 
-> Working title: **Overworld** (final name not chosen yet; see PROGRESS.md → Open decisions).
+> App name: **Waypoint**. Planned repo: `waypoint-maps`.
 > Status: pre-development. This spec is the source of truth. Change it on purpose, in its own commit.
 
 ## 1. What it is
@@ -82,8 +82,8 @@ Rules:
 - Search with autocomplete, recent searches, tap-on-map reverse geocode.
 - Place sheet: name, address, category, coordinates, actions (route, save, share).
 - Route A → B, driving / walking / cycling, route alternatives, route line styled by theme.
-- Saved places ("fast travel points"): Home, Work, custom, with icons.
-- Settings: units (metric / imperial), default theme, default voice, map language.
+- Saved places: Home, Work and custom places, with icons and owner-given names. Shown on the map, in search results and as quick destinations. What they are called on screen depends on the theme ("Waypoints", "Hideouts", "Save Points"...), see §5.1.
+- Settings: units (metric / imperial), default theme, default voice, "voice follows theme" (on by default), map language.
 - Auto-update (see §8).
 
 ### Phase 2 — Navigation and voices
@@ -145,6 +145,12 @@ themes/<id>/
   "hud": { "font": "glyphs/Orbitron", "primary": "#00E5FF", "accent": "#FF2BD6", "background": "#CC05060A" },
   "sounds": { "objective_complete": "sounds/objective_complete.ogg" },
   "defaultVoice": "netrunner",
+  "lexicon": {
+    "saved_places": { "one": "Node", "other": "Nodes" },
+    "home": "Home Node",
+    "destination": "Target",
+    "arrived": "Connection established"
+  },
   "minAppVersion": 1
 }
 ```
@@ -152,6 +158,33 @@ themes/<id>/
 - The loader validates every manifest (required keys, files exist, colors parse) and skips broken packs with a log line instead of crashing.
 - A unit test loads and validates every built-in theme.
 - Built-in launch themes (original): **Street City** (90s west-coast sandbox), **Frontier** (parchment western), **Neon Grid** (cyberpunk), **Blockworld** (voxel sandbox), **Retro 8-bit** (pixel), **Tactical Ops** (military radar), **Fantasy Realm** (hand-drawn RPG). Phase 1 needs any 3.
+
+### 5.1 Themed wording (lexicon)
+Words on screen change with the theme, not just colors. Example: "Saved places" is called **Waypoints** in Tactical Ops and **Hideouts** in Frontier.
+
+- All UI text lives in Android string resources (`strings.xml`), which hold the plain default wording.
+- A theme's `lexicon` overrides any of those keys. Lookup order: active theme's lexicon → default string. A theme only lists the words it changes.
+- Plurals (`{"one": "Hideout", "other": "Hideouts"}`) and placeholders (`"Arrived at %s"`) are supported.
+- Switching theme updates the wording instantly.
+- Names the owner gives ("Mom's house") are never renamed. Only generic terms are.
+- Validation: every lexicon key must exist in the default strings. Unknown keys fail the pack tests, so typos are caught.
+- Android Auto screens use the same lexicon.
+
+Core keys with the launch themes' wording:
+
+| Key | Default | Street City | Frontier | Neon Grid | Blockworld | Retro 8-bit | Tactical Ops | Fantasy Realm |
+|---|---|---|---|---|---|---|---|---|
+| `saved_places` | Saved places | Safehouses | Hideouts | Nodes | Spawn Points | Save Points | Waypoints | Waystones |
+| `home` | Home | The Crib | Homestead | Home Node | Base | Start | HQ | Keep |
+| `work` | Work | The Job | Ranch | Corp Node | Workshop | Stage 2 | Ops Center | Guild Hall |
+| `destination` | Destination | The Drop | Bounty | Target | Goal | Goal | Objective | Quest |
+| `start_navigation` | Start | Let's roll | Ride out | Jack in | Let's go | Press Start | Move out | Begin quest |
+| `arrived` | You have arrived | Made it | Bounty claimed | Connection established | Goal reached | Stage clear | Objective complete | Quest complete |
+| `search_hint` | Search places | Find a spot | Scout the land | Query the grid | Find a block | Search | Locate target | Seek a place |
+| `rerouting` | Rerouting | Switchin' it up | Changin' trails | Recalculating path | New path | Continue? | Re-tasking | The path shifts |
+| `xp` | XP | Rep | Notoriety | Data | XP | Points | Rank XP | Renown |
+
+Any other string key can be overridden the same way; this table is the minimum each launch theme defines.
 
 ## 6. Voice system
 
@@ -189,7 +222,7 @@ voices/<id>/
 }
 ```
 
-- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
+- **Events**: depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
 - **Distance buckets**: metric 50, 100, 200, 300, 500, 800 m, 1, 1.5, 2, 3, 5 km. Imperial 100, 300, 500, 1000 ft, ¼, ½, ¾, 1, 2, 3, 5 mi. The guidance engine snaps to the nearest bucket.
 - **Whole sentences, no stitching**: every (maneuver × distance) combination is rendered as one complete sentence, so intonation is natural. Stitching (`distance clip + maneuver clip`) is only a fallback for missing combinations.
 - **Variants**: 2–5 per line. The picker never plays the same variant twice in a row.
@@ -233,6 +266,13 @@ If the app is ever distributed beyond personal use, every model license must be 
 | sergeant | Strict radio drill sergeant | Tactical Ops |
 | sage | Dramatic wizard narrator | Fantasy Realm |
 | neutral | Plain clear guide | any |
+
+### 6.6 Themed words in voice lines
+- Each character speaks the vocabulary of its **home theme** (`theme` in `voice.json`). The Outlaw says "Back at the homestead"; the Sergeant says "Waypoint reached".
+- Scripts write themed terms as placeholders, e.g. `Welcome back to the {lex:home}`. `voicegen` fills them from the home theme's lexicon before generating, so if a theme's wording changes, the affected lines are regenerated.
+- The script check fails if a line uses a default term ("saved place", "destination") where the home theme defines its own word.
+- Saved-place events (`arrive_home`, `arrive_work`, `arrive_saved`, `depart_home`) use the themed generic term, never the owner's custom name.
+- **Voice follows theme** (setting, on by default) keeps screen words and spoken words matched. If the owner picks a voice from another theme, the screen follows the theme and the voice keeps its own character's words.
 
 ## 7. Navigation engine (`:core:nav`)
 - Requests routes from Valhalla with costing per mode, returns alternatives, maneuvers, lanes, speed limits when present.
@@ -286,6 +326,6 @@ If the app is ever distributed beyond personal use, every model license must be 
 - Search and routing requests go to the configured servers; nothing else leaves the phone.
 
 ## 12. Open decisions
-- Final app name and `applicationId` (must be fixed before the first release; changing it later breaks updates).
+- `applicationId` (must be fixed before the first release; changing it later breaks updates).
 - Public repo, or private code repo + public releases repo, for auto-update.
 - Self-host Valhalla/Photon later if public servers are too slow or rate-limited.

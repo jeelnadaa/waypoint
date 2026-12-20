@@ -46,6 +46,9 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 - New themes go in `app/src/main/assets/themes/<id>/` following SPEC.md §5. New voices go in `app/src/main/assets/voices/<id>/` following §6.
 - No theme- or voice-specific `if`/`when` branches in Kotlin. If a theme needs something new, add a field to the manifest schema (bump `schema`, keep old packs loading) and document it in SPEC.md.
 - Voice lines are generated with `tools/voicegen` and pass its auto-QA before they are committed.
+- **No hard-coded UI text.** Every user-facing string goes in `strings.xml` and is read through the themed-text lookup, so a theme's `lexicon` can rename it (SPEC.md §5.1). This includes Android Auto screens and notifications.
+- A new themed term means: add the key to the default `strings.xml`, give each built-in theme its word, and update the table in SPEC.md §5.1.
+- Voice scripts use `{lex:key}` placeholders for themed terms, never the default word (SPEC.md §6.6).
 
 ## 7. Content rules (hard rules, no exceptions)
 - Themes are **original**. Never copy a specific game's map art, logos, fonts, character names, UI or sound effects.

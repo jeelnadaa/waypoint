@@ -1,6 +1,4 @@
-# Overworld
-
-> Working title. The final name is not chosen yet.
+# Waypoint
 
 A personal Android GPS app that makes the real world look and sound like an open-world video game map:
 game-style map themes, a player arrow, waypoint routes, character voices for turn-by-turn guidance,
@@ -10,7 +8,8 @@ fog of war, XP and achievements, and Android Auto support.
 
 ## Planned features
 - Real map (OpenStreetMap data) with switchable original themes: Street City, Frontier, Neon Grid, Blockworld, Retro 8-bit, Tactical Ops, Fantasy Realm
-- Search, routes for driving / walking / cycling, saved "fast travel" places
+- Search, routes for driving / walking / cycling, saved places
+- Wording follows the theme: saved places become Waypoints, Hideouts or Save Points; "You have arrived" becomes "Objective complete" or "Bounty claimed". Character voices use the same words.
 - Turn-by-turn navigation with performed character voices (pre-rendered, not robotic)
 - Game layer: objective-complete arrivals, fog of war, XP, achievements, heat meter, missions
 - Android Auto
