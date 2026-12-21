@@ -38,6 +38,7 @@ android {
         // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
         // Offline routing regions: routing.json on the repo's "routing" release (SPEC.md §7.2).
         buildConfigField("String", "ROUTING_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/routing/routing.json\"")
+        buildConfigField("String", "SEARCH_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/search/search.json\"")
         buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
         buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de\"")

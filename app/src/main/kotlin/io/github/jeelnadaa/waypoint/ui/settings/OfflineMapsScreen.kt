@@ -102,6 +102,7 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                 )
             }
             routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
+            searchAreasSection(state.searchAreas, vm::installSearchArea, vm::removeSearchArea, vm::refreshSearchAreas)
         }
     }
 }

@@ -54,16 +54,23 @@ import kotlinx.coroutines.flow.first
 
 @OptIn(FlowPreview::class)
 @Composable
-fun SearchScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, target: SearchTarget) {
+fun SearchScreen(
+    state: AppUiState,
+    player: PlayerState?,
+    vm: MainViewModel,
+    target: SearchTarget,
+    initialQuery: String = "",
+) {
     val t = Wp.tokens
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
     var searchedOffline by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val units = state.settings?.units ?: Units.METRIC
     val near = player?.fix?.point ?: state.visibleArea?.center
+    val hasOfflineIndex = state.searchAreas.installed.isNotEmpty()
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (initialQuery.isBlank()) focus.requestFocus() }
     // 150 ms debounce; collectLatest cancels the previous request when the owner keeps typing.
     LaunchedEffect(state.online) {
         snapshotFlow { query }.debounce(150).distinctUntilChanged().collectLatest { q ->
@@ -72,14 +79,9 @@ fun SearchScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, tar
                 return@collectLatest
             }
             val local = vm.placesRepo.searchLocal(vm.placesRepo.state.first(), q)
-            if (!state.online) {
-                searchedOffline = true
-                results = local
-                return@collectLatest
-            }
-            val remote = runCatching { vm.photon.search(q, near) }
-            searchedOffline = remote.isFailure
-            results = (local + remote.getOrDefault(emptyList())).distinctBy { it.id }
+            val hybrid = vm.hybridSearch.search(q, near, onlineAllowed = state.online)
+            searchedOffline = hybrid.usedOffline
+            results = (local + hybrid.places).distinctBy { it.id }
         }
     }
 
@@ -118,7 +120,12 @@ fun SearchScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, tar
                     }
                 }
             } else {
-                if (searchedOffline) item { Text(stringResource(R.string.search_offline_hint), style = WpType.small, color = t.accent, modifier = Modifier.padding(20.dp)) }
+                if (searchedOffline) item {
+                    Text(
+                        stringResource(if (hasOfflineIndex) R.string.search_offline_index_hint else R.string.search_offline_hint),
+                        style = WpType.small, color = t.accent, modifier = Modifier.padding(20.dp),
+                    )
+                }
                 if (results.isEmpty()) item { Text(stringResource(R.string.no_results), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp)) }
                 items(results, key = { it.id }) { p ->
                     WpListRow(

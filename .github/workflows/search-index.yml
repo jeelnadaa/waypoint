@@ -1,0 +1,61 @@
+# Builds offline place search indexes (WPSI1) and publishes them to the "search" pre-release.
+# Never mark the "search" release as "latest" (auto-update reads latest app releases only).
+name: Offline search index
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Region id from tools/routing/regions.json (e.g. monaco, india)
+        required: true
+        default: monaco
+  schedule:
+    - cron: '17 4 3 * *' # monthly refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: search-index
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install osmium
+        run: pip install osmium pytest
+      - name: Test index builder
+        run: pytest tools/search/tests
+      - name: Build region search index
+        env:
+          REGION: ${{ inputs.region || 'india' }}
+        run: python tools/search/build_index.py "$REGION" --work work --out dist-search
+      - name: Publish to search pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGION: ${{ inputs.region || 'india' }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          if ! gh release view search --repo "$repo" >/dev/null 2>&1; then
+            gh release create search --repo "$repo" --prerelease --latest=false --title "Offline search indexes" \
+              --notes "Offline place search indexes (WPSI1) downloaded by Settings -> Offline maps."
+          fi
+          gh release download search --repo "$repo" --pattern search.json --dir prev || true
+          python3 - <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, "tools/search")
+          import build_index as bi
+          prev_path = pathlib.Path("prev/search.json")
+          prev = json.loads(prev_path.read_text()) if prev_path.exists() else None
+          area = json.loads(pathlib.Path("dist-search/area.json").read_text())
+          merged = bi.merge_catalog(prev, area)
+          pathlib.Path("dist-search/search.json").write_text(json.dumps(merged, indent=1) + "\n")
+          PY
+          gh release upload search dist-search/*.wpsi.gz --repo "$repo" --clobber
+          gh release upload search dist-search/search.json --repo "$repo" --clobber
