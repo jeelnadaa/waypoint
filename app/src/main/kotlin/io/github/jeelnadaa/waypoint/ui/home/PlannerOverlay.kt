@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,18 +25,32 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
@@ -76,20 +91,97 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SmallIcon(WpIcons.Back, stringResource(R.string.cancel)) { vm.back() }
-                Column(Modifier.weight(1f).heightIn(max = 210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val density = LocalDensity.current
+                val haptics = LocalHapticFeedback.current
+                val rowPitchPx = with(density) { 48.dp.toPx() }
+                var draggedIndex by remember(mode.stops.size) { mutableIntStateOf(-1) }
+                var dragOffsetY by remember(mode.stops.size) { mutableFloatStateOf(0f) }
+                var lastHoverIndex by remember(mode.stops.size) { mutableIntStateOf(-1) }
+                val moveUpLabel = stringResource(R.string.move_up)
+                val moveDownLabel = stringResource(R.string.move_down)
+                val dragCd = stringResource(R.string.drag_stop_cd)
+                Column(Modifier.weight(1f).heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     mode.stops.forEachIndexed { i, stop ->
                         val isEnd = i == 0 || i == mode.stops.lastIndex
+                        val isDragging = draggedIndex == i
+                        val targetShift = if (draggedIndex >= 0 && !isDragging) {
+                            when {
+                                draggedIndex < lastHoverIndex && i in (draggedIndex + 1)..lastHoverIndex -> -rowPitchPx
+                                draggedIndex > lastHoverIndex && i in lastHoverIndex until draggedIndex -> rowPitchPx
+                                else -> 0f
+                            }
+                        } else 0f
                         val name = stop.place?.name?.ifBlank { stringResource(R.string.dropped_pin) } ?: stringResource(R.string.your_position)
+                        val a11yActions = buildList {
+                            if (i > 0) add(CustomAccessibilityAction(moveUpLabel) { vm.moveStopTo(i, i - 1); true })
+                            if (i < mode.stops.lastIndex) add(CustomAccessibilityAction(moveDownLabel) { vm.moveStopTo(i, i + 1); true })
+                        }
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).background(t.surface2).padding(start = 10.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .zIndex(if (isDragging) 2f else 0f)
+                                .graphicsLayer {
+                                    translationY = if (isDragging) dragOffsetY else targetShift
+                                    shadowElevation = if (isDragging) 10f else 0f
+                                }
+                                .clip(wpShape(t.radiusSmall))
+                                .background(if (isDragging) t.surface else t.surface2)
+                                .border(
+                                    BorderStroke(if (isDragging) 1.5.dp else 0.dp, if (isDragging) t.accent else t.surface2),
+                                    wpShape(t.radiusSmall),
+                                )
+                                .semantics { customActions = a11yActions }
+                                .padding(start = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(
+                                Modifier
+                                    .size(34.dp)
+                                    .semantics { contentDescription = dragCd }
+                                    .pointerInput(i, mode.stops.size) {
+                                        detectVerticalDragGestures(
+                                            onDragStart = {
+                                                draggedIndex = i
+                                                lastHoverIndex = i
+                                                dragOffsetY = 0f
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDragCancel = {
+                                                draggedIndex = -1
+                                                lastHoverIndex = -1
+                                                dragOffsetY = 0f
+                                            },
+                                            onDragEnd = {
+                                                val from = draggedIndex
+                                                val to = lastHoverIndex
+                                                draggedIndex = -1
+                                                lastHoverIndex = -1
+                                                dragOffsetY = 0f
+                                                if (from in mode.stops.indices && to in mode.stops.indices && from != to) {
+                                                    vm.moveStopTo(from, to)
+                                                }
+                                            },
+                                            onVerticalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffsetY += dragAmount
+                                                val steps = (dragOffsetY / rowPitchPx).roundToInt()
+                                                val next = (draggedIndex + steps).coerceIn(0, mode.stops.lastIndex)
+                                                if (next != lastHoverIndex) {
+                                                    lastHoverIndex = next
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(WpIcons.Drag, null, tint = if (isDragging) t.accent else t.onSurfaceDim, modifier = Modifier.size(18.dp))
+                            }
                             StopBadge(i, mode.stops.lastIndex, stop.passThrough)
                             Text(name, style = WpType.label.copy(fontSize = 15.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(start = 10.dp))
                             if (!isEnd) {
-                                if (i > 1) SmallIcon(WpIcons.Back, stringResource(R.string.move_up), rotate = 90f) { vm.moveStop(i, -1) }
-                                if (i < mode.stops.lastIndex - 1) SmallIcon(WpIcons.Back, stringResource(R.string.move_down), rotate = -90f) { vm.moveStop(i, 1) }
                                 SmallIcon(WpIcons.Route, stringResource(R.string.pass_through), tint = if (stop.passThrough) t.accent else t.onSurfaceDim) { vm.togglePassThrough(i) }
                                 SmallIcon(WpIcons.Close, stringResource(R.string.remove_stop, Wp.lex("stop", 1))) { vm.removeStop(i) }
                             }

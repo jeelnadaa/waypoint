@@ -50,6 +50,12 @@ data class GuidanceState(
     val isSpeeding: Boolean = false,
     val overLimitKmh: Double = 0.0,
     val lanes: List<LaneInfo> = emptyList(),
+    /** Active leg index (0-based) leading to the next stop or final destination. */
+    val currentLegIndex: Int = 0,
+    /** Remaining distance along the active leg until the next stop. */
+    val nextStopDistanceRemaining: Double = distanceRemaining,
+    /** Remaining time along the active leg until the next stop. */
+    val nextStopSecondsRemaining: Double = secondsRemaining,
 )
 
 data class GuidanceUpdate(val state: GuidanceState, val events: List<GuidanceEvent>, val rerouteNeeded: Boolean)
@@ -95,6 +101,7 @@ class GuidanceEngine(
         attributes = newRoute.attributes
         load(newRoute)
         fired.clear()
+        stopsReached.clear()
         offSince = null
         offRoute = false
         arriveSoonDone = false
@@ -223,9 +230,46 @@ class GuidanceEngine(
             events += GuidanceEvent(GuidanceEventType.CHATTER)
         }
 
-        val seconds = if (route.distanceMeters > 0) route.durationSeconds * remaining / route.distanceMeters else 0.0
+        // Active leg & remaining time/distance both to the next stop and overall destination.
+        val legIdx = if (legEnds.isEmpty()) 0 else {
+            val firstAhead = legEnds.indices.firstOrNull { i -> i !in stopsReached && (i == legEnds.lastIndex || p.distanceAlong < legEnds[i] - ARRIVED_M) }
+            (firstAhead ?: legEnds.lastIndex).coerceIn(0, (route.legs.size - 1).coerceAtLeast(0))
+        }
+        val nextStopEnd = legEnds.getOrElse(legIdx) { total }
+        val legStart = if (legIdx == 0) 0.0 else legEnds[legIdx - 1]
+        val legLength = (nextStopEnd - legStart).coerceAtLeast(0.0)
+        val nextStopDist = (nextStopEnd - p.distanceAlong).coerceAtLeast(0.0)
+        val legDuration = route.legs.getOrNull(legIdx)?.durationSeconds ?: route.durationSeconds
+        val nextStopSeconds = when {
+            legLength > 0.0 -> legDuration * (nextStopDist / legLength).coerceIn(0.0, 1.0)
+            route.distanceMeters > 0.0 -> route.durationSeconds * nextStopDist / route.distanceMeters
+            else -> 0.0
+        }
+        val futureLegsSeconds = if (legIdx + 1 < route.legs.size) {
+            route.legs.drop(legIdx + 1).sumOf { it.durationSeconds }
+        } else 0.0
+        val seconds = if (route.legs.size > 1) {
+            nextStopSeconds + futureLegsSeconds
+        } else if (route.distanceMeters > 0) {
+            route.durationSeconds * remaining / route.distanceMeters
+        } else 0.0
         return GuidanceUpdate(
-            GuidanceState(next, then, remaining, seconds, offRoute, arrived, p, limitKmh, isSpeeding, overKmh, lanes),
+            GuidanceState(
+                next = next,
+                then = then,
+                distanceRemaining = remaining,
+                secondsRemaining = seconds,
+                offRoute = offRoute,
+                arrived = arrived,
+                progress = p,
+                speedLimitKmh = limitKmh,
+                isSpeeding = isSpeeding,
+                overLimitKmh = overKmh,
+                lanes = lanes,
+                currentLegIndex = legIdx,
+                nextStopDistanceRemaining = nextStopDist,
+                nextStopSecondsRemaining = nextStopSeconds,
+            ),
             events,
             reroute,
         )

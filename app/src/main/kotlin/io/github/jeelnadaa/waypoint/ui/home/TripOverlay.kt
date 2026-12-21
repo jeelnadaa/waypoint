@@ -197,18 +197,40 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
         }
         WpSheet(Modifier.align(Alignment.BottomCenter)) {
             Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 20.dp, vertical = 4.dp)) {
+                val hasNextStop = (nav?.remainingStops?.size ?: 0) > 1
+                val overallSeconds = g?.secondsRemaining ?: nav?.route?.durationSeconds ?: 0.0
+                val overallMeters = g?.distanceRemaining ?: nav?.route?.distanceMeters ?: 0.0
+                val nextSeconds = if (hasNextStop) g?.nextStopSecondsRemaining ?: nav?.route?.legs?.firstOrNull()?.durationSeconds ?: overallSeconds else overallSeconds
+                val nextMeters = if (hasNextStop) g?.nextStopDistanceRemaining ?: nav?.route?.legs?.firstOrNull()?.distanceMeters ?: overallMeters else overallMeters
+                val nowMs = System.currentTimeMillis()
+                val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val seconds = g?.secondsRemaining ?: nav?.route?.durationSeconds ?: 0.0
-                        val meters = g?.distanceRemaining ?: nav?.route?.distanceMeters ?: 0.0
-                        val arrive = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
+                        val arriveNext = timeFmt.format(Date(nowMs + (nextSeconds * 1000).toLong()))
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(Format.duration(seconds), style = WpType.display(32.sp, bold = true), color = t.accent)
-                            Text("${Format.distance(meters, units)} · $arrive", style = WpType.label, color = t.onSurfaceDim)
+                            Text(Format.duration(nextSeconds), style = WpType.display(32.sp, bold = true), color = t.accent)
+                            Text("${Format.distance(nextMeters, units)} · $arriveNext", style = WpType.label, color = t.onSurfaceDim)
                         }
                         val target = nav?.remainingStops?.firstOrNull()
-                        val word = if ((nav?.remainingStops?.size ?: 1) > 1) Wp.lex("stop", 1) else Wp.lex("destination", 1)
+                        val word = if (hasNextStop) Wp.lex("stop", 1) else Wp.lex("destination", 1)
                         Text("${word.uppercase()} · ${target?.name.orEmpty()}", style = WpType.overline.copy(fontSize = 13.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (hasNextStop) {
+                            val arriveFinal = timeFmt.format(Date(nowMs + (overallSeconds * 1000).toLong()))
+                            val finalName = nav?.remainingStops?.lastOrNull()?.name.orEmpty()
+                            Text(
+                                stringResource(
+                                    R.string.route_overall_summary,
+                                    Format.duration(overallSeconds),
+                                    Format.distance(overallMeters, units),
+                                    arriveFinal,
+                                    finalName.ifBlank { Wp.lex("destination", 1) },
+                                ),
+                                style = WpType.small,
+                                color = t.onSurfaceDim,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     WpIconButton(WpIcons.Close, stringResource(R.string.end_trip), vm::endTrip, size = 56.dp)
                 }

@@ -141,4 +141,65 @@ class GuidanceEngineTest {
         assertThat(DistanceBuckets.snap(1300.0, Units.METRIC).key).isEqualTo("1.5km")
         assertThat(DistanceBuckets.snap(410.0, Units.IMPERIAL).key).isEqualTo("0.25mi")
     }
+
+    @Test fun multiStopReportsNextStopAndOverallMetrics() {
+        val a = GeoPoint(0.0, 0.0)
+        val b = GeoPoint(0.0 + 0.0089932, 0.0) // ~1 km north
+        val c = GeoPoint(0.0 + 3 * 0.0089932, 0.0) // ~3 km north (2 km second leg)
+        val m = { type: Int, idx: Int -> Maneuver(type, "", emptyList(), 0.0, 0.0, idx) }
+        val route = Route(
+            listOf(
+                RouteLeg(listOf(a, b), 1000.0, 120.0, listOf(m(1, 0), m(4, 1))),
+                RouteLeg(listOf(b, c), 2000.0, 180.0, listOf(m(1, 0), m(4, 1))),
+            ),
+            3000.0, 300.0, TravelMode.DRIVE,
+        )
+        val engine = GuidanceEngine(route, Units.METRIC, { 0L })
+        val midFirst = engine.update(GeoPoint(0.0 + 0.5 * 0.0089932, 0.0), 10.0, 5.0).state
+        assertThat(midFirst.currentLegIndex).isEqualTo(0)
+        assertThat(midFirst.nextStopDistanceRemaining).isWithin(25.0).of(500.0)
+        assertThat(midFirst.nextStopSecondsRemaining).isWithin(5.0).of(60.0)
+        assertThat(midFirst.distanceRemaining).isWithin(25.0).of(2500.0)
+        assertThat(midFirst.secondsRemaining).isWithin(5.0).of(240.0)
+
+        val midSecond = engine.update(GeoPoint(0.0 + 2.0 * 0.0089932, 0.0), 10.0, 5.0).state
+        assertThat(midSecond.currentLegIndex).isEqualTo(1)
+        assertThat(midSecond.nextStopDistanceRemaining).isWithin(25.0).of(1000.0)
+        assertThat(midSecond.nextStopSecondsRemaining).isWithin(5.0).of(90.0)
+        assertThat(midSecond.distanceRemaining).isWithin(25.0).of(1000.0)
+        assertThat(midSecond.secondsRemaining).isWithin(5.0).of(90.0)
+    }
+
+    @Test fun replaceRouteClearsStopsReachedAfterReroute() {
+        val km = 0.0089932
+        val a = GeoPoint(0.0, 0.0)
+        val b = GeoPoint(0.0 + km, 0.0)
+        val c = GeoPoint(0.0 + 2 * km, 0.0)
+        val m = { type: Int, idx: Int -> Maneuver(type, "", emptyList(), 0.0, 0.0, idx) }
+        val twoLegs = Route(
+            listOf(
+                RouteLeg(listOf(a, b), 1000.0, 100.0, listOf(m(1, 0), m(4, 1))),
+                RouteLeg(listOf(b, c), 1000.0, 100.0, listOf(m(1, 0), m(4, 1))),
+            ),
+            2000.0, 200.0, TravelMode.DRIVE,
+        )
+        val engine = GuidanceEngine(twoLegs, Units.METRIC, { 0L })
+        val reached1 = engine.update(b, 10.0, 5.0).events
+        assertThat(reached1.map { it.type }).contains(GuidanceEventType.ARRIVED_STOP)
+
+        // After reaching stop 1, rerouting produces a fresh 2-leg route through remaining stops.
+        val d = GeoPoint(0.0 + 3 * km, 0.0)
+        val rerouted = Route(
+            listOf(
+                RouteLeg(listOf(b, c), 1000.0, 100.0, listOf(m(1, 0), m(4, 1))),
+                RouteLeg(listOf(c, d), 1000.0, 100.0, listOf(m(1, 0), m(4, 1))),
+            ),
+            2000.0, 200.0, TravelMode.DRIVE,
+        )
+        engine.replaceRoute(rerouted)
+        val midNewLeg0 = engine.update(GeoPoint(0.0 + 1.5 * km, 0.0), 10.0, 5.0).state
+        assertThat(midNewLeg0.currentLegIndex).isEqualTo(0)
+        val reachedNextStop = engine.update(c, 10.0, 5.0).events
+        assertThat(reachedNextStop.map { it.type }).contains(GuidanceEventType.ARRIVED_STOP)
+    }
 }
