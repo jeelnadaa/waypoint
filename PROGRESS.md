@@ -2,17 +2,21 @@
 
 Keep this file current at the end of every task (see AGENTS.md §2).
 
-**Current phase:** 2b — Game layer (built); Phase 2 finishing (first character voice packs generating)
-**Latest release:** v0.1.6 (first release: Phase 1 + Phase 2 steps 1–4)
+**Current phase:** 3 — Car and offline (Android Auto, downloadable packs, offline routing done; offline search left)
+**Latest release:** v0.1.17 (offline routing; India routing tiles published)
 
 ## In progress
 - Phase 3 — Car and offline (SPEC.md §4 Phase 3). Android Auto, downloadable packs and offline routing built (below). Next: owner tries India offline routing on the phone; then offline search (geocoding index per region).
 
 ## Next
-1. Owner installs the first release on a phone and does the manual checklist below (compass while standing still, offline area, routes with stops).
-2. Decide where to self-host Valhalla (owner's Oracle instance; needs the region to cover).
-3. Phase 1.5: baseline profile + macrobenchmark startup/frame tests (SPEC.md §13).
-4. Voice bake-off (SPEC.md §6.4): Chatterbox and newer expressive models against Kokoro on the 20 bake-off lines per character; owner listens blind and picks. Kokoro packs ship until then.
+1. Owner: install v0.1.17+ and run the manual checklist below on a real phone and in the car (India offline routing, voice downloads, Android Auto).
+2. Offline search for India (place index per region) — last Phase 3 item.
+3. Speed limits and lane guidance from on-device Valhalla (`trace_attributes` on the downloaded tiles; no server needed now) → unlocks heat meter, speed-camera warnings and the "Clean record" achievement (SPEC.md Phase 2b deferrals).
+4. Day/night style per world; character chatter lines on long straights.
+5. More worlds as downloadable packs (Neon Grid, Blockworld, Retro 8-bit, Fantasy Realm) with their voices.
+6. Android Auto: "navigate to" from the Assistant/other apps (also `geo:` links on the phone); stops in the car.
+7. Phase 1.5 performance: baseline profile + macrobenchmark startup/frame tests (SPEC.md §13).
+8. Voice bake-off (SPEC.md §6.4): expressive models vs Kokoro; owner listens blind and picks.
 
 ## Done
 - 2026-12-21 — **Offline routing** (Phase 3, SPEC.md §7.2): `:core:routing` with Valhalla 3.9.2 on the phone (valhalla-mobile, stripped engine 7.6 MB, release APK ~26 MB), `HybridRouter` (phone inside downloaded regions, online elsewhere, falls back online if the phone's engine fails), region catalog and installer (per-part SHA-256, on-the-fly gunzip, unpacked-tiles SHA-256, free-space check), Offline routing section in Settings → Offline maps. Tiles: `tools/routing/build_region.py` + `routing-tiles.yml` (official Valhalla 3.9.2 image, test route, split under 2 GB) publishing to the `routing` pre-release. Regions: Monaco (pipeline test) and India. CI now installs the NDK so native libraries are stripped. Tests: 7 routing tests, 1 UI test, 4 script tests, plus an emulator test that routes Monaco with the native engine on the device (passes in CI; CI bundles verified tiles because the emulator has no internet). Published tiles: Monaco (0.4 MB) and **India: 1.75 GB download, 4.5 GB on the phone, built in ~34 min on GitHub, test route Delhi → Noida 29.7 km**. **Not yet verified:** downloading India and routing on a real phone (owner).
@@ -62,7 +66,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Versions come from the CI run number; releases on every push to `main`; app self-updates from GitHub Releases.
 
 ## Open decisions
-- Valhalla self-hosting: on the owner's Oracle instance; which region (country) to build routing data for.
+- Optional online Valhalla on the owner's Oracle instance (same India tiles): waits for SSH access to be restored.
 
 ## Manual test checklist (fill per release that changes nav, voices or themes)
 - [ ] Real drive: guidance timing, reroute, arrival
