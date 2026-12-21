@@ -53,6 +53,7 @@ tools/packs    builds the pack zips and packs.json
 tools/themegen generates each theme's MapLibre style from its theme.json
 DESIGN.md      visual design summary and link to the design canvas
 PROGRESS.md    current status, next steps, decisions
+REMAINING.md   short list of what is left
 AGENTS.md      rules for AI agents and contributors (CLAUDE.md points here)
 version.properties   major/minor version; patch comes from CI
 .github/workflows/android.yml   build, test, release

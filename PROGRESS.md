@@ -9,6 +9,8 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - Phase 3 — Car and offline (SPEC.md §4 Phase 3). Android Auto, downloadable packs and offline routing built (below). Next: owner tries India offline routing on the phone; then offline search (geocoding index per region).
 
 ## Next
+Short list for the owner: [REMAINING.md](REMAINING.md).
+
 1. Owner: install v0.1.17+ and run the manual checklist below on a real phone and in the car (India offline routing, voice downloads, Android Auto).
 2. Offline search for India (place index per region) — last Phase 3 item.
 3. Speed limits and lane guidance from on-device Valhalla (`trace_attributes` on the downloaded tiles; no server needed now) → unlocks heat meter, speed-camera warnings and the "Clean record" achievement (SPEC.md Phase 2b deferrals).
