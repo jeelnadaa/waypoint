@@ -24,7 +24,10 @@ class OfflineRoutingTest {
     @Test fun routesMonacoWithTheEngineOnTheDevice() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val testAssets = instrumentation.context.assets
-        Assume.assumeTrue("run tools/routing/fetch_test_tiles.py first", ASSET in testAssets.list("").orEmpty())
+        val present = ASSET in testAssets.list("").orEmpty()
+        // CI passes requireRoutingTiles=true: there a missing tile file is a failure, not a skip.
+        check(present || InstrumentationRegistry.getArguments().getString("requireRoutingTiles") != "true") { "test tiles missing from the test APK" }
+        Assume.assumeTrue("run tools/routing/fetch_test_tiles.py first", present)
         val context = instrumentation.targetContext
         val tiles = File(context.cacheDir, "routing-test/tiles.tar").apply { parentFile!!.mkdirs() }
         testAssets.open(ASSET).use { input -> tiles.outputStream().use { input.copyTo(it) } }

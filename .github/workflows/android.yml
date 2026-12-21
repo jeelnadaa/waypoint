@@ -208,10 +208,10 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew --build-cache --stacktrace connectedDebugAndroidTest -PversionCode=${{ needs.build.outputs.version_code }} -PversionName=${{ needs.build.outputs.version_name }}
+          script: ./gradlew --build-cache --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.requireRoutingTiles=true -PversionCode=${{ needs.build.outputs.version_code }} -PversionName=${{ needs.build.outputs.version_name }}
 
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
           name: reports-instrumented-${{ needs.build.outputs.version_name }}
           path: '**/build/reports/androidTests/**'
