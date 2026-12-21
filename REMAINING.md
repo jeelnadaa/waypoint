@@ -1,36 +1,35 @@
 # What's left
 
-Snapshot of open work as of 2026-12-21 (latest release v0.1.17). PROGRESS.md stays the running log; this file
-is the short list. Update both when an item is done.
+Snapshot of open work as of 2026-12-21 (`feat/remaining-features-and-fixes` has all buildable items complete; latest release on `main` is v0.1.17). PROGRESS.md stays the running log; this file is the short list. Update both when an item is done.
 
 ## Needs the owner
 
-These need a real phone, a car or the owner's accounts.
+These need a real phone, a car, GitHub Actions, or the owner's accounts.
 
-1. **Try it on a real phone and in the car** (nothing below has been checked outside tests and the emulator yet)
-   - [ ] India offline routing: Settings → Offline maps → Offline routing → India (1.75 GB download, 4.5 GB on the phone, ~4.7 GB free needed), then plan a route in airplane mode
-   - [ ] Voice downloads: Outlaw and Hustler from Settings → Voice → More voices, or by picking their world
-   - [ ] Guidance timing, rerouting and arrival on a real drive
+1. **Merge & publish on GitHub** (when ready)
+   - [ ] Review and merge `feat/remaining-features-and-fixes` to `main` (triggers CI emulator tests, pack publishing for 4 new themes + 6 Qwen3-TTS voices, and the new release APK)
+   - [ ] Run `.github/workflows/search-index.yml` on GitHub to build and publish the India `WPSI1` offline search index to the `search` pre-release
+2. **Try it on a real phone and in the car** (nothing below has been checked outside JVM/Robolectric tests yet)
+   - [ ] India offline routing + offline search in airplane mode
+   - [ ] Surrounding map labels across zoom levels and Auto / Day / Night appearance switching
+   - [ ] Live route switching (tapping an alternative route line / callout pill on the map, or the faster-route `Switch` banner)
+   - [ ] Speed limits, lane guidance, heat meter, chatter on long straights, and Clean record achievement
+   - [ ] Downloadable worlds (Neon Grid, Blockworld, Retro 8-bit, Fantasy Realm) and all 7 Qwen3-TTS voices (Sergeant, Hustler, Outlaw, Netrunner, Builder, Arcade, Sage)
+   - [ ] `geo:` and `google.navigation:` links on the phone and voice "navigate to" intents on Android Auto
+   - [ ] New launcher logo and monochrome notification/themed icon
    - [ ] Player arrow turns with the phone while standing still
-   - [ ] Android Auto in the car: enable **Unknown sources** in Android Auto's developer settings (tap the version number about 10 times), then map, search, route, turn card, voice through the car speakers, End
+   - [ ] Android Auto in the car: enable **Unknown sources** in Android Auto's developer settings (tap the version number about 10 times), then map, search, add stop, route switching, turn card with lanes, voice through car speakers, End
    - [ ] Update from one release to the next installs cleanly
-2. **Optional: Oracle instance access.** Restore SSH (serial console, see the steps in the chat) if an online Valhalla server is wanted as well. Offline routing does not need it.
-3. **Optional: voice choice.** Blind-listen to more expressive voice models against Kokoro and pick one (SPEC.md §6.4).
+3. **Optional: Oracle instance access.** Restore SSH if an online Valhalla server is wanted as well. Offline routing does not need it.
+4. **Optional: blind listening review.** Listen to all 7 Qwen3-TTS voices (and compare with the previous Kokoro packs if desired). The 11 soft QA flags (5 clips 0.1–0.3 s over 4.5 s; 6 Whisper homophone/compound splits) are listed in the report.
 
-## Build work
+## Optional engineering follow-ups
 
-| # | Item | Notes |
-|---|------|-------|
-| 1 | **Speed limits + lane guidance** | The routing engine on the phone can look these up offline from the downloaded India data, so no server is needed. Unlocks the deferred game features: heat meter, speed-camera warnings, "Clean record" achievement (SPEC.md Phase 2b). |
-| 2 | **Offline search for India** | Last Phase 3 item. Search by name offline today only finds saved and recent places. Needs a place index per region, downloaded like the routing tiles. |
-| 3 | **Four more worlds** | Neon Grid, Blockworld, Retro 8-bit, Fantasy Realm (promised in README) as downloadable theme packs, each with its own original character voice. |
-| 4 | Day/night map styles | A second generated style per world, switched at sunset. |
-| 5 | Character chatter | Short lines on long straights; needs new `chatter` lines in every voice pack. |
-| 6 | Android Auto extras | "Navigate to" from Google Assistant and other apps (also `geo:` map links on the phone); adding stops in the car. |
-| 7 | Performance pass | Baseline profile and macrobenchmark startup/frame tests (SPEC.md §13). |
-| 8 | Better voices | Try expressive open-source models (Chatterbox and newer) against Kokoro; regenerate packs if they win. |
-
-Suggested order: 1 → 2 → 3, then the rest.
+| Item | Notes |
+|------|-------|
+| Baseline profile + Macrobenchmark | Could not run locally because no Android AVD emulator is installed on Windows. Can be added as a CI job on the `pixel_8` profile (SPEC.md §13). |
+| Speed-camera warnings | Speed limits, lane guidance, heat meter, and Clean record are built; speed-camera POIs still need a data source decision. |
+| Emulator verification | Run `./gradlew connectedDebugAndroidTest` on CI (or after creating a local AVD) for the new features. |
 
 ## Later
 
@@ -39,6 +38,6 @@ Suggested order: 1 → 2 → 3, then the rest.
 
 ## Known limits today
 
-- The map picture works offline only for areas downloaded in Settings → Offline maps (the visible area). The India routing download covers routes, not map tiles.
-- Lane guidance and speed limits are not shown yet (item 1).
-- Android Auto has only been tested with unit tests, not on the Desktop Head Unit or in a car.
+- The map picture works offline only for areas downloaded in Settings → Offline maps (the visible area). India routing and search downloads cover routes and place names, not map tiles.
+- Android Auto has only been tested with unit tests (`car-app-testing`), not on the Desktop Head Unit or in a car.
+- Live map rendering (MapLibre tile labels, route callout tapping, camera follow, day/night switch) cannot be exercised in JVM tests; check on a real phone.
