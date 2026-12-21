@@ -57,6 +57,8 @@ class ThemePacksTest {
                 "poi-shop", "poi-shop-dot", "housenumber",
                 "aerodrome-label", "park-name", "mountain-peak", "water-name-point", "water-name-line",
             )
+            assertWithMessage("${dir.name} tappable layers exist").that(ids)
+                .containsAtLeastElementsIn(io.github.jeelnadaa.waypoint.core.map.TrafficConfig.TAPPABLE_LAYERS)
             assertWithMessage("${dir.name} traffic palette").that(manifest.map.traffic).isNotNull()
             // Validate declared day/night style variants.
             listOfNotNull(manifest.variants?.day, manifest.variants?.night).forEach { variantFile ->

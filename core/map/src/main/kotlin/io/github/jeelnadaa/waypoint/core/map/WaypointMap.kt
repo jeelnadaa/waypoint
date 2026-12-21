@@ -145,7 +145,7 @@ fun WaypointMap(
             }
             val featureCb = onFeature
             if (featureCb != null) {
-                val tapped = m.queryRenderedFeatures(box, *TAPPABLE_LAYERS)
+                val tapped = m.queryRenderedFeatures(box, *TrafficConfig.TAPPABLE_LAYERS.toTypedArray())
                     .firstOrNull { f ->
                         f.hasProperty("name:en") || f.hasProperty("name") || f.hasProperty("housenumber")
                     }
@@ -329,12 +329,6 @@ internal object PlayerDeadband {
 
 private const val POSITION_GLIDE_S = 0.9
 private const val HEADING_TIME_CONSTANT_S = 0.12
-
-private val TAPPABLE_LAYERS = arrayOf(
-    "poi-shop", "poi-major", "poi-mid", "poi-minor",
-    "poi-dot-major", "poi-dot-mid", "poi-shop-dot",
-    "aerodrome-label", "park-name", "mountain-peak", "housenumber",
-)
 
 private fun Double.wrapLon(): Double {
     var l = this

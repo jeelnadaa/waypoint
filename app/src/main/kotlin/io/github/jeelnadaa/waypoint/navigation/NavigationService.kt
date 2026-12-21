@@ -54,7 +54,23 @@ class NavigationService : Service() {
                     ServiceCompat.stopForeground(this@NavigationService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
-                    nm.notify(ID, notification(text, graph.navigation.state.value?.guidance?.let { Format.duration(it.secondsRemaining) }))
+                    val sub = graph.navigation.state.value?.let { nav ->
+                        val g = nav.guidance ?: return@let null
+                        if (nav.remainingStops.size > 1) {
+                            val units = graph.unitsNow()
+                            val nextLabel = nav.remainingStops.first().name.ifBlank { getString(R.string.navigating) }
+                            getString(
+                                R.string.nav_notif_multistop,
+                                Format.duration(g.nextStopSecondsRemaining),
+                                Format.distance(g.nextStopDistanceRemaining, units),
+                                nextLabel,
+                                Format.duration(g.secondsRemaining),
+                            )
+                        } else {
+                            Format.duration(g.secondsRemaining)
+                        }
+                    }
+                    nm.notify(ID, notification(text, sub))
                 }
             }
         }

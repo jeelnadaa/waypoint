@@ -67,7 +67,8 @@ class HybridRouter(
     override suspend fun attributes(route: Route): RouteAttributes {
         val pts = route.points
         if (pts.size < 2) return RouteAttributes()
-        val area = areas().firstOrNull { a -> a.area.contains(pts.first()) && a.area.contains(pts.last()) }
+        val samples = listOf(pts.first(), pts[pts.size / 2], pts.last())
+        val area = areas().firstOrNull { a -> samples.all { a.area.contains(it) } }
         if (area != null) {
             val local = runCatching {
                 withContext(Dispatchers.Default) {

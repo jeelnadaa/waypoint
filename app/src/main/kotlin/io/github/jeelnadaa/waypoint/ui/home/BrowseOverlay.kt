@@ -91,8 +91,14 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
                 WpBanner(WpIcons.Wifi, stringResource(R.string.offline_title), stringResource(R.string.offline_body), null, {})
             }
             val trafficOn = state.settings?.trafficEnabled == true
-            if (trafficOn && vm.effectiveTrafficKey(state.settings).isNullOrBlank()) {
-                WpBanner(WpIcons.Traffic, stringResource(R.string.traffic_layer), stringResource(R.string.traffic_key_needed), stringResource(R.string.settings), { vm.open(Screen.Settings) })
+            if (trafficOn) {
+                if (vm.effectiveTrafficKey(state.settings).isNullOrBlank()) {
+                    WpBanner(WpIcons.Traffic, stringResource(R.string.traffic_layer), stringResource(R.string.traffic_key_needed), stringResource(R.string.settings), { vm.open(Screen.Settings) })
+                } else {
+                    state.theme?.manifest?.map?.traffic?.let { tr ->
+                        TrafficLegendPill(tr)
+                    }
+                }
             }
             val update = state.update
             if (update is UpdateUi.Ready) {
@@ -135,6 +141,38 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
                 }
                 Spacer(Modifier.height(10.dp))
                 BottomTabs(vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrafficLegendPill(tr: io.github.jeelnadaa.waypoint.core.themes.TrafficTokens) {
+    val t = Wp.tokens
+    val items = listOf(
+        tr.free to R.string.traffic_clear_label,
+        tr.moderate to R.string.traffic_slow_label,
+        tr.heavy to R.string.traffic_heavy_label,
+        tr.severe to R.string.traffic_jam_label,
+    )
+    Row(
+        Modifier
+            .clip(wpShape(t.radiusSmall))
+            .background(t.surface)
+            .border(BorderStroke(1.dp, t.border), wpShape(t.radiusSmall))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (hex, labelRes) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(width = 10.dp, height = 6.dp)
+                        .clip(wpShape(2.dp))
+                        .background(androidx.compose.ui.graphics.Color(io.github.jeelnadaa.waypoint.core.themes.ThemeColor.parse(hex))),
+                )
+                Text(stringResource(labelRes), style = WpType.small.copy(fontSize = 11.sp), color = t.onSurfaceDim)
             }
         }
     }

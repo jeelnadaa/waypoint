@@ -45,16 +45,17 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         .stateIn(scope, SharingStarted.WhileSubscribed(3_000), null)
 
     override val world: StateFlow<CarWorld> = combine(
-        graph.settings.settings.map { it.themeId to it.mapAppearance }.distinctUntilChanged(),
+        graph.settings.settings.map { Triple(it.themeId, it.mapAppearance, if (it.trafficEnabled) it.trafficApiKey.ifBlank { io.github.jeelnadaa.waypoint.BuildConfig.TOMTOM_TRAFFIC_KEY }.trim().takeIf { k -> k.isNotEmpty() } else null) }.distinctUntilChanged(),
+        player.map { p -> p?.point?.let { (it.lat * 2).toInt() to (it.lon * 2).toInt() } }.distinctUntilChanged(),
         graph.packsChanged.map { Unit }.let { f -> flow { emit(Unit); emitAll(f) } },
-    ) { (id, appearance), _ ->
+    ) { (id, appearance, trafficKey), _, _ ->
         val t = graph.themes.byId(id)
         val night = when (appearance) {
             MapAppearance.DAY -> false
             MapAppearance.NIGHT -> true
             MapAppearance.AUTO -> SunTimes.isNight(System.currentTimeMillis(), player.value?.point)
         }
-        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(), t.lexicon)
+        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(), t.lexicon, trafficKey)
     }.stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
 
     override val trip: StateFlow<CarTrip?> = graph.navigation.state.map { it?.toCar() }
@@ -80,13 +81,15 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         return graph.router.route(listOf(RouteStop(here), RouteStop(destination.point, destination.name)), TravelMode.DRIVE, units.value)
     }
 
-    override fun startTrip(route: Route, destination: Place) {
+    override fun startTrip(route: Route, destination: Place, alternatives: List<Route>) {
         scope.launch {
             val stops = listOf(RouteStop(route.points.first()), RouteStop(destination.point, destination.name))
-            graph.trips.start(route, stops, TravelMode.DRIVE)
+            graph.trips.start(route, stops, TravelMode.DRIVE, alternatives)
             graph.places.addRecent(destination)
         }
     }
+
+    override fun startTrip(route: Route, destination: Place) = startTrip(route, destination, emptyList())
 
     override fun endTrip() = graph.trips.end()
 
@@ -120,6 +123,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     private fun NavState.toCar(): CarTrip {
         val lexicon = world.value.lexicon
+        val hasNext = remainingStops.size > 1
         return CarTrip(
             route = route,
             destinationName = remainingStops.lastOrNull()?.name?.takeIf { it.isNotBlank() } ?: lexicon.one("destination"),
@@ -127,6 +131,8 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             rerouting = rerouting,
             arrived = guidance?.arrived == true || result != null,
             alternatives = alternatives,
+            nextStopName = if (hasNext) remainingStops.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: lexicon.one("stop") else null,
+            hasNextStop = hasNext,
         )
     }
 }

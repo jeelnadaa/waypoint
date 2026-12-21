@@ -119,7 +119,19 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     val t = trip
     val routes = when {
         t != null -> buildList {
-            add(MapRoute(t.route.points, primary = true, index = 0))
+            val legIdx = (t.guidance?.currentLegIndex ?: 0).coerceIn(0, (t.route.legs.size - 1).coerceAtLeast(0))
+            if (t.route.legs.size > 1 && legIdx < t.route.legs.lastIndex) {
+                val splitIdx = t.route.legs.take(legIdx + 1).sumOf { (it.points.size - 1).coerceAtLeast(0) }
+                    .coerceIn(0, (t.route.points.size - 1).coerceAtLeast(0))
+                val currentPts = t.route.points.take(splitIdx + 1)
+                val futurePts = t.route.points.drop(splitIdx)
+                add(MapRoute(currentPts, primary = true, index = 0))
+                if (futurePts.size >= 2) {
+                    add(MapRoute(futurePts, primary = false, index = -1, futureLeg = true))
+                }
+            } else {
+                add(MapRoute(t.route.points, primary = true, index = 0))
+            }
             t.alternatives.forEachIndexed { idx, alt ->
                 val i = idx + 1
                 val delta = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(alt, t.route)
@@ -157,6 +169,7 @@ private fun CarMap(host: CarHost, map: CarMapController) {
         onCameraIdle = {},
         onUserGesture = {},
         onRouteClick = if (t != null) host::switchRoute else null,
+        trafficApiKey = world.trafficApiKey,
         modifier = Modifier.fillMaxSize(),
     )
 }

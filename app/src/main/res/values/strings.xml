@@ -201,4 +201,15 @@
     <string name="traffic_key_none">Not set (tap to add key)</string>
     <string name="traffic_key_placeholder">TomTom API key</string>
     <string name="traffic_clear">Clear</string>
+    <string name="traffic_clear_label">Clear</string>
+    <string name="traffic_slow_label">Slow</string>
+    <string name="traffic_heavy_label">Heavy</string>
+    <string name="traffic_jam_label">Jam</string>
+    <string name="nav_notif_multistop">%1$s · %2$s to %3$s (overall %4$s)</string>
+    <string name="cat_fuel">Fuel</string>
+    <string name="cat_cafe">Cafe</string>
+    <string name="cat_food">Restaurant</string>
+    <string name="cat_pharmacy">Pharmacy</string>
+    <string name="cat_atm">ATM</string>
+    <string name="cat_parking">Parking</string>
 </resources>

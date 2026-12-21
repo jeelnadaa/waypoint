@@ -1,6 +1,9 @@
 package io.github.jeelnadaa.waypoint.ui.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
@@ -102,6 +108,31 @@ fun SearchScreen(
         }
         LazyColumn(Modifier.weight(1f)) {
             if (query.isBlank()) {
+                item {
+                    val cats = listOf(
+                        R.string.cat_fuel, R.string.cat_cafe, R.string.cat_food,
+                        R.string.cat_pharmacy, R.string.cat_atm, R.string.cat_parking,
+                    )
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        cats.forEach { res ->
+                            val label = stringResource(res)
+                            Text(
+                                label,
+                                style = WpType.label,
+                                color = t.onSurface,
+                                modifier = Modifier
+                                    .clip(io.github.jeelnadaa.waypoint.core.designsystem.wpShape(t.radiusSmall))
+                                    .background(t.surface2)
+                                    .border(androidx.compose.foundation.BorderStroke(1.dp, t.line), io.github.jeelnadaa.waypoint.core.designsystem.wpShape(t.radiusSmall))
+                                    .clickable(role = Role.Button) { query = label }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
                 val saved = state.saved
                 if (saved.isNotEmpty()) {
                     item { WpSectionHeader(Wp.lex("saved_places")) }

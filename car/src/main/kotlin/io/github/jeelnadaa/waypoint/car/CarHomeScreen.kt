@@ -53,7 +53,8 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
         return listOf(
             g?.next?.maneuver?.beginShapeIndex, g?.next?.distanceMeters?.let { (it / 10).roundToInt() },
             g?.distanceRemaining?.let { (it / 100).roundToInt() }, g?.secondsRemaining?.let { (it / 60).roundToInt() },
-            t.rerouting, t.arrived, t.destinationName,
+            g?.nextStopDistanceRemaining?.let { (it / 100).roundToInt() }, g?.currentLegIndex,
+            t.rerouting, t.arrived, t.destinationName, t.nextStopName, t.hasNextStop, t.alternatives.size,
         )
     }
 
@@ -117,7 +118,9 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                         .setCurrentStep(CarTemplates.step(carContext, next, g.lanes), CarFormat.distance(next.distanceMeters, units))
                         .build(),
                 )
-                builder.setDestinationTravelEstimate(CarTemplates.estimate(g.distanceRemaining, g.secondsRemaining, units))
+                val dist = if (trip.hasNextStop) g.nextStopDistanceRemaining else g.distanceRemaining
+                val secs = if (trip.hasNextStop) g.nextStopSecondsRemaining else g.secondsRemaining
+                builder.setDestinationTravelEstimate(CarTemplates.estimate(dist, secs, units))
             }
         }
         return builder.build()

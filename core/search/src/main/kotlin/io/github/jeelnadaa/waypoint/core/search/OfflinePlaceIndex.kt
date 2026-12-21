@@ -62,7 +62,9 @@ class OfflinePlaceIndex(private val file: File, private val areaId: String) {
         }
         val text = String(chunk, Charsets.UTF_8)
         val scored = ArrayList<Pair<Double, Place>>(min(limit * 4, 64))
+        var scanned = 0
         for (line in text.lineSequence()) {
+            if (++scanned > MAX_SCAN_LINES) break
             if (line.isBlank()) continue
             val cols = line.split('\t')
             if (cols.size < 6) continue
@@ -74,9 +76,11 @@ class OfflinePlaceIndex(private val file: File, private val areaId: String) {
             val rank = cols[5].toIntOrNull() ?: 50
 
             val normName = normalize(name)
-            val normHaystack = if (tokens.size == 1) normName else "$normName ${normalize(subtitle)}"
+            val normCat = normalize(category)
+            val normHaystack = "$normName $normCat ${normalize(subtitle)}"
             val matches = when {
                 normName.startsWith(normQuery) -> 0.0
+                tokens.size == 1 && normCat.startsWith(tokens.first()) -> 12.0
                 tokens.all { normHaystack.contains(it) } -> 20.0
                 else -> continue
             }
@@ -97,6 +101,7 @@ class OfflinePlaceIndex(private val file: File, private val areaId: String) {
     companion object {
         const val MAGIC = "WPSI1"
         const val SEPARATOR = "---"
+        const val MAX_SCAN_LINES = 8_000
 
         private val NON_ALNUM = Regex("[^a-z0-9 ]+")
         private val SPACES = Regex("\\s+")

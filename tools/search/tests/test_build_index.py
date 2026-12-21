@@ -67,3 +67,17 @@ def test_shops_amenities_and_buildings_are_indexed(tmp_path):
     assert "Corner Bakery\tMG Road\tBakery" in text
     assert "Orion Mall\tRajajinagar\tMall" in text
     assert "Apollo Clinic\tIndiranagar\tClinic" in text
+
+
+def test_junk_names_dropped_and_nearby_distinct_shops_kept(tmp_path):
+    idx = tmp_path / "places.wpsi"
+    count = bi.write_index(idx, [
+        ("yes", "MG Road", "Building", 12.9716, 77.5946, 26),
+        ("building", "MG Road", "Building", 12.9717, 77.5947, 26),
+        ("Chai Point", "Block A", "Cafe", 12.9716, 77.5946, 22),
+        # ~110 m away: distinct branch must NOT be collapsed by the ~55 m dedup grid.
+        ("Chai Point", "Block B", "Cafe", 12.9726, 77.5946, 22),
+    ])
+    assert count == 2
+    text = idx.read_bytes().decode("utf-8")
+    assert "Block A" in text and "Block B" in text

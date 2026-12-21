@@ -49,6 +49,21 @@ class OfflineSearchTest {
         assertThat(index.search("z", null)).isEmpty()
     }
 
+    @Test fun indexMatchesCategoryWithinPrefixBucket() {
+        val file = File(tmp.root, "cats.wpsi")
+        OfflinePlaceIndex.write(
+            file,
+            listOf(
+                OfflinePlaceIndex.Row("PharmaCare Express", "MG Road", "Pharmacy", 12.9716, 77.5946, rank = 20),
+                OfflinePlaceIndex.Row("Apollo Medical", "Indiranagar", "Pharmacy", 12.9784, 77.6408, rank = 20),
+            ),
+        )
+        val index = OfflinePlaceIndex(file, "india")
+        // Single-word query matching category within prefix bucket ("ph") scores ahead of subtitle fallback.
+        val hits = index.search("pharmacy", GeoPoint(12.97, 77.59))
+        assertThat(hits.map { it.name }).containsExactly("PharmaCare Express")
+    }
+
     @Test fun catalogFiltersUnsafeEntriesAndRejectsFutureSchema() {
         val json = """
             {"schema":1,"areas":[

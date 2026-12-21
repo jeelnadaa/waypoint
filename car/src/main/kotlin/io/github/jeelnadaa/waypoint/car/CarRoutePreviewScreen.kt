@@ -78,8 +78,10 @@ class CarRoutePreviewScreen(
     }
 
     internal fun start(index: Int) {
-        val route = routes?.getOrNull(index) ?: return
-        host.startTrip(route, destination)
+        val list = routes ?: return
+        val route = list.getOrNull(index) ?: return
+        val alts = list.filterIndexed { i, _ -> i != index }
+        host.startTrip(route, destination, alts)
         map.clearPreview()
         screenManager.popToRoot()
     }

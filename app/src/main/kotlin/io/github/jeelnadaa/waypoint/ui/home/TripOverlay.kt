@@ -188,6 +188,13 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
             if (heat > 0) HeatMeterBar(heat)
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if ((nav?.remainingStops?.size ?: 1) - 1 < io.github.jeelnadaa.waypoint.core.nav.ValhallaClient.MAX_STOPS) {
+                WpIconButton(
+                    WpIcons.Plus,
+                    stringResource(R.string.add_stop, Wp.lex("stop", 1)),
+                    { vm.open(io.github.jeelnadaa.waypoint.ui.Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.STOP)) },
+                )
+            }
             WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
             WpIconButton(WpIcons.Compass, stringResource(R.string.driving_hud), vm::toggleHud)
             if (state.follow != io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP) {

@@ -77,14 +77,15 @@ def _clean(s: str) -> str:
 def write_index(dest: pathlib.Path, rows: list[tuple[str, str, str, float, float, int]]) -> int:
     """Writes a sorted WPSI1 index file (name, subtitle, category, lat, lon, rank) matching OfflinePlaceIndex.kt."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # Deduplicate by (normalized name, rounded lat/lon) keeping best (lowest) rank.
+    # Deduplicate by (normalized name, ~55 m lat/lon grid) keeping best (lowest) rank.
+    junk = {"yes", "no", "building", "house", "shop", "unknown"}
     dedup: dict[tuple[str, int, int], tuple[str, tuple[str, str, str, float, float, int]]] = {}
     for row in rows:
         name, sub, cat, lat, lon, rank = row
         norm = normalize(name)
-        if len(norm) < 2:
+        if len(norm) < 2 or norm in junk:
             continue
-        key = (norm, round(lat * 200), round(lon * 200))
+        key = (norm, round(lat * 2000), round(lon * 2000))
         prev = dedup.get(key)
         if prev is None or rank < prev[1][5]:
             dedup[key] = (norm, (_clean(name), _clean(sub), _clean(cat), round(lat, 5), round(lon, 5), rank))

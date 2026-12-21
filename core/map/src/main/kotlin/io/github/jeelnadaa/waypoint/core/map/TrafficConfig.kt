@@ -23,4 +23,11 @@ object TrafficConfig {
         require(clean.isNotEmpty()) { "traffic API key must not be blank" }
         return "https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf?key=$clean"
     }
+
+    /** Rendered style layer IDs that can be tapped to select a shop, POI, landmark, or housenumber. */
+    val TAPPABLE_LAYERS: List<String> = listOf(
+        "poi-shop", "poi-major", "poi-mid", "poi-minor",
+        "poi-dot-major", "poi-dot-mid", "poi-shop-dot",
+        "aerodrome-label", "park-name", "mountain-peak", "housenumber",
+    )
 }

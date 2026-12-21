@@ -1967,6 +1967,18 @@
      ]
     ],
     [
+     ">",
+     [
+      "coalesce",
+      [
+       "get",
+       "rank"
+      ],
+      99
+     ],
+     25
+    ],
+    [
      "match",
      [
       "get",
@@ -2227,6 +2239,18 @@
      ]
     ],
     [
+     ">",
+     [
+      "coalesce",
+      [
+       "get",
+       "rank"
+      ],
+      99
+     ],
+     25
+    ],
+    [
      "match",
      [
       "get",
@@ -2348,6 +2372,47 @@
       99
      ],
      25
+    ],
+    [
+     "!",
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      [
+       "shop",
+       "grocery",
+       "cafe",
+       "restaurant",
+       "fast_food",
+       "bakery",
+       "pharmacy",
+       "fuel",
+       "atm",
+       "bank",
+       "bar",
+       "pub",
+       "ice_cream",
+       "hospital",
+       "clinic",
+       "dentist",
+       "doctor",
+       "veterinary",
+       "school",
+       "college",
+       "library",
+       "post_office",
+       "parking",
+       "laundry",
+       "hairdresser",
+       "clothing_store",
+       "lodging"
+      ],
+      true,
+      false
+     ]
     ]
    ],
    "layout": {

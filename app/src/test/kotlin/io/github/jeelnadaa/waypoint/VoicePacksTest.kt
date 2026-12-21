@@ -49,4 +49,14 @@ class VoicePacksTest {
         assertWithMessage("built-in voices").that(builtIn.map { it.name }).contains("sergeant")
         assertWithMessage("no pack is both built in and downloadable").that(builtIn.map { it.name }.toSet() intersect dirs("../packs/voices").map { it.name }.toSet()).isEmpty()
     }
+
+    @Test fun packsContainOnlyCleanOggClips() {
+        packs.forEach { dir ->
+            val clips = File(dir, "clips").listFiles().orEmpty()
+            assertWithMessage("${dir.name} clips non-empty").that(clips).isNotEmpty()
+            val stray = clips.filter { !it.isFile || it.extension.lowercase() != "ogg" }.map { it.name }
+            assertWithMessage("${dir.name} stray files in clips/").that(stray).isEmpty()
+            assertWithMessage("${dir.name} partial leftovers").that(dir.name.startsWith(".")).isFalse()
+        }
+    }
 }

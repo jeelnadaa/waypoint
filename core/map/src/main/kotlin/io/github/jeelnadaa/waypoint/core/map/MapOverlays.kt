@@ -159,6 +159,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         if (clean == activeTrafficKey) return
         activeTrafficKey = clean
         if (style.getLayer(LYR_TRAFFIC) != null) style.removeLayer(LYR_TRAFFIC)
+        if (style.getLayer(LYR_TRAFFIC_CASING) != null) style.removeLayer(LYR_TRAFFIC_CASING)
         if (style.getSource(SRC_TRAFFIC) != null) style.removeSource(SRC_TRAFFIC)
         if (clean == null) return
         val tileSet = TileSet("2.1.0", TrafficConfig.tileUrl(clean)).apply {
@@ -175,6 +176,14 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
             Expression.stop(TrafficConfig.LEVEL_MODERATE, Expression.color(tr.moderate)),
             Expression.stop(TrafficConfig.LEVEL_FREE, Expression.color(tr.free)),
         )
+        val casingWidth = Expression.interpolate(
+            Expression.linear(),
+            Expression.zoom(),
+            Expression.stop(8, 2.8f),
+            Expression.stop(12, 4.6f),
+            Expression.stop(16, 7.6f),
+            Expression.stop(19, 10.6f),
+        )
         val flowWidth = Expression.interpolate(
             Expression.linear(),
             Expression.zoom(),
@@ -183,18 +192,35 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
             Expression.stop(16, 5.2f),
             Expression.stop(19, 8.0f),
         )
+        // Dark halo keeps green free-flow lines legible on green worlds (Tactical Ops, Blockworld).
+        val casing = LineLayer(LYR_TRAFFIC_CASING, SRC_TRAFFIC).apply {
+            sourceLayer = TrafficConfig.SOURCE_LAYER
+            setProperties(
+                lineColor(colors.routeCasing),
+                lineWidth(casingWidth),
+                lineOpacity(0.55f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }
         val layer = LineLayer(LYR_TRAFFIC, SRC_TRAFFIC).apply {
             sourceLayer = TrafficConfig.SOURCE_LAYER
             setProperties(
                 lineColor(flowColor),
                 lineWidth(flowWidth),
-                lineOpacity(0.82f),
+                lineOpacity(0.88f),
                 lineCap(Property.LINE_CAP_ROUND),
                 lineJoin(Property.LINE_JOIN_ROUND),
             )
         }
         val anchor = listOf(LYR_ROUTE_ALT_CASING, firstSymbolId).firstOrNull { it != null && style.getLayer(it) != null }
-        if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
+        if (anchor != null) {
+            style.addLayerBelow(casing, anchor)
+            style.addLayerBelow(layer, anchor)
+        } else {
+            style.addLayer(casing)
+            style.addLayer(layer)
+        }
     }
 
     fun setRoutes(list: List<MapRoute>) {
@@ -287,6 +313,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         private const val SRC_FOG = "wp-fog"
         private const val SRC_EXPLORED = "wp-explored"
         private const val SRC_TRAFFIC = "wp-traffic"
+        private const val LYR_TRAFFIC_CASING = "wp-traffic-casing"
         private const val LYR_TRAFFIC = "wp-traffic-flow"
         private const val LYR_FOG = "wp-fog"
         private const val LYR_EXPLORED = "wp-explored"

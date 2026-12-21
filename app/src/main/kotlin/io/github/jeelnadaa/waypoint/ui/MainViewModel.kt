@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -106,7 +107,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.packs.state.onEach { p -> _state.update { it.copy(packs = p) } }.launchIn(viewModelScope)
         graph.routingAreas.state.onEach { a -> _state.update { it.copy(routingAreas = a) } }.launchIn(viewModelScope)
         graph.searchAreas.state.onEach { a -> _state.update { it.copy(searchAreas = a) } }.launchIn(viewModelScope)
-        graph.settings.settings.map { it.mapAppearance }.distinctUntilChanged().onEach { appearance ->
+        combine(
+            graph.settings.settings.map { it.mapAppearance }.distinctUntilChanged(),
+            player.map { p -> p?.fix?.point?.let { (it.lat * 2).toInt() to (it.lon * 2).toInt() } }.distinctUntilChanged(),
+        ) { appearance, _ -> appearance }.onEach { appearance ->
             _state.update { it.copy(mapIsNight = resolveNight(appearance, player.value?.fix?.point)) }
         }.launchIn(viewModelScope)
         graph.packsChanged.onEach { kind -> reloadPacks(kind) }.launchIn(viewModelScope)
@@ -373,11 +377,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addStop(place: Place) {
-        val m = _state.value.mapMode as? MapMode.Planning ?: return
-        if (m.intermediate.size >= ValhallaClient.MAX_STOPS) return
-        val stops = m.stops.toMutableList().apply { add(size - 1, PlanStop(place)) }
-        _state.update { it.copy(mapMode = m.copy(stops = stops), screen = Screen.Map) }
-        recalculate()
+        when (val m = _state.value.mapMode) {
+            is MapMode.Planning -> {
+                if (m.intermediate.size >= ValhallaClient.MAX_STOPS) return
+                val stops = m.stops.toMutableList().apply { add(size - 1, PlanStop(place)) }
+                _state.update { it.copy(mapMode = m.copy(stops = stops), screen = Screen.Map) }
+                recalculate()
+            }
+            is MapMode.Trip -> {
+                val nav = _state.value.nav ?: return
+                if (nav.remainingStops.size - 1 >= ValhallaClient.MAX_STOPS) return
+                _state.update { it.copy(screen = Screen.Map) }
+                viewModelScope.launch {
+                    val here = player.value?.fix?.point ?: nav.route.points.firstOrNull() ?: return@launch
+                    val updatedRemaining = buildList {
+                        addAll(nav.remainingStops.dropLast(1))
+                        add(RouteStop(place.point, place.name))
+                        add(nav.remainingStops.last())
+                    }
+                    val routes = runCatching {
+                        graph.router.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, _state.value.settings?.units ?: Units.METRIC)
+                    }.getOrNull() ?: return@launch
+                    val newRoute = routes.firstOrNull() ?: return@launch
+                    graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
+                    graph.places.addRecent(place)
+                }
+            }
+            else -> return
+        }
     }
 
     fun removeStop(index: Int) = editStops { if (index in 1 until it.lastIndex) it.removeAt(index) }
@@ -535,16 +562,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) }
     }
 
-    /** A trip started or ended elsewhere (Android Auto) switches the phone into or out of the trip screen. */
-    private fun tripSync(s: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState = when {
-        nav != null && s.mapMode !is MapMode.Trip -> s.copy(
-            mapMode = MapMode.Trip(listOf(PlanStop(null)) + nav.remainingStops.mapIndexed { i, st ->
-                PlanStop(Place("trip#$i", st.name, st.point), st.passThrough)
-            }),
-            follow = FollowMode.HEADING_UP,
+    /** A trip started, ended or updated elsewhere (e.g. addStop on Android Auto) keeps the phone trip UI synced. */
+    private fun tripSync(s: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState {
+        if (nav == null) return if (s.mapMode is MapMode.Trip) s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) else s
+        val existing = s.mapMode as? MapMode.Trip
+        val expectedStopCount = nav.remainingStops.size + nav.stopsDone
+        val needsStopsSync = existing == null || existing.stops.size - 1 != expectedStopCount
+        if (!needsStopsSync) return s
+        val doneStops = existing?.stops?.drop(1)?.take(nav.stopsDone).orEmpty().let { kept ->
+            if (kept.size == nav.stopsDone) kept else List(nav.stopsDone) { idx -> PlanStop(Place("done#$idx", "", nav.route.points.first())) }
+        }
+        val activeStops = nav.remainingStops.mapIndexed { i, st -> PlanStop(Place("trip#$i:${st.name}", st.name, st.point), st.passThrough) }
+        return s.copy(
+            mapMode = MapMode.Trip(listOf(PlanStop(null)) + doneStops + activeStops, hud = existing?.hud ?: false),
+            follow = if (existing == null) FollowMode.HEADING_UP else s.follow,
         )
-        nav == null && s.mapMode is MapMode.Trip -> s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW)
-        else -> s
     }
 
     fun toggleHud() = _state.update { s -> (s.mapMode as? MapMode.Trip)?.let { s.copy(mapMode = it.copy(hud = !it.hud)) } ?: s }

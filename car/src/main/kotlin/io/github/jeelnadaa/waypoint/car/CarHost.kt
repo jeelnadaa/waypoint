@@ -33,6 +33,7 @@ interface CarHost {
 
     /** Driving routes from the player's position to [destination]; throws when routing fails. */
     suspend fun routesTo(destination: Place): List<Route>
+    fun startTrip(route: Route, destination: Place, alternatives: List<Route> = emptyList()) = startTrip(route, destination)
     fun startTrip(route: Route, destination: Place)
     fun endTrip()
     fun toggleMute()
@@ -47,7 +48,13 @@ interface CarHostProvider {
     val carHost: CarHost
 }
 
-data class CarWorld(val id: String, val styleUri: String, val colors: MapOverlayColors, val lexicon: Lexicon) {
+data class CarWorld(
+    val id: String,
+    val styleUri: String,
+    val colors: MapOverlayColors,
+    val lexicon: Lexicon,
+    val trafficApiKey: String? = null,
+) {
     companion object {
         /** Until the world is read from settings: default words, no map yet. */
         val LOADING = CarWorld("", "", MapOverlayColors(0, 0, 0, 0, 0, null), Lexicon.DEFAULT)
@@ -61,4 +68,6 @@ data class CarTrip(
     val rerouting: Boolean,
     val arrived: Boolean,
     val alternatives: List<Route> = emptyList(),
+    val nextStopName: String? = null,
+    val hasNextStop: Boolean = false,
 )
