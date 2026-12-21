@@ -7,6 +7,7 @@ CI runs this before the emulator tests (the emulator has no internet): the same 
 """
 import hashlib
 import json
+import os
 import sys
 import urllib.request
 import zlib
@@ -32,6 +33,7 @@ def main(dest: str, region: str = "monaco") -> None:
     tar += gz.flush()
     if len(tar) != area["tarSize"] or hashlib.sha256(tar).hexdigest() != area["tarSha256"]:
         raise SystemExit("tiles do not match the catalog")
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
     with open(dest, "wb") as f:
         f.write(tar)
     print(f"{region}: {len(tar)} bytes of tiles (version {area['version']}) -> {dest}")
