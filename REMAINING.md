@@ -10,6 +10,9 @@ These need a real phone, a car, GitHub Actions, or the owner's accounts.
    - [ ] Review and merge `feat/remaining-features-and-fixes` to `main` (triggers CI emulator tests, pack publishing for 4 new themes + 6 Qwen3-TTS voices, and the new release APK)
    - [ ] Run `.github/workflows/search-index.yml` on GitHub to build and publish the India `WPSI1` offline search index to the `search` pre-release
 2. **Try it on a real phone and in the car** (nothing below has been checked outside JVM/Robolectric tests yet)
+   - [ ] Multi-stop trips: drag handles to reorder stops, check next-stop (solid line + hero ETA) vs overall (dashed continuation + overall summary) metrics, and mid-trip reroute after stop 1
+   - [ ] Shops & buildings: minimal shop names at z15+, house numbers at z16+, tap a shop/POI on the map to open `PlaceSheet` / add a stop
+   - [ ] Live traffic: paste a free TomTom API key in Settings → Traffic API key, toggle Live traffic on the map, verify colors match each of the 7 worlds and contrast stays readable
    - [ ] India offline routing + offline search in airplane mode
    - [ ] Surrounding map labels across zoom levels and Auto / Day / Night appearance switching
    - [ ] Live route switching (tapping an alternative route line / callout pill on the map, or the faster-route `Switch` banner)

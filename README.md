@@ -14,6 +14,9 @@ fog of war, XP and achievements, and Android Auto support.
   - Built in: **Sergeant** (Tactical Ops)
   - Downloadable packs: **Hustler** (Street City), **Outlaw** (Frontier), **Netrunner** (Neon Grid), **Builder** (Blockworld), **Arcade** (Retro 8-bit), **Sage** (Fantasy Realm)
   - Optional chatter lines on long quiet straights and speeding warnings
+- **Multi-stop planning with drag-and-drop & leg metrics:** add up to 8 stops, drag handles up/down to reorder (recalculates on drop), toggle pass-through, see the active leg to the next stop highlighted separately from remaining legs, plus both **next-stop** and **overall** time/distance/ETA during the trip
+- **Shops, buildings & tap-to-waypoint:** zoom-tiered minimal shop/cafe/pharmacy/fuel names and building house numbers across all 21 styles; tap any rendered shop/POI/building on the map to open its sheet or add a stop directly; offline search index also extracts named shops, amenities, and buildings
+- **Theme-matched live traffic (optional):** TomTom v4 vector flow overlay colored with each world's own `traffic.{free,moderate,heavy,severe}` palette. Toggle from the map or Settings and paste a free TomTom developer key locally in Settings (or `TOMTOM_TRAFFIC_KEY` in `local.properties` / CI env; never committed, zero fake traffic)
 - **Live route switching (Google-Maps-style):** alternative routes rendered live on the map with ETA delta callout pills; tap any route line or callout pill (or the faster-route banner) to switch during planning or active navigation, on both phone and Android Auto
 - **Speed limits & lane guidance:** pulled offline from on-device Valhalla (`trace_attributes`) with online fallback; red speed-limit sign, lane-guidance strip, and Android Auto step lanes
 - **Offline routing & offline search:** download region road graphs (Valhalla 3.9.2 on-device) and compact `WPSI1` place indexes per region in Settings → Offline maps
