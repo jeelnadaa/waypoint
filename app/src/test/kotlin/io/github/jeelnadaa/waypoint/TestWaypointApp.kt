@@ -17,6 +17,10 @@ class TestWaypointApp : WaypointApp() {
     /** Nothing listens there: the catalog fails fast, as if offline. */
     override fun packsUrl() = "http://127.0.0.1:9/packs.json"
     override fun routingUrl() = "http://127.0.0.1:9/routing.json"
+    override fun searchUrl() = "http://127.0.0.1:9/search.json"
+    override fun valhallaUrl() = "http://127.0.0.1:9"
+    var nowMs: Long? = null
+    override fun clock(): () -> Long = { nowMs ?: System.currentTimeMillis() }
 }
 
 /** Pixel 8: 1080 x 2400 px, ~412 x 915 dp. All UI tests and screenshots use this size. */

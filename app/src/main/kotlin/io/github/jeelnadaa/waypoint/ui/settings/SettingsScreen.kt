@@ -61,6 +61,20 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             trailing = chevron,
             onClick = { vm.setUnits(if (s?.units == Units.IMPERIAL) Units.METRIC else Units.IMPERIAL) },
         )
+        val appearance = s?.mapAppearance ?: io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO
+        WpListRow(
+            stringResource(R.string.map_appearance),
+            subtitle = stringResource(when (appearance) {
+                io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO -> R.string.appearance_auto
+                io.github.jeelnadaa.waypoint.core.data.MapAppearance.DAY -> R.string.appearance_day
+                io.github.jeelnadaa.waypoint.core.data.MapAppearance.NIGHT -> R.string.appearance_night
+            }),
+            trailing = chevron,
+            onClick = {
+                val entries = io.github.jeelnadaa.waypoint.core.data.MapAppearance.entries
+                vm.setMapAppearance(entries[(appearance.ordinal + 1) % entries.size])
+            },
+        )
 
         WpSectionHeader(stringResource(R.string.section_game))
         WpSwitchRow(stringResource(R.string.fog_on_map), s?.fogOnMap ?: false, vm::setFogOnMap, description = stringResource(R.string.fog_on_map_sub))

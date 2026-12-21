@@ -36,6 +36,10 @@ interface CarHost {
     fun startTrip(route: Route, destination: Place)
     fun endTrip()
     fun toggleMute()
+    /** Inserts an intermediate stop before the destination on the running trip. */
+    fun addStop(place: Place) = Unit
+    /** Switches to an alternative route live during active navigation. */
+    fun switchRoute(index: Int) = Unit
 }
 
 /** Implemented by the Application so the car service can find the host. */
@@ -56,4 +60,5 @@ data class CarTrip(
     val guidance: GuidanceState?,
     val rerouting: Boolean,
     val arrived: Boolean,
+    val alternatives: List<Route> = emptyList(),
 )

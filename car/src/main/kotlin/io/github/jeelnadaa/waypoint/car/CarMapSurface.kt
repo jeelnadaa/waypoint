@@ -118,8 +118,24 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     if (world.styleUri.isEmpty()) return
     val t = trip
     val routes = when {
-        t != null -> listOf(MapRoute(t.route.points, primary = true))
-        else -> preview.mapIndexed { i, r -> MapRoute(r.points, primary = i == 0) }.reversed() // primary drawn last, on top
+        t != null -> buildList {
+            add(MapRoute(t.route.points, primary = true, index = 0))
+            t.alternatives.forEachIndexed { idx, alt ->
+                val i = idx + 1
+                val delta = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(alt, t.route)
+                val pt = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutPoint(alt, listOf(t.route))
+                add(MapRoute(alt.points, primary = false, index = i, callout = delta, calloutPoint = pt,
+                    faster = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.isFaster(alt, t.route)))
+            }
+        }
+        else -> preview.mapIndexed { i, r ->
+            val ref = preview.first()
+            val callout = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutLabel(r, ref, isPrimary = i == 0)
+            val others = preview.filterIndexed { j, _ -> j != i }
+            val pt = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutPoint(r, others)
+            MapRoute(r.points, primary = i == 0, index = i, callout = callout, calloutPoint = pt,
+                faster = i != 0 && io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.isFaster(r, ref))
+        }.reversed() // primary drawn last, on top
     }
     val markers = buildList {
         val dest = t?.route?.points?.lastOrNull() ?: pin
@@ -140,6 +156,7 @@ private fun CarMap(host: CarHost, map: CarMapController) {
         onMapLongClick = {},
         onCameraIdle = {},
         onUserGesture = {},
+        onRouteClick = if (t != null) host::switchRoute else null,
         modifier = Modifier.fillMaxSize(),
     )
 }

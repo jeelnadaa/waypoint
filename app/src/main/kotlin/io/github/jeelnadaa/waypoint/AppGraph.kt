@@ -36,6 +36,9 @@ class AppGraph(
     private val app: Application,
     private val packsUrl: String = BuildConfig.PACKS_URL,
     private val routingUrl: String = BuildConfig.ROUTING_URL,
+    private val searchUrl: String = BuildConfig.SEARCH_URL,
+    private val valhallaUrl: String = BuildConfig.VALHALLA_URL,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -49,7 +52,17 @@ class AppGraph(
             .build()
     }
     val photon by lazy { PhotonClient(BuildConfig.PHOTON_URL, http) }
-    val valhalla by lazy { ValhallaClient(BuildConfig.VALHALLA_URL, http) }
+    val searchAreas: io.github.jeelnadaa.waypoint.core.search.SearchAreaManager by lazy {
+        io.github.jeelnadaa.waypoint.core.search.SearchAreaManager(
+            io.github.jeelnadaa.waypoint.core.search.SearchAreaCatalog(http, searchUrl),
+            io.github.jeelnadaa.waypoint.core.search.SearchAreaInstaller(http, File(app.filesDir, "search")),
+            appScope,
+        )
+    }
+    val hybridSearch by lazy {
+        io.github.jeelnadaa.waypoint.core.search.HybridSearch(photon) { searchAreas.state.value.installed }
+    }
+    val valhalla by lazy { ValhallaClient(valhallaUrl, http) }
 
     /** Offline routing regions (tiles from the repo's "routing" release, SPEC.md §7.2). */
     val routingAreas: io.github.jeelnadaa.waypoint.core.routing.RoutingAreaManager by lazy {
@@ -66,9 +79,13 @@ class AppGraph(
 
     /** Routes on the phone inside downloaded regions, online everywhere else. */
     val router: io.github.jeelnadaa.waypoint.core.routing.HybridRouter by lazy {
-        io.github.jeelnadaa.waypoint.core.routing.HybridRouter(valhalla, valhalla, { routingAreas.state.value.installed }) { area ->
-            io.github.jeelnadaa.waypoint.core.routing.OnDeviceRouter(app, area.tilesPath, area.area.id)
-        }
+        io.github.jeelnadaa.waypoint.core.routing.HybridRouter(
+            online = valhalla,
+            request = valhalla,
+            areas = { routingAreas.state.value.installed },
+            engineFor = { area -> io.github.jeelnadaa.waypoint.core.routing.OnDeviceRouter(app, area.tilesPath, area.area.id) },
+            onlineAttributes = valhalla,
+        )
     }
     private val packsDir get() = File(app.filesDir, "packs")
     val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE, File(packsDir, "themes")) }
@@ -102,7 +119,14 @@ class AppGraph(
     val game by lazy { io.github.jeelnadaa.waypoint.game.GameRecorder(File(app.filesDir, "game")) }
     val voicePlayer by lazy { VoicePlayer(app) }
     val navigation by lazy {
-        NavigationSession(appScope, router = { stops, mode, units -> router.route(stops, mode, units) }, say = { voicePlayer.say(it) }, game = game)
+        NavigationSession(
+            scope = appScope,
+            router = { stops, mode, units -> router.route(stops, mode, units) },
+            say = { voicePlayer.say(it) },
+            clock = clock,
+            game = game,
+            attributeLookup = { route -> router.attributes(route) },
+        )
     }
 
     /** Voice mute, shared by phone and car. */

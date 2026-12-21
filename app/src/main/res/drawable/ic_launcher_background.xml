@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep tactical green radial backdrop -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="50"
+                android:gradientRadius="68">
+                <item android:color="#FF193024" android:offset="0" />
+                <item android:color="#FF0E1A13" android:offset="0.62" />
+                <item android:color="#FF070C09" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Subtle concentric radar rings -->
+    <path
+        android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z"
+        android:strokeColor="#227FBF95"
+        android:strokeWidth="1" />
+    <path
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z"
+        android:strokeColor="#2D7FBF95"
+        android:strokeWidth="0.9" />
+    <!-- Faint cardinal crosshair lines -->
+    <path
+        android:pathData="M54,0 L54,16 M54,92 L54,108 M0,54 L16,54 M92,54 L108,54"
+        android:strokeColor="#1F7FBF95"
+        android:strokeWidth="1" />
+</vector>

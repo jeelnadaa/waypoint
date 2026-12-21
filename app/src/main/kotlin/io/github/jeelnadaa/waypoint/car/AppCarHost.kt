@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import io.github.jeelnadaa.waypoint.AppGraph
+import io.github.jeelnadaa.waypoint.core.data.MapAppearance
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
@@ -14,10 +15,12 @@ import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.themes.SunTimes
 import io.github.jeelnadaa.waypoint.navigation.NavState
 import io.github.jeelnadaa.waypoint.ui.PlayerChange
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -32,10 +35,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AppCarHost(private val app: Application, private val graph: AppGraph) : CarHost {
     private val scope = graph.appScope
 
-    override val world: StateFlow<CarWorld> = graph.settings.settings.map { it.themeId }.distinctUntilChanged()
-        .map { id -> graph.themes.byId(id).let { t -> CarWorld(t.id, t.styleUri, t.overlayColors(), t.lexicon) } }
-        .stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
-
     override val units: StateFlow<Units> = graph.settings.settings.map { it.units }
         .stateIn(scope, SharingStarted.Eagerly, Units.METRIC)
 
@@ -44,6 +43,19 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         if (locationAllowed()) emitAll(graph.player.states().distinctUntilChanged { a, b -> PlayerChange.insignificant(a, b) })
     }.map { s -> s.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, s.heading.heading, s.heading.coneWidthDeg) } }
         .stateIn(scope, SharingStarted.WhileSubscribed(3_000), null)
+
+    override val world: StateFlow<CarWorld> = combine(
+        graph.settings.settings.map { it.themeId to it.mapAppearance }.distinctUntilChanged(),
+        graph.packsChanged.map { Unit }.let { f -> flow { emit(Unit); emitAll(f) } },
+    ) { (id, appearance), _ ->
+        val t = graph.themes.byId(id)
+        val night = when (appearance) {
+            MapAppearance.DAY -> false
+            MapAppearance.NIGHT -> true
+            MapAppearance.AUTO -> SunTimes.isNight(System.currentTimeMillis(), player.value?.point)
+        }
+        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(), t.lexicon)
+    }.stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
 
     override val trip: StateFlow<CarTrip?> = graph.navigation.state.map { it?.toCar() }
         .stateIn(scope, SharingStarted.Eagerly, null)
@@ -54,9 +66,14 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
     override val muted: StateFlow<Boolean> = graph.muted
 
     override fun locationAllowed(): Boolean =
-        ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    override suspend fun search(query: String, near: GeoPoint?): List<Place> = graph.photon.search(query, near)
+    override suspend fun search(query: String, near: GeoPoint?): List<Place> {
+        val local = graph.places.searchLocal(graph.places.state.first(), query)
+        val result = graph.hybridSearch.search(query, near, onlineAllowed = true)
+        return (local + result.places).distinctBy { it.id }
+    }
 
     override suspend fun routesTo(destination: Place): List<Route> {
         val here = here() ?: error("No GPS position yet")
@@ -75,6 +92,28 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override fun toggleMute() = graph.setMuted(!graph.muted.value)
 
+    override fun addStop(place: Place) {
+        val nav = graph.navigation.state.value ?: return
+        scope.launch {
+            val here = here() ?: nav.route.points.firstOrNull() ?: return@launch
+            val updatedRemaining = buildList {
+                addAll(nav.remainingStops.dropLast(1))
+                add(RouteStop(place.point, place.name))
+                add(nav.remainingStops.last())
+            }
+            val routes = runCatching {
+                graph.router.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, units.value)
+            }.getOrNull() ?: return@launch
+            val newRoute = routes.firstOrNull() ?: return@launch
+            graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
+            graph.places.addRecent(place)
+        }
+    }
+
+    override fun switchRoute(index: Int) {
+        graph.navigation.switchRoute(index)
+    }
+
     private suspend fun here(): GeoPoint? = player.value?.point ?: withTimeoutOrNull(8_000) {
         graph.player.states().mapNotNull { it.fix?.point }.first()
     }
@@ -87,6 +126,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             guidance = guidance,
             rerouting = rerouting,
             arrived = guidance?.arrived == true || result != null,
+            alternatives = alternatives,
         )
     }
 }

@@ -85,8 +85,42 @@ class CarScreensTest {
     @Test fun muteButtonTogglesTheSharedMute() {
         host.trip.value = CarTrip(FakeCarHost.route(), "Saloon", FakeCarHost.guidance(), rerouting = false, arrived = false)
         val t = CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate
-        click(t.actionStrip!!.actions.first())
+        // Action 0 is Add Stop (search icon), Action 1 is Mute.
+        click(t.actionStrip!!.actions[1])
         assertThat(host.muted.value).isTrue()
+    }
+
+    @Test fun addStopSearchCallsHostAddStop() {
+        val screen = CarSearchScreen(car, host, map, forStop = true)
+        assertThat((screen.onGetTemplate() as SearchTemplate).searchHint.toString()).isEqualTo("Stop")
+        screen.search("saloon", debounceMs = 0)
+        idle()
+        val rows = (screen.onGetTemplate() as SearchTemplate).itemList!!.items.map { it as Row }
+        click(rows.first())
+        assertThat(host.addedStops).containsExactly(host.results.first())
+    }
+
+    @Test fun navigateIntentOpensPreviewForCoordsAndSearchForQuery() {
+        val session = WaypointCarSession(host)
+        val field = androidx.car.app.Session::class.java.getDeclaredField("mCarContext")
+        field.isAccessible = true
+        field.set(session, car)
+
+        val pointIntent = android.content.Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, android.net.Uri.parse("geo:0,0?q=28.61,77.21(India+Gate)"))
+        assertThat(session.navigateScreenFor(pointIntent)).isInstanceOf(CarRoutePreviewScreen::class.java)
+
+        val queryIntent = android.content.Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, android.net.Uri.parse("google.navigation:q=Saloon"))
+        assertThat(session.navigateScreenFor(queryIntent)).isInstanceOf(CarSearchScreen::class.java)
+    }
+
+    @Test fun stepIncludesLaneGuidanceWhenAvailable() {
+        val lanes = listOf(
+            io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.LEFT), active = true),
+            io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.THROUGH), active = false),
+        )
+        val step = CarTemplates.step(car, io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver(FakeCarHost.left, 200.0), lanes)
+        assertThat(step.lanes).hasSize(2)
+        assertThat(step.lanesImage).isNotNull()
     }
 
     @Test fun searchShowsResultsAndOpensARoutePreview() {

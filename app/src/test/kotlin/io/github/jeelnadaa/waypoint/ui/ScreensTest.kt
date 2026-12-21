@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,6 +14,7 @@ import com.google.common.truth.Truth.assertThat
 import io.github.jeelnadaa.waypoint.PIXEL_8
 import io.github.jeelnadaa.waypoint.TestWaypointApp
 import io.github.jeelnadaa.waypoint.core.designsystem.WaypointTheme
+import io.github.jeelnadaa.waypoint.core.designsystem.toTokens
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
@@ -20,6 +22,7 @@ import io.github.jeelnadaa.waypoint.ui.saved.SavedPlacesScreen
 import io.github.jeelnadaa.waypoint.ui.search.SearchScreen
 import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
 import io.github.jeelnadaa.waypoint.ui.settings.routingAreasSection
+import io.github.jeelnadaa.waypoint.ui.settings.searchAreasSection
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +106,8 @@ class ScreensTest {
         compose.onNodeWithText("Street City").assertIsDisplayed()
         compose.onNodeWithText("Metric").performClick()
         waitFor { vm.state.value.settings?.units == io.github.jeelnadaa.waypoint.core.model.Units.IMPERIAL }
+        compose.onNodeWithText("Auto (sunrise / sunset)").performClick()
+        waitFor { vm.state.value.settings?.mapAppearance == io.github.jeelnadaa.waypoint.core.data.MapAppearance.DAY }
         compose.onRoot().captureRoboImage("src/test/screenshots/settings_street.png")
     }
 
@@ -168,7 +173,9 @@ class ScreensTest {
         var installed: String? = null
         var removed: String? = null
         show(vm) {
-            androidx.compose.foundation.lazy.LazyColumn {
+            androidx.compose.foundation.lazy.LazyColumn(
+                androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface),
+            ) {
                 routingAreasSection(routing, { installed = it.area.id }, { removed = it }, {})
             }
         }
@@ -277,6 +284,164 @@ class ScreensTest {
         compose.onNodeWithText("+", substring = true).assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/arrival_tactical.png")
         vm.endTrip()
+    }
+
+    @Test fun tripShowsSpeedLimitLanesAndFasterRouteSwitcher() {
+        val vm = viewModel("tactical")
+        val km = 0.0089932
+        val a = GeoPoint(37.0, -122.0); val b = GeoPoint(37.0 + 2 * km, -122.0); val c = GeoPoint(37.0 + 2 * km, -122.0 - km)
+        val m = { type: Int, idx: Int, street: String -> io.github.jeelnadaa.waypoint.core.model.Maneuver(type, "", listOf(street), 0.0, 0.0, idx) }
+        val route = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, b, c), 3000.0, 600.0, listOf(m(1, 0, "Grand Blvd"), m(15, 1, "Harbor Ave"), m(4, 2, "")))),
+            3000.0, 600.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+            attributes = io.github.jeelnadaa.waypoint.core.model.RouteAttributes(
+                listOf(
+                    io.github.jeelnadaa.waypoint.core.model.EdgeAttribute(
+                        0, 2, speedLimitKmh = 60.0,
+                        lanes = listOf(
+                            io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.LEFT), active = true),
+                            io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.THROUGH), active = false),
+                            io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.RIGHT), active = false),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val fasterAlt = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, GeoPoint(37.01, -122.01), c), 2900.0, 420.0, listOf(m(1, 0, "Expressway"), m(4, 2, "")))),
+            2900.0, 420.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val stops = listOf(io.github.jeelnadaa.waypoint.core.model.RouteStop(a), io.github.jeelnadaa.waypoint.core.model.RouteStop(c, "Base"))
+        app.graph.navigation.start(route, stops, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE, io.github.jeelnadaa.waypoint.core.model.Units.METRIC,
+            io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(null, vm.state.value.tokens.lexicon, io.github.jeelnadaa.waypoint.core.model.Units.METRIC),
+            alternatives = listOf(fasterAlt))
+        app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 1.6 * km, -122.0), 5f, 0.0, 15.0, 0.0, 1))
+        waitFor { vm.state.value.nav?.guidance?.speedLimitKmh == 60.0 }
+        val trip = MapMode.Trip(listOf(PlanStop(null), PlanStop(Place("s", "Base", c))))
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithContentDescription("Speed limit 60").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Lane guidance").assertIsDisplayed()
+        compose.onNodeWithText("Faster route · 3 min faster").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/trip_lanes_speed_tactical.png")
+        compose.onNodeWithText("Switch").performClick()
+        waitFor { vm.state.value.nav?.route?.durationSeconds == 420.0 }
+        vm.endTrip()
+    }
+
+    @Test fun offlineSearchSectionShowsSizeAndActions() {
+        val vm = viewModel("tactical")
+        val sa = io.github.jeelnadaa.waypoint.core.search.SearchArea(
+            id = "india", name = "India", bbox = listOf(68.0, 6.5, 97.5, 35.7), version = 20261221,
+            file = "search-india-20261221.wpsi.gz", downloadSize = 9_500_000, downloadSha256 = "00",
+            indexSize = 28_000_000, indexSha256 = "00",
+        )
+        val state = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(
+            entries = listOf(io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry(sa, installedVersion = null)),
+        )
+        var installed: String? = null
+        show(vm) {
+            androidx.compose.foundation.lazy.LazyColumn(
+                androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface),
+            ) {
+                searchAreasSection(state, { installed = it.area.id }, {}, {})
+            }
+        }
+        compose.onNodeWithText("OFFLINE SEARCH").assertIsDisplayed()
+        compose.onNodeWithText("India").performClick()
+        assertThat(installed).isEqualTo("india")
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_search_tactical.png")
+    }
+
+    @Test fun plannerShowsRouteAlternativesAndEtaDeltas() {
+        val vm = viewModel("tactical")
+        val a = GeoPoint(37.0, -122.0); val b = GeoPoint(37.01, -122.01); val c = GeoPoint(37.02, -122.02)
+        val fastManeuver = io.github.jeelnadaa.waypoint.core.model.Maneuver(1, "", listOf("Expressway"), 6200.0, 600.0, 0)
+        val scenicManeuver = io.github.jeelnadaa.waypoint.core.model.Maneuver(1, "", listOf("Coast Rd"), 7800.0, 900.0, 0)
+        val fast = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, b, c), 6200.0, 600.0, listOf(fastManeuver))),
+            6200.0, 600.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        val scenic = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, GeoPoint(37.01, -122.02), c), 7800.0, 900.0, listOf(scenicManeuver))),
+            7800.0, 900.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        val mode = MapMode.Planning(
+            stops = listOf(PlanStop(null), PlanStop(Place("d", "Base", c))),
+            mode = io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+            routes = listOf(fast, scenic),
+            selected = 0,
+        )
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, mode, vm) }
+        compose.onNodeWithText("via Expressway · Fastest").assertIsDisplayed()
+        compose.onNodeWithText("via Coast Rd · +5 min").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/planner_deltas_tactical.png")
+    }
+
+    @Test fun hudShowsSpeedLimitAndHeatMeter() {
+        val vm = viewModel("tactical")
+        val km = 0.0089932
+        val a = GeoPoint(37.0, -122.0); val b = GeoPoint(37.0 + 2 * km, -122.0); val c = GeoPoint(37.0 + 2 * km, -122.0 - km)
+        val m = { type: Int, idx: Int, street: String -> io.github.jeelnadaa.waypoint.core.model.Maneuver(type, "", listOf(street), 0.0, 0.0, idx) }
+        val route = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, b, c), 3000.0, 300.0, listOf(m(1, 0, "Grand Blvd"), m(15, 1, "Harbor Ave"), m(4, 2, "")))),
+            3000.0, 300.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+            attributes = io.github.jeelnadaa.waypoint.core.model.RouteAttributes(
+                listOf(io.github.jeelnadaa.waypoint.core.model.EdgeAttribute(0, 2, speedLimitKmh = 60.0)),
+            ),
+        )
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val stops = listOf(io.github.jeelnadaa.waypoint.core.model.RouteStop(a), io.github.jeelnadaa.waypoint.core.model.RouteStop(c, "Base"))
+        app.graph.navigation.start(route, stops, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE, io.github.jeelnadaa.waypoint.core.model.Units.METRIC,
+            io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(null, vm.state.value.tokens.lexicon, io.github.jeelnadaa.waypoint.core.model.Units.METRIC))
+        // Sustained speeding > 5 km/h over 60 km/h raises the heat meter.
+        app.nowMs = 1_000L
+        try {
+            app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 0.5 * km, -122.0), 5f, 0.0, 23.0, 0.0, 1_000L))
+            app.nowMs = 6_500L
+            app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 0.6 * km, -122.0), 5f, 0.0, 23.0, 0.0, 6_500L))
+            waitFor { (vm.state.value.nav?.heatLevel ?: 0) > 0 }
+        } finally {
+            app.nowMs = null
+        }
+        val trip = MapMode.Trip(listOf(PlanStop(null), PlanStop(Place("s", "Base", c))), hud = true)
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithContentDescription("Speed limit 60").assertIsDisplayed()
+        compose.onNodeWithText("HEAT").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/hud_heat_tactical.png")
+        vm.endTrip()
+    }
+
+    @Test fun allDownloadableThemesLoadWithFontsAndTokens() {
+        val ctx = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val repo = io.github.jeelnadaa.waypoint.core.themes.ThemeRepository(
+            ctx.assets,
+            appVersion = 999,
+            downloaded = java.io.File("../packs/themes"),
+        )
+        val all = kotlinx.coroutines.runBlocking { repo.all() }
+        assertThat(all.map { it.id }).containsAtLeast("tactical", "street", "frontier", "neon", "blockworld", "retro", "fantasy")
+        all.forEach { pack ->
+            val tokens = pack.toTokens(ctx.assets)
+            assertThat(tokens.displayBold).isNotNull()
+            assertThat(pack.styleUriFor(night = true)).contains(".json")
+            assertThat(pack.styleUriFor(night = false)).contains(".json")
+        }
+    }
+
+    @Test fun launcherLogoRendersCleanly() {
+        val ctx = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val size = 256
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        val bg = androidx.core.content.ContextCompat.getDrawable(ctx, io.github.jeelnadaa.waypoint.R.drawable.ic_launcher_background)!!
+        val fg = androidx.core.content.ContextCompat.getDrawable(ctx, io.github.jeelnadaa.waypoint.R.drawable.ic_launcher_foreground)!!
+        bg.setBounds(0, 0, size, size); bg.draw(canvas)
+        fg.setBounds(0, 0, size, size); fg.draw(canvas)
+        val out = java.io.File("src/test/screenshots/logo_preview.png")
+        out.parentFile?.mkdirs()
+        out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        assertThat(out.length()).isGreaterThan(500L)
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() = onNode(androidx.compose.ui.test.isRoot())

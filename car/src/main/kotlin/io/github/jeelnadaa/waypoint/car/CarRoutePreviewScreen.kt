@@ -58,9 +58,12 @@ class CarRoutePreviewScreen(
                             R.string.car_route_summary,
                             Format.duration(route.durationSeconds), Format.distance(route.distanceMeters, units),
                         )
+                        val delta = if (i == 0) "" else io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(route, r.first())
+                        val via = route.viaStreets.firstOrNull()?.let { carContext.getString(R.string.car_via, it) }
+                        val sub = listOfNotNull(via, delta.takeIf { it.isNotEmpty() }).joinToString(" · ")
                         addItem(
                             Row.Builder().setTitle(summary).apply {
-                                route.viaStreets.firstOrNull()?.let { addText(carContext.getString(R.string.car_via, it)) }
+                                if (sub.isNotEmpty()) addText(sub)
                             }.addAction(CarTemplates.action(carContext, start) { start(i) })
                                 .setOnClickListener { start(i) }.build(),
                         )

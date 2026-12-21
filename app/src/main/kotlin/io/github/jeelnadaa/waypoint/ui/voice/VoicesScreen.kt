@@ -36,7 +36,7 @@ fun VoicesScreen(state: AppUiState, vm: MainViewModel) {
     val t = Wp.tokens
     val s = state.settings
     val follows = s?.voiceFollowsTheme ?: true
-    val activeId = if (follows) state.theme?.manifest?.defaultVoice else s?.voiceId
+    val activeId = if (follows) state.theme?.manifest?.defaultVoice else s.voiceId
     val activeExists = state.voices.any { it.id == activeId }
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
         WpTopBar(stringResource(R.string.voice), onBack = { vm.open(Screen.Settings) })

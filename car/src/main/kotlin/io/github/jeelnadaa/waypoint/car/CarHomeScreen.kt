@@ -85,6 +85,11 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
         builder.setActionStrip(
             ActionStrip.Builder()
                 .addAction(
+                    CarTemplates.iconAction(carContext, R.drawable.ic_car_search) {
+                        screenManager.push(CarSearchScreen(carContext, host, map, forStop = true))
+                    },
+                )
+                .addAction(
                     CarTemplates.iconAction(carContext, if (host.muted.value) R.drawable.ic_car_volume_off else R.drawable.ic_car_volume) {
                         host.toggleMute()
                     },
@@ -109,7 +114,7 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                 val next = g.next!!
                 builder.setNavigationInfo(
                     RoutingInfo.Builder()
-                        .setCurrentStep(CarTemplates.step(carContext, next), CarFormat.distance(next.distanceMeters, units))
+                        .setCurrentStep(CarTemplates.step(carContext, next, g.lanes), CarFormat.distance(next.distanceMeters, units))
                         .build(),
                 )
                 builder.setDestinationTravelEstimate(CarTemplates.estimate(g.distanceRemaining, g.secondsRemaining, units))

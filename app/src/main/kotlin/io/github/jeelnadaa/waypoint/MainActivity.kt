@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,19 @@ class MainActivity : ComponentActivity() {
         // Keep the splash only until the theme pack is loaded (a few ms), never for network.
         splash.setKeepOnScreenCondition { !viewModel.state.value.ready }
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleIntent(intent)
         setContent { WaypointRoot(viewModel) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            viewModel.handleGeoIntent(intent.dataString)
+        }
     }
 }

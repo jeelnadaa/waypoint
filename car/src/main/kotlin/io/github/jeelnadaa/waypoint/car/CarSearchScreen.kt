@@ -15,11 +15,21 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Type-to-search (the car's keyboard only works parked; the host handles that). Results open a route preview. */
-class CarSearchScreen(carContext: CarContext, private val host: CarHost, private val map: CarMapController) : Screen(carContext) {
+/** Type-to-search (the car's keyboard only works parked; the host handles that). Results open a route preview or add a stop. */
+class CarSearchScreen(
+    carContext: CarContext,
+    private val host: CarHost,
+    private val map: CarMapController,
+    private val forStop: Boolean = false,
+    private val initialQuery: String? = null,
+) : Screen(carContext) {
     private var results: List<Place>? = null
     private var loading = false
     private var job: Job? = null
+
+    init {
+        initialQuery?.takeIf { it.isNotBlank() }?.let { search(it, debounceMs = 0) }
+    }
 
     override fun onGetTemplate(): Template {
         val lex = host.world.value.lexicon
@@ -28,8 +38,9 @@ class CarSearchScreen(carContext: CarContext, private val host: CarHost, private
             override fun onSearchSubmitted(searchText: String) = search(searchText, debounceMs = 0)
         })
             .setHeaderAction(Action.BACK)
-            .setSearchHint(lex.one("search_hint"))
-            .setShowKeyboardByDefault(true)
+            .setSearchHint(if (forStop) lex.one("stop") else lex.one("search_hint"))
+            .setInitialSearchText(initialQuery.orEmpty())
+            .setShowKeyboardByDefault(initialQuery.isNullOrBlank())
             .apply { if (loading) setLoading(true) else setItemList(list()) }
             .build()
     }
@@ -45,7 +56,14 @@ class CarSearchScreen(carContext: CarContext, private val host: CarHost, private
                 ).joinToString(" · ")
                 addItem(
                     Row.Builder().setTitle(p.name).apply { if (detail.isNotEmpty()) addText(detail) }
-                        .setOnClickListener { screenManager.push(CarRoutePreviewScreen(carContext, host, map, p)) }
+                        .setOnClickListener {
+                            if (forStop) {
+                                host.addStop(p)
+                                screenManager.popToRoot()
+                            } else {
+                                screenManager.push(CarRoutePreviewScreen(carContext, host, map, p))
+                            }
+                        }
                         .build(),
                 )
             }

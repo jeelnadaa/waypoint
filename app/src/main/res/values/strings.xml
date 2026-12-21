@@ -164,4 +164,26 @@
     <string name="routing_ready">Ready offline · %1$s</string>
     <string name="routing_update">Newer map data · %1$s</string>
     <string name="routing_no_space">Not enough free space on the phone.</string>
+
+    <!-- Offline search -->
+    <string name="offline_search">Offline search</string>
+    <string name="offline_search_sub">Download a region\'s place index to search cities, suburbs, stations and landmarks without internet.</string>
+    <string name="search_offline_index_hint">Offline: showing your saved places and downloaded index.</string>
+
+    <!-- Map appearance (day/night) -->
+    <string name="map_appearance">Map appearance</string>
+    <string name="appearance_auto">Auto (sunrise / sunset)</string>
+    <string name="appearance_day">Day</string>
+    <string name="appearance_night">Night</string>
+
+    <!-- Live routes, speed limits, lane guidance & heat -->
+    <string name="route_switch_banner">Faster route · %1$s</string>
+    <string name="route_switch_action">Switch</string>
+    <plurals name="route_live_alt">
+        <item quantity="one">%1$d alternative route on map · tap a route line to switch</item>
+        <item quantity="other">%1$d alternative routes on map · tap a route line to switch</item>
+    </plurals>
+    <string name="speed_limit_cd">Speed limit %1$d</string>
+    <string name="heat_label">Heat</string>
+    <string name="lane_guidance_cd">Lane guidance</string>
 </resources>

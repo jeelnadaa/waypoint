@@ -36,6 +36,8 @@ class FakeCarHost : CarHost {
     var routes = listOf(route())
     var started: Pair<Route, Place>? = null
     var ended = 0
+    val addedStops = mutableListOf<Place>()
+    val switchedTo = mutableListOf<Int>()
     val searches = mutableListOf<String>()
 
     override fun locationAllowed() = locationOk
@@ -44,6 +46,8 @@ class FakeCarHost : CarHost {
     override fun startTrip(route: Route, destination: Place) { started = route to destination }
     override fun endTrip() { ended++ }
     override fun toggleMute() { muted.value = !muted.value }
+    override fun addStop(place: Place) { addedStops += place }
+    override fun switchRoute(index: Int) { switchedTo += index }
 
     companion object {
         val left = Maneuver(15, "Turn left onto Main Street.", listOf("Main Street"), 500.0, 60.0, 1)

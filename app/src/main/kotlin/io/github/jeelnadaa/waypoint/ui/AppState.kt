@@ -16,7 +16,7 @@ import io.github.jeelnadaa.waypoint.core.update.AvailableUpdate
 
 sealed interface Screen {
     data object Map : Screen
-    data class Search(val target: SearchTarget) : Screen
+    data class Search(val target: SearchTarget, val initialQuery: String = "") : Screen
     data object Saved : Screen
     data object Settings : Screen
     data object Offline : Screen
@@ -85,6 +85,10 @@ data class AppUiState(
     val packs: io.github.jeelnadaa.waypoint.core.packs.PacksState = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
     /** Regions for offline routing (SPEC.md §7.2). */
     val routingAreas: io.github.jeelnadaa.waypoint.core.routing.AreasState = io.github.jeelnadaa.waypoint.core.routing.AreasState(),
+    /** Regions for offline place search (`WPSI1`). */
+    val searchAreas: io.github.jeelnadaa.waypoint.core.search.SearchAreasState = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(),
+    /** Resolved day/night flag for map style variants. */
+    val mapIsNight: Boolean = true,
     val muted: Boolean = false,
     val progress: io.github.jeelnadaa.waypoint.feature.game.Progress = io.github.jeelnadaa.waypoint.feature.game.Progress(),
     val exploredCells: Int = 0,
