@@ -1,6 +1,8 @@
 # Waypoint — Full Feature & Google-Maps-Parity Audit Prompt
 
-Copy and paste the prompt below into a fresh AI agent session (with access to `d:\Working-Projects\maps`) to run a deep, honest, end-to-end audit covering **every** feature implemented so far — from Phase 1 core map through the latest multi-stop drag-and-drop, leg metrics, shop POIs, and theme-matched traffic updates — complete with suggested additions and concrete fixes for every feature.
+Copy and paste the prompt below into a fresh AI agent session (with access to `d:\Working-Projects\maps`) to run a deep, honest, end-to-end audit covering **every** feature implemented so far — from Phase 1 core map through the latest multi-stop drag-and-drop, leg metrics, shop POIs, theme-matched traffic, and 2026-12-22 parity fixes — complete with suggested additions and concrete fixes for every feature.
+
+> **Status note (2026-12-22):** Items marked **[FIXED on `feat/remaining-features-and-fixes`]** below were resolved and verified (185 Gradle tests, 32 Python pytest tests, `themegen --check`, lint, release APK 26.60 MB). Re-verify them rather than re-reporting them as open.
 
 ---
 
@@ -24,7 +26,7 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
   - Check `PlayerTracker` / `CompassSensor` display-rotation remapping, `GeomagneticField` declination, 7/10 km/h GPS-course hysteresis, circular smoothing across `359° → 0°`, deadband (`PlayerDeadband`), and lifecycle sensor unregistering when backgrounded.
   - Check `MapLibreMap.setPadding` deprecation and attribution margins on gesture-nav vs 3-button-nav phones.
 - **Suggested fixes to verify:**
-  - Ensure first GPS fix triggers `SunTimes` re-evaluation when `MapAppearance.AUTO` is active (not only when the setting changes).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Ensure first GPS fix triggers `SunTimes` re-evaluation when `MapAppearance.AUTO` is active (rounded to 0.5° on both phone `MainViewModel` and car `AppCarHost`).
   - Verify `mapView.onLowMemory()` / `onSaveInstanceState()` handling and prevent any leak when switching between `HomeScreen` and `WorldMapScreen`.
   - Audit `queryRenderedFeatures` hit-box scaling across high-DPI displays and tilted 45° heading-up cameras.
 - **Suggested additions:**
@@ -39,8 +41,8 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
   - Verify `TAPPABLE_LAYERS` in `WaypointMap` matches the exact generated layer IDs in `generate.py` (no silent ID drift!).
   - Check `onFeatureClick` behavior in `Browse`, `PlaceSelected`, `Planning`, and `Trip` modes.
 - **Suggested fixes to verify:**
-  - Add a unit test ensuring `TAPPABLE_LAYERS` IDs are a subset of the generated style layer IDs so future style edits cannot break tap-to-waypoint.
-  - Check duplicate labels when a shop matches BOTH `poi-mid` (`rank 11..25`) and `poi-shop` (`class == shop/cafe/...`); tighten filters so a single POI is never rendered twice with overlapping halos.
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Add a unit test ensuring `TAPPABLE_LAYERS` IDs are a subset of the generated style layer IDs (`TrafficConfig.TAPPABLE_LAYERS` checked in `ThemePacksTest`).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Check duplicate labels when a shop matches BOTH `poi-mid` (`rank 11..25`) and `poi-shop` (`class == shop/cafe/...`); `poi-shop`/`poi-shop-dot` now require `rank > 25` and `poi-minor` excludes those classes so layers are disjoint.
   - In `Planning` mode, verify whether tapping a shop directly should open a lightweight confirmation / `Add stop` sheet instead of immediately adding a stop on accidental mis-tap.
   - Check `PlaceSheet` reverse-geocoding: preserve the tapped shop's `name` and `category` while filling in the street address subtitle.
 - **Suggested additions:**
@@ -57,10 +59,10 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
   - Verify switching worlds or day/night variants re-colors live traffic immediately (check `activeTrafficKey` reset when `MapOverlays` is recreated on style reload!).
   - Verify zero fake/simulated traffic data is shown when no API key is configured.
 - **Suggested fixes to verify:**
-  - Check contrast of `traffic.free` against `roadMajor`/`highway` on **every** theme and variant (especially Tactical Ops green roads vs `#38E07A`, and Blockworld green land vs `#5CE65C` — add a casing or subtle stroke contrast bump if green-on-green vanishes!).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Check contrast of `traffic.free` against `roadMajor`/`highway` on **every** theme and variant (added dark `wp-traffic-casing` layer beneath `wp-traffic-flow`, opacity bumped to `0.88`).
   - Confirm TomTom `relative` flow tiles return `traffic_level` in `0.0..1.0` AND check `road_closure` / incident tiles support; handle HTTP 401/403/429 gracefully with a user-visible banner instead of silent blank overlays.
-  - Add a **traffic legend** (4 tiny color swatches matching the active world: Clear / Slow / Heavy / Jam) when traffic is toggled ON.
-  - Check Android Auto (`CarMapSurface`): pass `trafficApiKey` to the car map too so drivers see live traffic in the car.
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Add a **traffic legend** (4 tiny color swatches matching the active world: Clear / Slow / Heavy / Jam) when traffic is toggled ON with a key configured (`TrafficLegendPill` in `BrowseOverlay`).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Check Android Auto (`CarMapSurface`): `trafficApiKey` is now exposed on `CarWorld` and passed into `WaypointMap`.
   - Consider masking/hiding traffic lines below the primary route line cleanly (or rendering traffic *along* the primary route line with a subtle casing so congestion along your path stands out like Google Maps).
 - **Suggested additions:**
   - Optional TomTom **Traffic Incidents** vector tile layer (closures, accidents, roadworks markers in theme colors).
@@ -75,11 +77,11 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
   - Verify `SearchScreen` cancels stale search coroutines on rapid typing, debounces online Photon calls, and handles offline fallback seamlessly.
 - **Suggested fixes to verify:**
   - Measure India index size after adding `shop=*`, `amenity=*`, and named `building=*` ways (watch download size and disk footprint; add `--max-rank` or tier pruning / category filter if index blows past ~150 MB).
-  - Add category pills / subtitle badges (Shop, Cafe, Hospital, Fuel, Mall, Building, Street) in search results and support searching `"near me"` categories (e.g. `"petrol"`, `"pharmacy"`, `"cafe"`, `"atm"`) offline by category matching, not only name prefix!
-  - Fix `build_index.py` `way()` to skip buildings without meaningful names (e.g. `"yes"`, `"house"`, single-char names) and avoid duplicate node+way entries for the same shop (tighten dedup key radius/tolerance).
+  - Add category pills / subtitle badges (Shop, Cafe, Hospital, Fuel, Mall, Building, Street) in search results and support searching `"near me"` categories (e.g. `"petrol"`, `"pharmacy"`, `"cafe"`, `"atm"`) offline across buckets (**[PARTIAL]** single-word category matching within the 2-char prefix bucket + `MAX_SCAN_LINES = 8_000` cap are implemented; full cross-bucket lookup needs `WPSI2`).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Fix `build_index.py` to skip junk names (`yes`, `no`, `building`, `house`, `shop`, `unknown`) and tighten dedup grid from `lat * 200` (~550 m) to `lat * 2000` (~55 m).
   - Ensure `OfflinePlaceIndex` supports fuzzy / typo tolerance (edit distance 1 on short queries) and substring matching on second word (e.g., `"Apollo"` matching `"Dr. Reddy's Apollo Clinic"`).
 - **Suggested additions:**
-  - Quick category shortcut buttons on `SearchScreen` (Fuel, Food, Groceries, Pharmacy, Parking, ATM).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Quick category shortcut buttons on `SearchScreen` (`Fuel`, `Cafe`, `Restaurant`, `Pharmacy`, `ATM`, `Parking`).
   - Search-along-route ("Add a shop/fuel stop on my way") during active navigation and planning.
   - `WPSI2` binary/indexed format with category index if `WPSI1` text scanning grows slow with shops + buildings.
 
@@ -110,10 +112,10 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
 - **Suggested fixes to verify:**
   - Confirm `stopsReached.clear()` in `GuidanceEngine.replaceRoute(...)` prevents skipping stops after a mid-trip reroute (regression test added in `GuidanceEngineTest`).
   - Use a wall-clock `clock` or live-updating ticker for arrival wall-clock time (`arriveNext`, `arriveFinal`) when stopped at a red light (currently recomputes only on state change).
-  - Pass `nextStop` vs `overall` metrics to the **navigation notification** (`NavigationService`) and **Android Auto** (`CarHomeScreen` / `NavigationManager.updateTrip`)!
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Pass `nextStop` vs `overall` metrics to the **navigation notification** (`NavigationService` `nav_notif_multistop`) and **Android Auto** (`CarHomeScreen` next-stop `TravelEstimate` + `CarMapSurface` future-leg split).
 - **Suggested additions:**
   - Show a clickable ETA pill right on each intermediate stop pin on the map (e.g., `"Stop 1 · 6 min"`).
-  - Support skipping/removing the next stop mid-trip and adding a stop mid-trip from the phone `TripOverlay` (parity with Android Auto).
+  - Support skipping/removing the next stop mid-trip and (**[FIXED]**) adding a stop mid-trip from the phone `TripOverlay` (`+` button, synced with Android Auto via `tripSync`).
   - Optional ETA share ("Share live ETA / route").
 
 ### 7. Live Google-Maps-Style Route Switching (`RouteAlternatives`, `MapOverlays`, `MarkerBitmaps`, `NavigationSession`, `PlannerOverlay`, `TripOverlay`)
@@ -155,7 +157,7 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
 - **Suggested fixes to verify:**
   - Run a human blind-listen check of `sergeant`, `hustler`, `outlaw`, `netrunner`, `builder`, `arcade`, `sage` (and re-run `--only` for any line that sounds clipped/slow, especially `sage` `"Rightward"` and `outlaw` 4.6–4.8 s clips).
   - Add explicit `preview.ogg` / voice sample clip selection in `VoicesScreen` (confirm tapping play plays a crisp representative line, not an arbitrary distance clip).
-  - Verify `VoicePacksTest` also checks no stray `.wav` or `.partial` files exist inside `assets/voices` or `packs/voices`.
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Verify `VoicePacksTest` also checks no stray non-`.ogg` files or `.partial` dirs exist inside `assets/voices` or `packs/voices` (`packsContainOnlyCleanOggClips`).
 - **Suggested additions:**
   - Theme-specific subtle UI sound effects (`ui_click.ogg`, `objective_complete.ogg`, `reroute.ogg`, `stop_reached.ogg`).
   - Custom player arrow shapes per theme (e.g., voxel cube arrow for Blockworld, pixel ship for Retro, brass compass arrow for Frontier/Fantasy).
@@ -164,7 +166,7 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
 ### 10. Offline Routing & Offline Maps (`:core:routing`, `:core:map`, `OfflineMapsScreen`, `tools/routing`)
 - **Audit checks:**
   - Verify `RoutingAreaInstaller` closes `VerifiedParts` in `finally`, verifies per-part and unpacked-tar SHA-256, checks free space, and swaps atomically.
-  - Check `HybridRouter` bounding-box matching, on-device error fallback to online, and Valhalla version check test (`tools/routing/tests`).
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Check `HybridRouter` bounding-box matching (now checks first, midpoint, and last points in `attributes(route)`), on-device error fallback to online, and Valhalla version check test (`tools/routing/tests`).
   - Check MapLibre ambient cache size cap (250 MB) and offline tile download UX (estimate, progress, cancel, delete, error states).
 - **Suggested fixes to verify:**
   - Add explicit "Offline-only mode" toggle so users on metered connections can guarantee zero mobile-data map/route/traffic calls.
@@ -180,8 +182,8 @@ Your job is to audit **every feature listed below**, inspect the actual code & t
   - Verify `GeoUriParser` covers `geo:lat,lon`, `geo:lat,lon?q=...`, `geo:0,0?q=...`, `google.navigation:q=...`, URL-encoded labels, negative coordinates, and rejects invalid/out-of-range coordinates.
   - Verify `AppCarHost` shares trip, mute, world, day/night state, offline search, and traffic cleanly with the phone app.
 - **Suggested fixes to verify:**
-  - Pass `nextStop` vs `overall` metrics to `CarHomeScreen` / `NavigationManager.updateTrip` on multi-stop trips!
-  - Pass `trafficApiKey` to `CarMapSurface` when live traffic is enabled!
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Pass `nextStop` vs `overall` metrics to `CarHomeScreen` (next-stop `TravelEstimate` + future-leg split in `CarMapSurface`) and forward preview `alternatives` into `startTrip`!
+  - **[FIXED on `feat/remaining-features-and-fixes`]** Pass `trafficApiKey` to `CarMapSurface` when live traffic is enabled!
   - Verify `CarMapSurface` handles `onFeatureClick` safely (or intentionally disables it while driving).
   - Test on the Android Auto Desktop Head Unit (DHU) — document real visual checks (map padding, font scale, day/night contrast, rotary/touchpad pan, lane icons).
 - **Suggested additions:**

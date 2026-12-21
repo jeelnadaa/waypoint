@@ -14,15 +14,15 @@ fog of war, XP and achievements, and Android Auto support.
   - Built in: **Sergeant** (Tactical Ops)
   - Downloadable packs: **Hustler** (Street City), **Outlaw** (Frontier), **Netrunner** (Neon Grid), **Builder** (Blockworld), **Arcade** (Retro 8-bit), **Sage** (Fantasy Realm)
   - Optional chatter lines on long quiet straights and speeding warnings
-- **Multi-stop planning with drag-and-drop & leg metrics:** add up to 8 stops, drag handles up/down to reorder (recalculates on drop), toggle pass-through, see the active leg to the next stop highlighted separately from remaining legs, plus both **next-stop** and **overall** time/distance/ETA during the trip
-- **Shops, buildings & tap-to-waypoint:** zoom-tiered minimal shop/cafe/pharmacy/fuel names and building house numbers across all 21 styles; tap any rendered shop/POI/building on the map to open its sheet or add a stop directly; offline search index also extracts named shops, amenities, and buildings
-- **Theme-matched live traffic (optional):** TomTom v4 vector flow overlay colored with each world's own `traffic.{free,moderate,heavy,severe}` palette. Toggle from the map or Settings and paste a free TomTom developer key locally in Settings (or `TOMTOM_TRAFFIC_KEY` in `local.properties` / CI env; never committed, zero fake traffic)
+- **Multi-stop planning with drag-and-drop, mid-trip stops & leg metrics:** add up to 8 stops, drag handles up/down to reorder (recalculates on drop), add another stop mid-trip with the `+` button (synced between phone and Android Auto), toggle pass-through, see the active leg to the next stop highlighted separately from remaining legs, plus both **next-stop** and **overall** time/distance/ETA during the trip and in the foreground notification
+- **Shops, buildings & tap-to-waypoint:** zoom-tiered minimal shop/cafe/pharmacy/fuel names (disjoint POI layers, no duplicate labels) and building house numbers across all 21 styles; tap any rendered shop/POI/building on the map to open its sheet or add a stop directly; search includes 1-tap quick category buttons (`Fuel`, `Cafe`, `Restaurant`, `Pharmacy`, `ATM`, `Parking`) and the offline index extracts named shops, amenities, and buildings (filtering junk names)
+- **Theme-matched live traffic (optional):** TomTom v4 vector flow overlay rendered with a dark casing for contrast on green worlds, colored with each world's own `traffic.{free,moderate,heavy,severe}` palette, plus a compact 4-swatch legend (`Clear`, `Slow`, `Heavy`, `Jam`) when active. Toggle from the map or Settings and paste a free TomTom developer key locally in Settings (or `TOMTOM_TRAFFIC_KEY` in `local.properties` / CI env; never committed, zero fake traffic); synced to Android Auto too
 - **Live route switching (Google-Maps-style):** alternative routes rendered live on the map with ETA delta callout pills; tap any route line or callout pill (or the faster-route banner) to switch during planning or active navigation, on both phone and Android Auto
 - **Speed limits & lane guidance:** pulled offline from on-device Valhalla (`trace_attributes`) with online fallback; red speed-limit sign, lane-guidance strip, and Android Auto step lanes
 - **Offline routing & offline search:** download region road graphs (Valhalla 3.9.2 on-device) and compact `WPSI1` place indexes per region in Settings → Offline maps
 - **Wording follows the theme:** saved places become Waypoints, Hideouts, Nodes, Spawn Points, Save Points or Waystones; arrival titles and voice scripts adapt automatically via the theme `lexicon`
 - **Game layer:** fog of war, XP and levels, achievements (including **Clean record** for obeying posted speed limits), multi-stop mission checklist, and **Heat meter** (0–5)
-- **Android Auto & deep links:** themed MapLibre map on the car screen, pan/zoom/recenter, search, add-stop during a trip, saved places, route preview with ETA deltas, live route switching, lane guidance, voice through car speakers, `geo:` / `google.navigation:` links on the phone, and `ACTION_NAVIGATE` intents on Auto
+- **Android Auto & deep links:** themed MapLibre map on the car screen with live traffic, multi-stop leg splitting and next-stop travel estimates, pan/zoom/recenter, search, add-stop during a trip (synced back to phone), saved places, route preview with ETA deltas forwarding alternatives into the trip, live route switching, lane guidance, voice through car speakers, `geo:` / `google.navigation:` links on the phone, and `ACTION_NAVIGATE` intents on Auto
 - **Auto-update from GitHub Releases** (SHA-256 verified, never interrupts active navigation)
 - **Drop-in packs:** extra themes and voices download inside the app (World picker → More worlds, Voices → More voices), SHA-256 and schema checked before installing
 
@@ -72,6 +72,7 @@ tools/search   build_index.py: builds WPSI1 offline search indexes (.github/work
 tools/routing  regions.json + build_region.py: offline routing tiles (.github/workflows/routing-tiles.yml)
 tools/packs    builds reproducible pack zips and packs.json
 tools/themegen generates zoom-tiered day/night MapLibre styles for all 7 themes
+AUDIT_PROMPT.md  feature-by-feature audit prompt for future review passes
 DESIGN.md      visual design summary and link to the design canvas
 PROGRESS.md    current status, next steps, decisions
 REMAINING.md   short list of what is left
