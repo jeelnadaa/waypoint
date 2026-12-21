@@ -2074,6 +2074,30 @@
      "text": "Back on track."
     }
    ]
+  },
+  "speeding": {
+   "now": [
+    {
+     "file": "clips/speeding_now_a.ogg",
+     "text": "Whoa, easy on the gas."
+    },
+    {
+     "file": "clips/speeding_now_b.ogg",
+     "text": "Slow it down a notch, we good."
+    }
+   ]
+  },
+  "chatter": {
+   "now": [
+    {
+     "file": "clips/chatter_now_a.ogg",
+     "text": "Smooth sailing from here."
+    },
+    {
+     "file": "clips/chatter_now_b.ogg",
+     "text": "Nice open road. Take it easy."
+    }
+   ]
   }
  }
 }

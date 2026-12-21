@@ -1,6 +1,7 @@
 """Automatic quality checks and post-processing for generated takes (SPEC.md §6.3 steps 5 and 7)."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -137,10 +138,16 @@ class Checker:
             problems.append("clipping")
         transcript, wer = None, 0.0
         if self.asr is not None:
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-                sf.write(f.name, a.samples, a.rate)
-                segments, _ = self.asr.transcribe(f.name, language="en", beam_size=3)
+            tmp_path = None
+            try:
+                with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+                    tmp_path = f.name
+                    sf.write(tmp_path, a.samples, a.rate)
+                segments, _ = self.asr.transcribe(tmp_path, language="en", beam_size=3)
                 transcript = " ".join(s.text for s in segments).strip()
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
             wer = word_error_rate(text, transcript)
             # Short lines may miss one word (often a dialect word such as "changin'"); longer ones 15%.
             allowed = max(1, round(0.15 * len(_words(text)))) / max(1, len(_words(text)))
@@ -156,14 +163,20 @@ def encode_ogg(a: Audio, dest: str, fx: str = "") -> None:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         raise RuntimeError("ffmpeg not found on PATH")
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-        sf.write(f.name, a.samples, a.rate)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            tmp_path = f.name
+            sf.write(tmp_path, a.samples, a.rate)
         af = ["aresample=48000"] + ([fx] if fx else [])
         subprocess.run(
-            [ffmpeg, "-y", "-loglevel", "error", "-i", f.name, "-af", ",".join(af), "-ac", "1",
+            [ffmpeg, "-y", "-loglevel", "error", "-i", tmp_path, "-af", ",".join(af), "-ac", "1",
              "-c:a", "libopus", "-b:a", "32k", "-application", "voip", dest],
             check=True,
         )
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 THEME_FX = {

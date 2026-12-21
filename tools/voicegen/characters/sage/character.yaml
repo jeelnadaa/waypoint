@@ -1,0 +1,82 @@
+id: sage
+name: Sage
+theme: fantasy
+description: Fantasy Realm · dramatic wizard narrator
+personality: Warm, theatrical elder storyteller guiding a noble traveler across kingdoms, speaking with rich cadence and gentle gravitas.
+fx: room
+speed: 0.94
+voices:
+  kokoro: bm_fable
+  qwen3: voices/reference/sage_qwen3.wav
+  qwen3_custom: "ryan|A warm, resonant, theatrical older British male wizard storyteller with wise calm cadence, gentle gravitas, and clear diction."
+design_prompt: "A warm, resonant, theatrical older British male storyteller voice with deep gentle gravitas, wise calm cadence, subtle dramatic flair, clear articulation, like a fantasy narrator by a hearth."
+design_sample: "The parchment unfurls, traveler. Follow the lantern road beyond the ridge, and the realm shall open before you."
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
+distance_words:
+  100m: one hundred metres
+lines:
+  depart:
+    style: dramatic
+    now: ["{lex:start_navigation}, traveler.", "The map opens. {lex:start_navigation}."]
+  continue:
+    at: ["Journey onward for {dist}."]
+  turn_left:
+    style: calm
+    at: ["{Dist}. Turn left along the road.", "Leftward lies your path in {dist}."]
+    now: ["Turn left here.", "To the left, traveler."]
+  turn_right:
+    style: calm
+    at: ["{Dist}. Turn right along the road.", "Rightward lies your path in {dist}."]
+    now: ["Turn right here.", "To the right, traveler."]
+  slight_left:
+    at: ["{Dist}. Veering gently left."]
+    now: ["Bear left."]
+  slight_right:
+    at: ["{Dist}. Veering gently right."]
+    now: ["Bear right."]
+  sharp_left:
+    at: ["{Dist}. A sharp turn to the left."]
+    now: ["Hard left, take care!"]
+  sharp_right:
+    at: ["{Dist}. A sharp turn to the right."]
+    now: ["Hard right, take care!"]
+  uturn:
+    at: ["{Dist}. Turn back the way you came."]
+    now: ["Turn about now."]
+  keep_left:
+    at: ["{Dist}. Keep to the left path."]
+    now: ["Keep left."]
+  keep_right:
+    at: ["{Dist}. Keep to the right path."]
+    now: ["Keep right."]
+  exit_left:
+    at: ["{Dist}. Depart by the left road."]
+    now: ["Take the left turning."]
+  exit_right:
+    at: ["{Dist}. Depart by the right road."]
+    now: ["Take the right turning."]
+  merge:
+    now: ["Join the main road ahead."]
+  roundabout:
+    at: ["{Dist}. The stone ring awaits."]
+    now: ["Enter the ring."]
+  arrive_soon:
+    now: ["{lex:destination} draws near."]
+  arrive:
+    style: dramatic
+    now: ["{lex:arrived}. Well traveled.", "{lex:arrived}. Rest easy."]
+  arrive_stop:
+    now: ["{lex:stop} reached. Onward when ready."]
+  reroute:
+    now: ["Fear not. {lex:rerouting}.", "A winding detour. {lex:rerouting}."]
+  back_on_route:
+    now: ["Once more on the true road."]
+  speeding:
+    style: firm
+    now: ["Steady your pace, traveler.", "Slow your steeds. You hasten too swiftly."]
+  chatter:
+    style: calm
+    now: ["Calm skies and open road ahead.", "Travel softly. No turn draws near."]

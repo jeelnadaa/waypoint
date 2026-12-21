@@ -7,9 +7,15 @@ fx: room
 speed: 0.92
 voices:
   kokoro: bm_george
-  chatterbox: voices/reference/outlaw.wav
+  qwen3: voices/reference/outlaw_qwen3.wav
+  qwen3_custom: "uncle_fu|A weathered, raspy older male frontier storyteller with dry warm humor, gravelly texture, and steady rustic cadence."
+  chatterbox: voices/reference/outlaw_qwen3.wav
+design_prompt: "A weathered, raspy older male frontier storyteller voice, deep and unhurried, dry warm humor, gravelly texture, clear English with a faint rustic western drawl."
+design_sample: "Well now, saddle up partner. It's a long trail ahead, so keep your eyes on the fork."
 licenses:
   kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
   chatterbox: MIT (Chatterbox)
 lines:
   depart:
@@ -66,3 +72,9 @@ lines:
     now: ["Lost the trail. {lex:rerouting}.", "Wrong turn, partner. {lex:rerouting}."]
   back_on_route:
     now: ["Back on the trail."]
+  speeding:
+    style: firm
+    now: ["Easy there, partner. Pull back.", "Too fast for this trail."]
+  chatter:
+    style: calm
+    now: ["Long quiet trail ahead.", "Steady ride, partner."]

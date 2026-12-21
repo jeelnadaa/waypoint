@@ -10,6 +10,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 THEMES = ROOT / "app" / "src" / "main" / "assets" / "themes"
+PACK_THEMES = ROOT / "packs" / "themes"
 
 # Distance buckets, identical to DistanceBuckets.kt (core/nav).
 METRIC = ["50m", "100m", "200m", "300m", "500m", "800m", "1km", "1.5km", "2km", "3km", "5km"]
@@ -19,6 +20,7 @@ EVENTS = {
     "depart", "continue", "turn_left", "turn_right", "slight_left", "slight_right", "sharp_left", "sharp_right",
     "uturn", "keep_left", "keep_right", "ramp_left", "ramp_right", "exit_left", "exit_right", "merge",
     "roundabout", "ferry", "arrive_soon", "arrive", "arrive_stop", "reroute", "back_on_route",
+    "speeding", "chatter",
 }
 # Plain spoken distances; a character may override any of them in its script.
 DEFAULT_DISTANCE_WORDS = {
@@ -55,8 +57,12 @@ def load_character(char_dir: pathlib.Path) -> dict:
 
 
 def theme_lexicon(theme_id: str) -> dict:
-    manifest = json.loads((THEMES / theme_id / "theme.json").read_text(encoding="utf-8"))
-    return manifest.get("lexicon", {})
+    for root in (THEMES, PACK_THEMES):
+        candidate = root / theme_id / "theme.json"
+        if candidate.is_file():
+            manifest = json.loads(candidate.read_text(encoding="utf-8"))
+            return manifest.get("lexicon", {})
+    raise FileNotFoundError(f"theme '{theme_id}' not found in assets/themes or packs/themes")
 
 
 def lex_word(lexicon: dict, key: str) -> str:

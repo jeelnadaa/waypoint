@@ -1,0 +1,82 @@
+id: netrunner
+name: Netrunner
+theme: neon
+description: Neon Grid · calm, slightly glitchy AI
+personality: Cool, synthetic calm with razor-sharp precision and faint digital poise. Never flustered; treats traffic like network latency.
+fx: radio
+speed: 1.0
+voices:
+  kokoro: af_heart
+  qwen3: voices/reference/netrunner_qwen3.wav
+  qwen3_custom: "serena|A cool, sleek, slightly detached female AI navigator with silky clarity, calm futuristic precision, and crisp articulation."
+design_prompt: "A cool, sleek, slightly detached female AI navigator voice with silky mid-range clarity, calm futuristic precision, minimal emotion, crisp articulation, and effortless poise."
+design_sample: "Grid link active. Optimal path compiled. Stay on the vector and keep your focus."
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
+distance_words:
+  100m: one hundred metres
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}. Signal locked.", "Vector compiled. {lex:start_navigation}."]
+  continue:
+    at: ["Hold vector for {dist}."]
+  turn_left:
+    style: calm
+    at: ["{Dist}. Shift left.", "Left branch in {dist}."]
+    now: ["Shift left now.", "Left vector."]
+  turn_right:
+    style: calm
+    at: ["{Dist}. Shift right.", "Right branch in {dist}."]
+    now: ["Shift right now.", "Right vector."]
+  slight_left:
+    at: ["{Dist}. Angle left."]
+    now: ["Angle left."]
+  slight_right:
+    at: ["{Dist}. Angle right."]
+    now: ["Angle right."]
+  sharp_left:
+    at: ["{Dist}. Hard shift left."]
+    now: ["Hard left now."]
+  sharp_right:
+    at: ["{Dist}. Hard shift right."]
+    now: ["Hard right now."]
+  uturn:
+    at: ["{Dist}. Reverse vector."]
+    now: ["Reverse vector now."]
+  keep_left:
+    at: ["{Dist}. Hold left lane."]
+    now: ["Hold left."]
+  keep_right:
+    at: ["{Dist}. Hold right lane."]
+    now: ["Hold right."]
+  exit_left:
+    at: ["{Dist}. Off-ramp on the left."]
+    now: ["Exit left now."]
+  exit_right:
+    at: ["{Dist}. Off-ramp on the right."]
+    now: ["Exit right now."]
+  merge:
+    now: ["Merge into stream."]
+  roundabout:
+    at: ["{Dist}. Traffic loop ahead."]
+    now: ["Enter the loop."]
+  arrive_soon:
+    now: ["{lex:destination} within three hundred metres."]
+  arrive:
+    style: calm
+    now: ["{lex:arrived}. Session complete.", "{lex:arrived}. Standing by."]
+  arrive_stop:
+    now: ["{lex:stop} synced. Ready when you are."]
+  reroute:
+    now: ["Signal drift. {lex:rerouting}.", "Path severed. {lex:rerouting}."]
+  back_on_route:
+    now: ["Link restored."]
+  speeding:
+    style: firm
+    now: ["Velocity above threshold. Reduce speed.", "Over limit. Decelerate."]
+  chatter:
+    style: calm
+    now: ["Zero interference. Cruising.", "Grid clear ahead."]

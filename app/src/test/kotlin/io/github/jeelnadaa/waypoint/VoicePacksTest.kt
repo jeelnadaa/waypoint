@@ -35,7 +35,7 @@ class VoicePacksTest {
     @Test fun everyThemeDefaultVoiceExistsOnceGenerated() {
         // A world may name a voice that is not generated yet: the phone voice covers it (SPEC.md §4 Phase 2).
         val names = packs.map { it.name }.toSet()
-        File("src/main/assets/themes").listFiles { f -> f.isDirectory }.orEmpty().forEach { dir ->
+        (dirs("src/main/assets/themes") + dirs("../packs/themes")).forEach { dir ->
             val voice = Regex("\"defaultVoice\"\\s*:\\s*\"([a-z0-9-]+)\"").find(File(dir, "theme.json").readText())?.groupValues?.get(1)
             if (voice != null && voice in names) {
                 val found = File("src/main/assets/voices/$voice/voice.json").isFile || File("../packs/voices/$voice/voice.json").isFile

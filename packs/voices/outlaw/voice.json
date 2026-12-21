@@ -2074,6 +2074,30 @@
      "text": "Back on the trail."
     }
    ]
+  },
+  "speeding": {
+   "now": [
+    {
+     "file": "clips/speeding_now_a.ogg",
+     "text": "Easy there, partner. Pull back."
+    },
+    {
+     "file": "clips/speeding_now_b.ogg",
+     "text": "Too fast for this trail."
+    }
+   ]
+  },
+  "chatter": {
+   "now": [
+    {
+     "file": "clips/chatter_now_a.ogg",
+     "text": "Long quiet trail ahead."
+    },
+    {
+     "file": "clips/chatter_now_b.ogg",
+     "text": "Steady ride, partner."
+    }
+   ]
   }
  }
 }

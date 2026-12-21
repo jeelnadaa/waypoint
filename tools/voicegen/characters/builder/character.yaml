@@ -1,0 +1,82 @@
+id: builder
+name: Builder
+theme: blockworld
+description: Blockworld · cheerful, goofy builder
+personality: Upbeat, sunny, slightly goofy explorer who treats roads like freshly laid blocks and every turn like a mini adventure.
+fx: room
+speed: 1.03
+voices:
+  kokoro: am_puck
+  qwen3: voices/reference/builder_qwen3.wav
+  qwen3_custom: "dylan|A cheerful, energetic, friendly young male craftsperson with bright warm tone and upbeat playful enthusiasm."
+design_prompt: "A cheerful, energetic, friendly male voice in his twenties with bright warm tone, upbeat playful enthusiasm, crisp clear English, sounding like a goofy optimistic craftsperson."
+design_sample: "Oh nice, the path is all laid out! Grab your gear and let's go build some miles!"
+licenses:
+  kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
+distance_words:
+  100m: one hundred metres
+lines:
+  depart:
+    style: excited
+    now: ["{lex:start_navigation}! Adventure time!", "Path ready. {lex:start_navigation}!"]
+  continue:
+    at: ["Keep building straight for {dist}."]
+  turn_left:
+    style: excited
+    at: ["{Dist}, turn left!", "Left turn in {dist}. Ready?"]
+    now: ["Turn left here!", "Left! Nice one!"]
+  turn_right:
+    style: excited
+    at: ["{Dist}, turn right!", "Right turn in {dist}. Ready?"]
+    now: ["Turn right here!", "Right! Nice one!"]
+  slight_left:
+    at: ["{Dist}, curve left."]
+    now: ["Curve left!"]
+  slight_right:
+    at: ["{Dist}, curve right."]
+    now: ["Curve right!"]
+  sharp_left:
+    at: ["{Dist}, sharp left! Watch your blocks."]
+    now: ["Sharp left!"]
+  sharp_right:
+    at: ["{Dist}, sharp right! Watch your blocks."]
+    now: ["Sharp right!"]
+  uturn:
+    at: ["{Dist}, flip back around."]
+    now: ["Turn around!"]
+  keep_left:
+    at: ["{Dist}, stay left."]
+    now: ["Stay left!"]
+  keep_right:
+    at: ["{Dist}, stay right."]
+    now: ["Stay right!"]
+  exit_left:
+    at: ["{Dist}, take the left exit."]
+    now: ["Exit left!"]
+  exit_right:
+    at: ["{Dist}, take the right exit."]
+    now: ["Exit right!"]
+  merge:
+    now: ["Merge on in!"]
+  roundabout:
+    at: ["{Dist}, roundabout ahead!"]
+    now: ["Into the roundabout!"]
+  arrive_soon:
+    now: ["Almost there! {lex:destination} is right ahead."]
+  arrive:
+    style: excited
+    now: ["{lex:arrived}! Awesome job!", "{lex:arrived}! Boom!"]
+  arrive_stop:
+    now: ["{lex:stop} reached! Ready for the next block."]
+  reroute:
+    now: ["Oops, wrong turn. {lex:rerouting}.", "No worries! {lex:rerouting}."]
+  back_on_route:
+    now: ["Back on the path!"]
+  speeding:
+    style: firm
+    now: ["Whoa there, slow down a bit!", "Easy on the speed!"]
+  chatter:
+    style: calm
+    now: ["Nice clear stretch! Enjoy the view.", "Straight ahead, easy peasy."]

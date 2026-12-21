@@ -8,9 +8,15 @@ fx: radio          # radio band-pass hides synthesis artefacts and fits the worl
 speed: 1.05
 voices:
   kokoro: am_onyx      # deep built-in Kokoro speaker
-  chatterbox: voices/reference/sergeant.wav   # rendered from the Kokoro speaker, never a real person
+  qwen3: voices/reference/sergeant_qwen3.wav  # designed from text prompt below via Qwen3-TTS-VoiceDesign
+  qwen3_custom: "ryan|A commanding, gravelly middle-aged male tactical radio commander with crisp, disciplined, deep resonant cadence."
+  chatterbox: voices/reference/sergeant_qwen3.wav
+design_prompt: "A commanding, gravelly middle-aged male tactical radio commander with a crisp, disciplined, deep resonant voice, speaking clear English with steady cadence and slight authoritative grit."
+design_sample: "Copy that. Route locked, move out, and keep your eyes on the road ahead."
 licenses:
   kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
   chatterbox: MIT (Chatterbox)
 distance_words:
   100m: one hundred metres
@@ -71,3 +77,9 @@ lines:
     now: ["Off course. {lex:rerouting}.", "Deviation detected. {lex:rerouting}."]
   back_on_route:
     now: ["Back on course."]
+  speeding:
+    style: firm
+    now: ["Check your speed. Slow down.", "Over the limit. Ease off."]
+  chatter:
+    style: calm
+    now: ["Long stretch ahead. Stay alert.", "All clear. Hold steady."]

@@ -44,5 +44,6 @@ tools/voicegen/models/
 
 # voicegen builds packs aside before swapping them in
 app/src/main/assets/voices/.*.partial/
+packs/voices/.*.partial/
 dist-packs/
 app/src/androidTest/assets/routing-*.tar

@@ -2074,6 +2074,30 @@
      "text": "Back on course."
     }
    ]
+  },
+  "speeding": {
+   "now": [
+    {
+     "file": "clips/speeding_now_a.ogg",
+     "text": "Check your speed. Slow down."
+    },
+    {
+     "file": "clips/speeding_now_b.ogg",
+     "text": "Over the limit. Ease off."
+    }
+   ]
+  },
+  "chatter": {
+   "now": [
+    {
+     "file": "clips/chatter_now_a.ogg",
+     "text": "Long stretch ahead. Stay alert."
+    },
+    {
+     "file": "clips/chatter_now_b.ogg",
+     "text": "All clear. Hold steady."
+    }
+   ]
   }
  }
 }

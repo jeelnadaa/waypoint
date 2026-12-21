@@ -7,7 +7,7 @@ import pytest
 from voicegen import pack, script
 
 CHARS = pathlib.Path(__file__).resolve().parents[1] / "characters"
-NAMES = ["sergeant", "hustler", "outlaw"]
+NAMES = ["sergeant", "hustler", "outlaw", "netrunner", "builder", "arcade", "sage"]
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -97,3 +97,17 @@ def test_kokoro_takes_differ():
     takes = {take_variant("One mile, sharp right.", 1.1, seed) for seed in range(4)}
     assert len(takes) == 4
     assert take_variant("One mile, sharp right.", 1.1, 0) == ("One mile, sharp right.", 1.1)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_build_all_batches_and_writes_stats(tmp_path):
+    stats_file = tmp_path / "stats.json"
+    stats = pack.build_all([CHARS / "sergeant", CHARS / "netrunner"], "tone", takes=2, out_root=tmp_path,
+                           units="metric", use_asr=False, batch_size=8, stats_path=stats_file, log=lambda *_: None)
+    assert set(stats) == {"sergeant", "netrunner"}
+    saved = json.loads(stats_file.read_text(encoding="utf-8"))
+    for cid in ("sergeant", "netrunner"):
+        assert saved[cid]["rejected"] == 0
+        assert saved[cid]["lines"] > 100
+        assert (tmp_path / cid / "voice.json").is_file()
+        assert "not cloned" in (tmp_path / cid / "SOURCE.md").read_text(encoding="utf-8")

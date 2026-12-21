@@ -7,9 +7,15 @@ fx: room
 speed: 1.0
 voices:
   kokoro: am_puck
-  chatterbox: voices/reference/hustler.wav
+  qwen3: voices/reference/hustler_qwen3.wav
+  qwen3_custom: "aiden|A smooth, charismatic, laid-back young male voice with warm relaxed confident American cadence and clear diction."
+  chatterbox: voices/reference/hustler_qwen3.wav
+design_prompt: "A smooth, charismatic, laid-back young male voice with warm chest tone, confident smile in his voice, relaxed urban American cadence, clear diction and natural rhythm."
+design_sample: "Alright, we got the route locked in. Just cruise with me and we'll get there smooth."
 licenses:
   kokoro: Apache-2.0 (Kokoro-82M)
+  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
   chatterbox: MIT (Chatterbox)
 lines:
   depart:
@@ -66,3 +72,9 @@ lines:
     now: ["Nah, we good. {lex:rerouting}.", "Missed it? No sweat. {lex:rerouting}."]
   back_on_route:
     now: ["Back on track."]
+  speeding:
+    style: firm
+    now: ["Whoa, easy on the gas.", "Slow it down a notch, we good."]
+  chatter:
+    style: calm
+    now: ["Smooth sailing from here.", "Nice open road. Take it easy."]

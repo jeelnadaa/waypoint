@@ -23,6 +23,10 @@ class Adapter:
     def synthesize(self, text: str, voice: str, style: str = "", speed: float = 1.0, seed: int = 0) -> Audio:
         raise NotImplementedError
 
+    def synthesize_batch(self, items: list[tuple[str, str]], voice: str, speed: float = 1.0, seed: int = 0) -> list[Audio]:
+        """Synthesize a batch of (text, style) items. Subclasses may override for true GPU batching."""
+        return [self.synthesize(text, voice, style, speed, seed) for text, style in items]
+
 
 class ToneAdapter(Adapter):
     """Deterministic test adapter: a short tone whose length follows the text. Used by tests and dry runs."""
@@ -75,7 +79,7 @@ class KokoroAdapter(Adapter):
 
 class ChatterboxAdapter(Adapter):
     """Chatterbox (MIT): expressive, emotion-exaggeration control. `voice` is a reference clip of an ORIGINAL voice
-    (for example one rendered by Kokoro), never a recording of a real person without consent."""
+    (for example one designed from a text description or rendered by Kokoro), never a recording of a real person without consent."""
     name = "chatterbox"
 
     def __init__(self, device: str = "cuda"):
@@ -90,5 +94,142 @@ class ChatterboxAdapter(Adapter):
         return Audio(wav.squeeze(0).cpu().numpy().astype(np.float32), self.model.sr)
 
 
+class Qwen3TTSAdapter(Adapter):
+    """Qwen3-TTS-12Hz-1.7B-Base (Apache-2.0): realistic, expressive speech using a pre-generated ORIGINAL
+    reference clip designed from a text prompt with Qwen3-TTS-12Hz-1.7B-VoiceDesign (never a real person)."""
+    name = "qwen3"
+    MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+
+    def __init__(self, device: str = "cuda"):
+        import torch
+        from qwen_tts import Qwen3TTSModel
+        self._torch = torch
+        use_cuda = device == "cuda" and torch.cuda.is_available()
+        dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else (torch.float16 if use_cuda else torch.float32)
+        self.model = Qwen3TTSModel.from_pretrained(
+            self.MODEL_ID,
+            device_map="cuda:0" if use_cuda else "cpu",
+            dtype=dtype,
+            attn_implementation="sdpa",
+        )
+        self._prompts: dict[str, object] = {}
+
+    def _voice_prompt(self, ref_wav: str, ref_text: str):
+        key = f"{ref_wav}|{ref_text}"
+        if key not in self._prompts:
+            self._prompts[key] = self.model.create_voice_clone_prompt(
+                ref_audio=ref_wav,
+                ref_text=ref_text,
+            )
+        return self._prompts[key]
+
+    def _resolve_ref(self, voice: str):
+        import pathlib
+        ref_path = pathlib.Path(voice)
+        if not ref_path.is_absolute():
+            ref_path = pathlib.Path(__file__).resolve().parents[1] / voice
+        ref_txt_path = ref_path.with_suffix(".txt")
+        ref_text = ref_txt_path.read_text(encoding="utf-8").strip() if ref_txt_path.is_file() else ""
+        return ref_path, ref_text
+
+    def synthesize(self, text, voice, style="", speed=1.0, seed=0):
+        return self.synthesize_batch([(text, style)], voice, speed=speed, seed=seed)[0]
+
+    def synthesize_batch(self, items, voice, speed=1.0, seed=0):
+        if not items:
+            return []
+        self._torch.manual_seed(seed)
+        if self._torch.cuda.is_available():
+            self._torch.cuda.manual_seed_all(seed)
+        texts = [t for t, _ in items]
+        ref_path, ref_text = self._resolve_ref(voice)
+        if ref_text:
+            prompt = self._voice_prompt(str(ref_path), ref_text)
+            wavs, sr = self.model.generate_voice_clone(
+                text=texts,
+                language="English",
+                voice_clone_prompt=prompt,
+                max_new_tokens=110,
+            )
+        else:
+            wavs, sr = self.model.generate_voice_clone(
+                text=texts,
+                language="English",
+                ref_audio=str(ref_path),
+                x_vector_only_mode=True,
+                max_new_tokens=110,
+            )
+        return [Audio(np.asarray(w, dtype=np.float32).squeeze(), int(sr)) for w in wavs]
+
+
+class Qwen3CustomVoiceAdapter(Adapter):
+    """Qwen3-TTS-12Hz-1.7B-CustomVoice (Apache-2.0): realistic expressive speech using 7 distinct built-in studio
+    speakers with natural-language style instructions (never cloned from any real person)."""
+    name = "qwen3_custom"
+    MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+
+    def __init__(self, device: str = "cuda"):
+        import torch
+        from qwen_tts import Qwen3TTSModel
+        self._torch = torch
+        use_cuda = device == "cuda" and torch.cuda.is_available()
+        dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else (torch.float16 if use_cuda else torch.float32)
+        try:
+            self.model = Qwen3TTSModel.from_pretrained(
+                self.MODEL_ID,
+                device_map="cuda:0" if use_cuda else "cpu",
+                dtype=dtype,
+                attn_implementation="sdpa",
+                local_files_only=True,
+            )
+        except Exception:
+            self.model = Qwen3TTSModel.from_pretrained(
+                self.MODEL_ID,
+                device_map="cuda:0" if use_cuda else "cpu",
+                dtype=dtype,
+                attn_implementation="sdpa",
+            )
+
+    def synthesize(self, text, voice, style="", speed=1.0, seed=0):
+        return self.synthesize_batch([(text, style)], voice, speed=speed, seed=seed)[0]
+
+    def synthesize_batch(self, items, voice, speed=1.0, seed=0):
+        if not items:
+            return []
+        self._torch.manual_seed(seed)
+        if self._torch.cuda.is_available():
+            self._torch.cuda.manual_seed_all(seed)
+        # `voice` is either "speaker" or "speaker|instruct text" so each character keeps its own persona.
+        if "|" in voice:
+            speaker, base_instruct = [p.strip() for p in voice.split("|", 1)]
+        else:
+            speaker, base_instruct = voice.strip(), ""
+        style_hint = {
+            "calm": " Calm, steady delivery.",
+            "firm": " Firm, decisive delivery.",
+            "excited": " Energetic, upbeat delivery.",
+            "dramatic": " Slightly dramatic, expressive delivery.",
+        }
+        texts = [t for t, _ in items]
+        instructs = [(base_instruct + style_hint.get(st, "")).strip() for _, st in items]
+        wavs, sr = self.model.generate_custom_voice(
+            text=texts,
+            language=["English"] * len(texts),
+            speaker=[speaker] * len(texts),
+            instruct=instructs,
+            max_new_tokens=110,
+        )
+        out = [Audio(np.asarray(w, dtype=np.float32).squeeze(), int(sr)) for w in wavs]
+        if self._torch.cuda.is_available():
+            self._torch.cuda.empty_cache()
+        return out
+
+
 def get(name: str) -> Adapter:
-    return {"tone": ToneAdapter, "kokoro": KokoroAdapter, "chatterbox": ChatterboxAdapter}[name]()
+    return {
+        "tone": ToneAdapter,
+        "kokoro": KokoroAdapter,
+        "chatterbox": ChatterboxAdapter,
+        "qwen3": Qwen3TTSAdapter,
+        "qwen3_custom": Qwen3CustomVoiceAdapter,
+    }[name]()
