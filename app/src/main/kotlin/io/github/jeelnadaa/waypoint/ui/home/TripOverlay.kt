@@ -35,8 +35,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.designsystem.WpBanner
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
@@ -52,9 +55,13 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
 import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.LaneDirection
+import io.github.jeelnadaa.waypoint.core.model.LaneInfo
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
+import io.github.jeelnadaa.waypoint.feature.game.HeatMeter
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
@@ -154,11 +161,31 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
             when {
                 nav?.rerouting == true -> Banner(WpIcons.Route, Wp.lex("rerouting", 1), null, accent = true)
                 g?.arrived == true -> Banner(WpIcons.Flag, Wp.lex("arrived", 1), nav.remainingStops.lastOrNull()?.name, accent = true)
-                g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then) }
+                g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then, g.lanes) }
+            }
+            // Google-Maps-style live faster-route switcher (tapping any alternative line on the map also switches).
+            val fasterAlt = nav?.let { n ->
+                n.alternatives.withIndex().firstOrNull { RouteAlternatives.isFaster(it.value, n.route) }
+            }
+            if (fasterAlt != null && nav.rerouting.not()) {
+                val delta = RouteAlternatives.deltaLabel(fasterAlt.value, nav.route)
+                val via = fasterAlt.value.viaStreets.firstOrNull()?.let { stringResource(R.string.route_via, it) }
+                WpBanner(
+                    icon = WpIcons.Route,
+                    title = stringResource(R.string.route_switch_banner, delta),
+                    subtitle = via,
+                    action = stringResource(R.string.route_switch_action),
+                    onAction = { vm.selectRoute(fasterAlt.index + 1) },
+                )
             }
             nav?.rerouteError?.let { Text(stringResource(R.string.reroute_failed, it), style = WpType.small, color = t.accent) }
             MissionChecklist(mode.stops, nav?.stopsDone ?: 0)
             state.subtitle?.let { Subtitle(it) }
+        }
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            g?.speedLimitKmh?.let { limit -> SpeedLimitSign(limit, units, g.isSpeeding) }
+            val heat = nav?.heatLevel ?: 0
+            if (heat > 0) HeatMeterBar(heat)
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
@@ -189,6 +216,16 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
                 val done = if (g != null && total > 0) (1 - g.distanceRemaining / total).toFloat().coerceIn(0f, 1f) else 0f
                 Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(6.dp).clip(wpShape(3.dp)).background(t.line)) {
                     Box(Modifier.fillMaxWidth(done).height(6.dp).background(t.accent))
+                }
+                val altCount = nav?.alternatives?.size ?: 0
+                if (altCount > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.route_live_alt, altCount, altCount),
+                        style = WpType.small,
+                        color = t.onSurfaceDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -224,6 +261,17 @@ private fun HudOverlay(state: AppUiState, player: PlayerState?, units: Units, vm
             state.subtitle?.let { Subtitle(it) }
         }
         Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val heat = state.nav?.heatLevel ?: 0
+            if (heat > 0 || g?.speedLimitKmh != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    g?.speedLimitKmh?.let { limit -> SpeedLimitSign(limit, units, g.isSpeeding) }
+                    if (heat > 0) HeatMeterBar(heat)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val kmh = ((player?.fix?.speedMps ?: 0.0) * if (units == Units.METRIC) 3.6 else 2.23694).roundToInt()
                 Stat(kmh.toString(), if (units == Units.METRIC) "km/h" else "mph", Modifier.weight(1f))
@@ -237,7 +285,13 @@ private fun HudOverlay(state: AppUiState, player: PlayerState?, units: Units, vm
 }
 
 @Composable
-private fun ManeuverCard(m: Maneuver, distance: Double, units: Units, then: Maneuver?) {
+private fun ManeuverCard(
+    m: Maneuver,
+    distance: Double,
+    units: Units,
+    then: Maneuver?,
+    lanes: List<LaneInfo> = emptyList(),
+) {
     val t = Wp.tokens
     Column(
         Modifier.fillMaxWidth().clip(wpShape(t.radius)).background(t.surface).border(BorderStroke(t.borderWidth, t.border), wpShape(t.radius))
@@ -251,12 +305,81 @@ private fun ManeuverCard(m: Maneuver, distance: Double, units: Units, then: Mane
                 Text(m.streetNames.firstOrNull() ?: m.instruction, style = WpType.street, color = t.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (lanes.isNotEmpty()) {
+            LaneGuidanceStrip(lanes)
+        }
         if (then != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.then), style = WpType.label, color = t.onSurfaceDim)
                 Icon(turnIcon(then.type), null, tint = t.onSurface, modifier = Modifier.size(18.dp))
                 Text(then.streetNames.firstOrNull() ?: then.instruction, style = WpType.label, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+@Composable
+private fun LaneGuidanceStrip(lanes: List<LaneInfo>) {
+    val t = Wp.tokens
+    val cd = stringResource(R.string.lane_guidance_cd)
+    Row(
+        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(t.surface2)
+            .padding(horizontal = 10.dp, vertical = 6.dp).semantics { contentDescription = cd },
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        lanes.forEach { lane ->
+            val tint = if (lane.active) t.accent else t.onSurfaceDim.copy(alpha = 0.45f)
+            val icon = when (lane.directions.firstOrNull()) {
+                LaneDirection.LEFT, LaneDirection.SHARP_LEFT, LaneDirection.SLIGHT_LEFT, LaneDirection.MERGE_LEFT -> WpIcons.TurnLeft
+                LaneDirection.RIGHT, LaneDirection.SHARP_RIGHT, LaneDirection.SLIGHT_RIGHT, LaneDirection.MERGE_RIGHT -> WpIcons.TurnRight
+                else -> WpIcons.Straight
+            }
+            Box(
+                Modifier.size(30.dp).clip(wpShape(4.dp))
+                    .border(BorderStroke(if (lane.active) 2.dp else 1.dp, if (lane.active) t.accent else t.line), wpShape(4.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedLimitSign(limitKmh: Double, units: Units, speeding: Boolean) {
+    val t = Wp.tokens
+    val display = if (units == Units.IMPERIAL) (limitKmh * 0.621371).roundToInt() else limitKmh.roundToInt()
+    val cd = stringResource(R.string.speed_limit_cd, display)
+    Box(
+        Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (speeding) Color(0xFFD93025) else Color(0xFFF6F6F6))
+            .border(BorderStroke(4.dp, if (speeding) Color.White else Color(0xFFD93025)), androidx.compose.foundation.shape.CircleShape)
+            .semantics { contentDescription = cd },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            display.toString(),
+            style = WpType.display(20.sp, bold = true),
+            color = if (speeding) Color.White else Color(0xFF111111),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HeatMeterBar(level: Int) {
+    val t = Wp.tokens
+    Row(
+        Modifier.clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.border), wpShape(t.radiusSmall))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(stringResource(R.string.heat_label).uppercase(), style = WpType.overline.copy(fontSize = 11.sp), color = if (level >= 3) t.accent else t.onSurfaceDim)
+        repeat(HeatMeter.MAX_LEVEL) { idx ->
+            val lit = idx < level
+            Box(Modifier.size(width = 10.dp, height = 14.dp).clip(wpShape(2.dp)).background(if (lit) t.accent else t.line))
         }
     }
 }

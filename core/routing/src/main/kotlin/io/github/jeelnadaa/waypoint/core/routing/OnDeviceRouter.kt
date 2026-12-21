@@ -17,5 +17,8 @@ class OnDeviceRouter(context: Context, tilesTar: String, areaId: String) : Route
     /** Same JSON in and out as the Valhalla server's /route. */
     override fun routeJson(request: String): String = engine.routeRaw(request)
 
+    /** Same JSON in and out as the Valhalla server's /trace_attributes (speed limits & turn lanes). */
+    override fun traceAttributesJson(request: String): String = engine.traceAttributesRaw(request)
+
     override fun close() = engine.close()
 }

@@ -29,6 +29,7 @@ class VoiceDirector(
 
     fun utteranceFor(e: GuidanceEvent): Utterance? {
         if (e.type == GuidanceEventType.BACK_ON_ROUTE && pack?.clips("back_on_route", "now").isNullOrEmpty()) return null
+        if (e.type == GuidanceEventType.CHATTER && pack?.clips("chatter", "now").isNullOrEmpty()) return null
         val (event, slot) = VoiceEvents.keyFor(e)
         val clips = pack?.clips(event, slot).orEmpty()
         if (clips.isNotEmpty()) {
@@ -77,6 +78,11 @@ object FallbackPhrases {
             GuidanceEventType.ARRIVED_STOP -> "${lexicon.one("stop")} ${e.stopNumber ?: ""} reached.".replace("  ", " ")
             GuidanceEventType.REROUTING -> lexicon.one("rerouting") + "."
             GuidanceEventType.BACK_ON_ROUTE -> "Back on route."
+            GuidanceEventType.SPEEDING -> e.speedLimitKmh?.let { limit ->
+                val shown = if (units == Units.IMPERIAL) "${Math.round(limit * 0.621371)} mph" else "${Math.round(limit)} km/h"
+                "Speed limit $shown. Slow down."
+            } ?: "Over the speed limit."
+            GuidanceEventType.CHATTER -> "Steady on."
             GuidanceEventType.MANEUVER -> {
                 val action = ACTION[event] ?: "continue"
                 val onto = street?.let { " onto $it" }.orEmpty()

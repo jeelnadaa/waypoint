@@ -83,4 +83,28 @@ class GameTest {
         store.save(p.copy(xp = 2000))
         assertThat(store.load().xp).isEqualTo(2000)
     }
+
+    @Test fun heatMeterRisesAndCoolsWithPostedLimits() {
+        val heat = HeatMeter()
+        assertThat(heat.update(speedKmh = 50.0, limitKmh = 50.0, nowMs = 0)).isEqualTo(0)
+        // Mild speeding (> +5 km/h) rises every 10 s.
+        assertThat(heat.update(speedKmh = 60.0, limitKmh = 50.0, nowMs = 1_000)).isEqualTo(0)
+        assertThat(heat.update(speedKmh = 60.0, limitKmh = 50.0, nowMs = 11_000)).isEqualTo(1)
+        // Heavy speeding (>= +20 km/h) rises every 5 s up to max 5.
+        assertThat(heat.update(speedKmh = 80.0, limitKmh = 50.0, nowMs = 16_000)).isEqualTo(2)
+        // Cooling down back below limit takes 15 s per bar.
+        assertThat(heat.update(speedKmh = 45.0, limitKmh = 50.0, nowMs = 31_000)).isEqualTo(1)
+        assertThat(heat.update(speedKmh = 45.0, limitKmh = 50.0, nowMs = 46_000)).isEqualTo(0)
+    }
+
+    @Test fun cleanRecordRequiresSpeedLimitDataAndZeroViolations() {
+        val noData = TripSummary(1500.0, 1500.0, 120, 0, arrived = true, arrivedAtMs = 0, speedLimitSeen = false, speedingViolations = 0)
+        assertThat(Rules.apply(Progress(), noData, 0, ZoneOffset.UTC).unlocked).doesNotContain(Achievement.CLEAN_RECORD)
+
+        val violated = noData.copy(speedLimitSeen = true, speedingViolations = 1)
+        assertThat(Rules.apply(Progress(), violated, 0, ZoneOffset.UTC).unlocked).doesNotContain(Achievement.CLEAN_RECORD)
+
+        val clean = noData.copy(speedLimitSeen = true, speedingViolations = 0)
+        assertThat(Rules.apply(Progress(), clean, 0, ZoneOffset.UTC).unlocked).contains(Achievement.CLEAN_RECORD)
+    }
 }

@@ -141,4 +141,36 @@ class RoutingTest {
         router.route(inMonaco, TravelMode.DRIVE)
         assertThat(opened).isEqualTo(1) // the engine stays open between routes
     }
+
+    @Test fun traceAttributesUsesDeviceFirstThenFallsBackOnline() = runTest {
+        val localAttrJson = """{"edges":[{"begin_shape_index":0,"end_shape_index":1,"speed_limit":50,"turn_lanes":"left|right"}]}"""
+        val engine = object : RouteEngine {
+            override fun routeJson(request: String): String = fixture
+            override fun traceAttributesJson(request: String): String = localAttrJson
+        }
+        val onlineAttr = object : io.github.jeelnadaa.waypoint.core.nav.RouteAttributeLookup {
+            var calls = 0
+            override suspend fun attributes(route: Route): io.github.jeelnadaa.waypoint.core.model.RouteAttributes {
+                calls++
+                return io.github.jeelnadaa.waypoint.core.model.RouteAttributes(
+                    listOf(io.github.jeelnadaa.waypoint.core.model.EdgeAttribute(0, 1, speedLimitKmh = 90.0)),
+                )
+            }
+        }
+        val router = HybridRouter(online, requests, { listOf(monaco) }, onlineAttr) { engine }
+        val monacoRoute = Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(inMonaco.map { it.point }, 800.0, 60.0, emptyList())),
+            800.0, 60.0, TravelMode.DRIVE,
+        )
+        val localAttrs = router.attributes(monacoRoute)
+        assertThat(localAttrs.edgeAt(0)?.speedLimitKmh).isEqualTo(50.0)
+        assertThat(onlineAttr.calls).isEqualTo(0)
+
+        val parisRoute = Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(inParis.map { it.point }, 100.0, 10.0, emptyList())),
+            100.0, 10.0, TravelMode.DRIVE,
+        )
+        assertThat(router.attributes(parisRoute).edgeAt(0)?.speedLimitKmh).isEqualTo(90.0)
+        assertThat(onlineAttr.calls).isEqualTo(1)
+    }
 }

@@ -1,9 +1,11 @@
 package io.github.jeelnadaa.waypoint.core.routing
 
 import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.RouteAttributeLookup
 import io.github.jeelnadaa.waypoint.core.nav.Router
 import io.github.jeelnadaa.waypoint.core.nav.RoutingException
 import io.github.jeelnadaa.waypoint.core.nav.ValhallaClient
@@ -12,9 +14,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Valhalla's /route on some tiles: the phone's engine in the app, a fake in tests. */
+/** Valhalla's /route and /trace_attributes on some tiles: the phone's engine in the app, a fake in tests. */
 fun interface RouteEngine : AutoCloseable {
     fun routeJson(request: String): String
+    fun traceAttributesJson(request: String): String = """{"edges":[]}"""
     override fun close() = Unit
 }
 
@@ -27,8 +30,9 @@ class HybridRouter(
     private val online: Router,
     private val request: ValhallaClient,
     private val areas: () -> List<InstalledArea>,
+    private val onlineAttributes: RouteAttributeLookup? = null,
     private val engineFor: (InstalledArea) -> RouteEngine,
-) : Router {
+) : Router, RouteAttributeLookup {
     private val lock = Mutex()
     private var open: Pair<String, RouteEngine>? = null
 
@@ -59,6 +63,28 @@ class HybridRouter(
             ValhallaClient.errorMessage(body)?.takeIf { !body.contains("\"trip\"") }?.let { throw RoutingException(it) }
             ValhallaClient.parse(body, mode)
         }
+
+    override suspend fun attributes(route: Route): RouteAttributes {
+        val pts = route.points
+        if (pts.size < 2) return RouteAttributes()
+        val area = areas().firstOrNull { a -> a.area.contains(pts.first()) && a.area.contains(pts.last()) }
+        if (area != null) {
+            val local = runCatching {
+                withContext(Dispatchers.Default) {
+                    val body = lock.withLock {
+                        val engine = open?.takeIf { it.first == area.tilesPath + area.area.version }?.second ?: run {
+                            open?.second?.close()
+                            engineFor(area).also { open = area.tilesPath + area.area.version to it }
+                        }
+                        engine.traceAttributesJson(ValhallaClient.traceAttributesRequestJson(route))
+                    }
+                    ValhallaClient.parseTraceAttributes(body)
+                }
+            }.getOrNull()
+            if (local != null && !local.isEmpty) return local
+        }
+        return runCatching { onlineAttributes?.attributes(route) }.getOrNull() ?: RouteAttributes()
+    }
 
     /** Close the phone's engine (region removed or replaced). */
     suspend fun reset() = lock.withLock {

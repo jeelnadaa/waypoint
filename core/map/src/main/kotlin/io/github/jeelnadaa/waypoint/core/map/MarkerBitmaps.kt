@@ -75,5 +75,38 @@ internal object MarkerBitmaps {
         return bmp
     }
 
+    /** Rounded route-time pill rendered on the map (Google Maps style), working identically on phone and car. */
+    fun routeCallout(
+        text: String,
+        bgColor: Int,
+        textColor: Int,
+        borderColor: Int,
+        density: Float,
+    ): Bitmap {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            textSize = 12f * density
+            isFakeBoldText = true
+        }
+        val padH = 10f * density
+        val padV = 5.5f * density
+        val stroke = 1.5f * density
+        val tw = textPaint.measureText(text)
+        val fm = textPaint.fontMetrics
+        val th = fm.descent - fm.ascent
+        val w = (tw + padH * 2 + stroke * 2).toInt().coerceAtLeast(1)
+        val h = (th + padV * 2 + stroke * 2).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val rect = RectF(stroke, stroke, w - stroke, h - stroke)
+        val radius = h / 2f
+        c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
+        c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = stroke
+        })
+        c.drawText(text, (w - tw) / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, textPaint)
+        return bmp
+    }
+
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 }

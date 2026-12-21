@@ -13,6 +13,17 @@ class TripTracker(private val cells: ExploredCells, private val startMs: Long) {
     var newGroundMeters = 0.0
         private set
     var stopsReached = 0
+    var speedLimitSeen = false
+        private set
+    var speedingViolations = 0
+    val heat = HeatMeter()
+
+    /** Updates heat meter and Clean record eligibility from a live speed-limit comparison. */
+    fun onSpeedSample(speedMps: Double?, limitKmh: Double?, nowMs: Long): Int {
+        if (limitKmh != null) speedLimitSeen = true
+        val speedKmh = speedMps?.let { it * 3.6 }
+        return heat.update(speedKmh, limitKmh, nowMs)
+    }
 
     /** Ignores poor fixes and GPS jumps so standing still does not earn distance. */
     fun onFix(p: GeoPoint, accuracyMeters: Double, speedMps: Double?) {
@@ -36,7 +47,10 @@ class TripTracker(private val cells: ExploredCells, private val startMs: Long) {
         last = p
     }
 
-    fun summary(arrived: Boolean, nowMs: Long) = TripSummary(meters, newGroundMeters, (nowMs - startMs) / 1000, stopsReached, arrived, nowMs)
+    fun summary(arrived: Boolean, nowMs: Long) = TripSummary(
+        meters, newGroundMeters, (nowMs - startMs) / 1000, stopsReached, arrived, nowMs,
+        speedLimitSeen = speedLimitSeen, speedingViolations = speedingViolations,
+    )
 
     private companion object {
         const val MAX_ACCURACY_M = 40.0

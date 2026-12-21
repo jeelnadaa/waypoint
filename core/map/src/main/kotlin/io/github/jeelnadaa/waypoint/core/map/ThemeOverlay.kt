@@ -13,5 +13,9 @@ fun ThemePack.overlayColors(): MapOverlayColors = with(manifest.map) {
         playerStroke = ThemeColor.parse(playerStroke),
         routeDash = routeDash,
         fog = ThemeColor.parse(manifest.ui.surface),
+        surface = ThemeColor.parse(manifest.ui.surface),
+        onSurface = ThemeColor.parse(manifest.ui.onSurface),
+        onAccent = ThemeColor.parse(manifest.ui.onAccent),
+        border = ThemeColor.parse(manifest.ui.border),
     )
 }

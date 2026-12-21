@@ -47,8 +47,8 @@ class RoutingAreaInstaller(private val http: OkHttpClient, private val root: Fil
         val partial = File(dir, ".$TILES.partial")
         val total = area.downloadSize.toFloat()
         var downloaded = 0L
+        val parts = VerifiedParts(area.parts) { n -> downloaded += n; onProgress(downloaded / total) }
         try {
-            val parts = VerifiedParts(area.parts) { n -> downloaded += n; onProgress(downloaded / total) }
             val tarDigest = MessageDigest.getInstance("SHA-256")
             var written = 0L
             GZIPInputStream(SequenceInputStream(parts), 64 * 1024).use { gz ->
@@ -71,12 +71,16 @@ class RoutingAreaInstaller(private val http: OkHttpClient, private val root: Fil
                 throw RoutingAreaException(AreaError.CHECKSUM, "${area.id}: tiles do not match the catalog")
             }
             val tiles = File(dir, TILES)
-            if (tiles.exists() && !tiles.delete()) throw IOException("cannot replace ${area.id}")
-            if (!partial.renameTo(tiles)) throw IOException("cannot install ${area.id}")
+            // POSIX rename overwrites atomically without deleting the old extract first; fall back if needed.
+            if (!partial.renameTo(tiles)) {
+                if (tiles.exists()) tiles.delete()
+                if (!partial.renameTo(tiles)) throw IOException("cannot install ${area.id}")
+            }
             File(dir, META).writeText(json.encodeToString(RoutingArea.serializer(), area))
         } catch (e: IOException) {
             throw RoutingAreaException(AreaError.NETWORK, e.message ?: "download failed")
         } finally {
+            parts.close()
             partial.delete()
         }
     }
@@ -102,7 +106,12 @@ class RoutingAreaInstaller(private val http: OkHttpClient, private val root: Fil
             val buf = ByteArray(64 * 1024)
             current?.let { while (it.read(buf) >= 0) Unit }
             while (hasMoreElements()) nextElement().let { while (it.read(buf) >= 0) Unit }
-            current?.close()
+            close()
+        }
+
+        fun close() {
+            try { current?.close() } catch (_: Exception) { }
+            current = null
         }
     }
 

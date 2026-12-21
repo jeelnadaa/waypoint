@@ -121,4 +121,61 @@ class NavigationSessionTest {
         assertThat(game.progress.value.meters).isWithin(50.0).of(500.0)
         assertThat(game.progress.value.xp).isGreaterThan(0)
     }
+
+    @Test fun switchesRouteLiveAndKeepsPreviousAsAlternative() = runTest(UnconfinedTestDispatcher()) {
+        val km1 = 0.0089932
+        val a = GeoPoint(0.0, 0.0)
+        val d = GeoPoint(2 * km1, 0.0)
+        val rMain = Route(
+            listOf(RouteLeg((0..10).map { GeoPoint(it * 0.2 * km1, 0.0) }, 2000.0, 600.0, listOf(m(1, 0, "Main Rd"), m(4, 10, "")))),
+            2000.0, 600.0, TravelMode.DRIVE,
+        )
+        val rAlt = Route(
+            listOf(RouteLeg((0..10).map { i -> GeoPoint(i * 0.2 * km1, if (i in 2..8) 0.01 else 0.0) }, 2200.0, 420.0, listOf(m(1, 0, "Bypass"), m(4, 10, "")))),
+            2200.0, 420.0, TravelMode.DRIVE,
+        )
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {})
+        session.start(rMain, listOf(RouteStop(a), RouteStop(d, "Dest")), TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC), alternatives = listOf(rAlt))
+        assertThat(session.state.value!!.alternatives).containsExactly(rAlt)
+        assertThat(session.switchRoute(1)).isTrue()
+        assertThat(session.state.value!!.route.durationSeconds).isEqualTo(420.0)
+        assertThat(session.state.value!!.alternatives.map { it.durationSeconds }).containsExactly(600.0)
+    }
+
+    @Test fun refreshesAlternativesPeriodicallyAndLoadsSpeedLimits() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        var calls = 0
+        val a = GeoPoint(0.0, 0.0)
+        val d = GeoPoint(4 * km, 0.0)
+        val rMain = Route(
+            listOf(RouteLeg((0..10).map { GeoPoint(it * 0.4 * km, 0.0) }, 4000.0, 600.0, listOf(m(1, 0, "Main Rd"), m(4, 10, "")))),
+            4000.0, 600.0, TravelMode.DRIVE,
+        )
+        val rFaster = Route(
+            listOf(RouteLeg((0..10).map { i -> GeoPoint(i * 0.4 * km, if (i in 2..8) 0.015 else 0.0) }, 4200.0, 420.0, listOf(m(1, 0, "Expressway"), m(4, 10, "")))),
+            4200.0, 420.0, TravelMode.DRIVE,
+        )
+        val session = NavigationSession(
+            this,
+            router = { _, _, _ -> calls++; listOf(rFaster) },
+            say = {},
+            clock = { now },
+            attributeLookup = {
+                io.github.jeelnadaa.waypoint.core.model.RouteAttributes(
+                    listOf(io.github.jeelnadaa.waypoint.core.model.EdgeAttribute(0, 10, speedLimitKmh = 60.0)),
+                )
+            },
+        )
+        session.start(rMain, listOf(RouteStop(a), RouteStop(d, "Dest")), TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        testScheduler.advanceUntilIdle()
+        session.onFix(fix(0.0, 0.0, now))
+        assertThat(session.state.value!!.guidance!!.speedLimitKmh).isEqualTo(60.0)
+        assertThat(calls).isEqualTo(0)
+
+        now = NavigationSession.ALT_REFRESH_EVERY_MS + 1_000L
+        session.onFix(fix(0.0, 0.0, now))
+        testScheduler.advanceUntilIdle()
+        assertThat(calls).isEqualTo(1)
+        assertThat(session.state.value!!.alternatives).containsExactly(rFaster)
+    }
 }

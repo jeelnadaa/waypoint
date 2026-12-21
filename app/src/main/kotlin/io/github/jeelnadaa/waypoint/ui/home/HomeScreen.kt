@@ -17,6 +17,7 @@ import io.github.jeelnadaa.waypoint.core.map.MarkerKind
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
+import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
@@ -39,7 +40,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
     }
     Box(Modifier.fillMaxSize()) {
         WaypointMap(
-            styleUri = theme.styleUri,
+            styleUri = theme.styleUriFor(state.mapIsNight),
             colors = colors,
             player = player?.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, player.heading.heading, player.heading.coneWidthDeg) },
             routes = routesFor(state),
@@ -50,10 +51,11 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             initialCenter = state.settings?.lastCamera?.center,
             initialZoom = state.settings?.lastCamera?.zoom ?: 15.0,
             contentPadding = PaddingValues(top = top + topPanel, bottom = bottomPanel),
-            onMapClick = { },
+            onMapClick = vm::onMapClick,
             onMapLongClick = vm::onMapLongPress,
             onCameraIdle = vm::onCameraIdle,
             onUserGesture = vm::onUserGesture,
+            onRouteClick = vm::selectRoute,
             modifier = Modifier.fillMaxSize(),
         )
         if (state.screen == io.github.jeelnadaa.waypoint.ui.Screen.WorldMap) return@Box
@@ -67,8 +69,39 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
 }
 
 private fun routesFor(state: AppUiState): List<MapRoute> = when (val mode = state.mapMode) {
-    is MapMode.Planning -> mode.routes.mapIndexed { i, r -> MapRoute(r.points, primary = i == mode.selected) }
-    is MapMode.Trip -> listOfNotNull(state.nav?.route?.let { MapRoute(it.points, primary = true) })
+    is MapMode.Planning -> {
+        val ref = mode.routes.getOrNull(mode.selected) ?: mode.routes.firstOrNull()
+        mode.routes.mapIndexed { i, r ->
+            val primary = i == mode.selected
+            val others = mode.routes.filterIndexed { j, _ -> j != i }
+            MapRoute(
+                points = r.points,
+                primary = primary,
+                index = i,
+                callout = ref?.let { RouteAlternatives.calloutLabel(r, it, isPrimary = primary) },
+                calloutPoint = RouteAlternatives.calloutPoint(r, others),
+                faster = !primary && ref != null && RouteAlternatives.isFaster(r, ref),
+            )
+        }
+    }
+    is MapMode.Trip -> {
+        val nav = state.nav ?: return emptyList()
+        buildList {
+            add(MapRoute(nav.route.points, primary = true, index = 0))
+            nav.alternatives.forEachIndexed { idx, alt ->
+                add(
+                    MapRoute(
+                        points = alt.points,
+                        primary = false,
+                        index = idx + 1,
+                        callout = RouteAlternatives.deltaLabel(alt, nav.route),
+                        calloutPoint = RouteAlternatives.calloutPoint(alt, listOf(nav.route)),
+                        faster = RouteAlternatives.isFaster(alt, nav.route),
+                    ),
+                )
+            }
+        }
+    }
     else -> emptyList()
 }
 

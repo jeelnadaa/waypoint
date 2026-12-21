@@ -132,7 +132,19 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                         )
                         WpSecondaryButton(stringResource(R.string.retry), vm::recalculate)
                     }
-                    else -> mode.routes.forEachIndexed { i, r -> RouteOption(r, i, i == mode.selected, units, mode.intermediate.isNotEmpty()) { vm.selectRoute(i) } }
+                    else -> {
+                        val fastest = mode.routes.minByOrNull { it.durationSeconds }
+                        mode.routes.forEachIndexed { i, r ->
+                            val badge = if (r === fastest || (fastest != null && r.durationSeconds <= fastest.durationSeconds + 30)) {
+                                stringResource(R.string.route_fastest)
+                            } else if (fastest != null) {
+                                io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(r, fastest)
+                            } else {
+                                stringResource(R.string.route_alternative)
+                            }
+                            RouteOption(r, badge, i == mode.selected, units, mode.intermediate.isNotEmpty()) { vm.selectRoute(i) }
+                        }
+                    }
                 }
                 WpPrimaryButton(
                     Wp.lex("start_navigation", 1),
@@ -146,7 +158,7 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
 }
 
 @Composable
-private fun RouteOption(route: Route, index: Int, selected: Boolean, units: Units, hasStops: Boolean, onClick: () -> Unit) {
+private fun RouteOption(route: Route, badge: String, selected: Boolean, units: Units, hasStops: Boolean, onClick: () -> Unit) {
     val t = Wp.tokens
     Column(
         Modifier
@@ -165,7 +177,7 @@ private fun RouteOption(route: Route, index: Int, selected: Boolean, units: Unit
         }
         val via = route.viaStreets.takeIf { it.isNotEmpty() }?.joinToString(", ")
         Text(
-            listOfNotNull(via?.let { stringResource(R.string.route_via, it) }, stringResource(if (index == 0) R.string.route_fastest else R.string.route_alternative)).joinToString(" · "),
+            listOfNotNull(via?.let { stringResource(R.string.route_via, it) }, badge).joinToString(" · "),
             style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (hasStops && selected) {

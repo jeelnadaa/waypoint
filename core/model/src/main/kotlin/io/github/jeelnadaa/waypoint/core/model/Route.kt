@@ -31,6 +31,8 @@ data class Route(
     val distanceMeters: Double,
     val durationSeconds: Double,
     val mode: TravelMode,
+    /** Speed limits and turn lanes from Valhalla trace_attributes (empty until loaded or unavailable). */
+    val attributes: RouteAttributes = RouteAttributes(),
 ) {
     /** Whole route geometry, legs joined (shared endpoints not repeated). */
     val points: List<GeoPoint> by lazy {

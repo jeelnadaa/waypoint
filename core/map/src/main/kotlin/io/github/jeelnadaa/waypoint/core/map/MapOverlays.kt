@@ -47,14 +47,16 @@ import org.maplibre.geojson.Point
 import kotlin.math.cos
 
 /** Sources and layers the app draws on top of a theme style. */
-internal class MapOverlays(private val style: Style, colors: MapOverlayColors, density: Float) {
+internal class MapOverlays(private val style: Style, private val colors: MapOverlayColors, private val density: Float) {
     private val routes = GeoJsonSource(SRC_ROUTES)
+    private val callouts = GeoJsonSource(SRC_CALLOUTS)
     private val markers = GeoJsonSource(SRC_MARKERS)
     private val player = GeoJsonSource(SRC_PLAYER)
     private val explored = GeoJsonSource(SRC_EXPLORED)
     private val fogLayer: FillLayer
     private val exploredLayer: CircleLayer
     private val accuracyLayer: CircleLayer
+    private val calloutImages = HashSet<String>()
     private var lastAccuracyKey = ""
 
     init {
@@ -63,6 +65,12 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         style.addImage(IMG_PIN, MarkerBitmaps.pin(colors.route, colors.playerStroke, density))
         style.addImage(IMG_STOP, MarkerBitmaps.dot(colors.route, colors.playerStroke, density))
         style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.playerStroke, colors.route, density, sizeDp = 18))
+
+        // Place routes beneath the first symbol layer so surrounding road/place names stay legible.
+        val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+        fun addBelowSymbols(layer: org.maplibre.android.style.layers.Layer) {
+            if (firstSymbol != null) style.addLayerBelow(layer, firstSymbol) else style.addLayer(layer)
+        }
 
         style.addSource(explored)
         // Fog of war: one world-sized polygon, then explored cells glowing through (hidden until enabled).
@@ -80,20 +88,30 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         )
         style.addLayer(exploredLayer)
         style.addSource(routes)
+        style.addSource(callouts)
         style.addSource(markers)
         style.addSource(player)
 
         val isPrimary = Expression.eq(Expression.get("primary"), Expression.literal(true))
-        style.addLayer(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
-            lineColor(colors.routeAlt), lineWidth(6f), lineOpacity(0.85f), lineCap(Property.LINE_CAP_ROUND),
-            lineJoin(Property.LINE_JOIN_ROUND), lineDasharray(arrayOf(0.5f, 2f)),
+        addBelowSymbols(LineLayer(LYR_ROUTE_ALT_CASING, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
+            lineColor(colors.routeCasing), lineWidth(10f), lineOpacity(0.5f), lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
         ))
-        style.addLayer(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isPrimary).withProperties(
+        addBelowSymbols(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
+            lineColor(colors.routeAlt), lineWidth(6.5f), lineOpacity(0.92f), lineCap(Property.LINE_CAP_ROUND),
+            lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        addBelowSymbols(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isPrimary).withProperties(
             lineColor(colors.routeCasing), lineWidth(12f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ))
-        style.addLayer(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isPrimary).withProperties(
+        addBelowSymbols(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isPrimary).withProperties(
             lineColor(colors.route), lineWidth(7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
             *listOfNotNull(colors.routeDash?.let { lineDasharray(it.toTypedArray()) }).toTypedArray(),
+        ))
+        style.addLayer(SymbolLayer(LYR_ROUTE_CALLOUTS, SRC_CALLOUTS).withProperties(
+            iconImage(Expression.get("icon")),
+            iconAnchor(Property.ICON_ANCHOR_CENTER),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
         ))
         style.addLayer(SymbolLayer(LYR_MARKERS, SRC_MARKERS).withProperties(
             iconImage(Expression.get("icon")),
@@ -130,9 +148,40 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         val features = list.sortedBy { it.primary }.filter { it.points.size >= 2 }.map { r ->
             Feature.fromGeometry(LineString.fromLngLats(r.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
                 addBooleanProperty("primary", r.primary)
+                addNumberProperty("routeIndex", r.index)
             }
         }
         routes.setGeoJson(FeatureCollection.fromFeatures(features))
+
+        // Build callout pill images cleanly; reuse cached bitmaps by key so pan/updates stay cheap.
+        val activeKeys = HashSet<String>()
+        val calloutFeatures = list.mapNotNull { r ->
+            val label = r.callout?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val pt = r.calloutPoint ?: return@mapNotNull null
+            val styleKey = if (r.primary) "p" else if (r.faster) "f" else "a"
+            val imgKey = "wp-co-$styleKey-${label.hashCode()}"
+            activeKeys += imgKey
+            if (calloutImages.add(imgKey)) {
+                val (bg, fg, border) = when {
+                    r.primary -> Triple(colors.route, colors.onAccent, colors.routeCasing)
+                    r.faster -> Triple(colors.surface, colors.route, colors.route)
+                    else -> Triple(colors.surface, colors.onSurface, colors.border)
+                }
+                style.addImage(imgKey, MarkerBitmaps.routeCallout(label, bg, fg, border, density))
+            }
+            Feature.fromGeometry(Point.fromLngLat(pt.lon, pt.lat)).apply {
+                addStringProperty("icon", imgKey)
+                addNumberProperty("routeIndex", r.index)
+                addBooleanProperty("primary", r.primary)
+            }
+        }
+        calloutImages.retainAll { key ->
+            if (key in activeKeys) true else {
+                try { style.removeImage(key) } catch (_: Exception) { }
+                false
+            }
+        }
+        callouts.setGeoJson(FeatureCollection.fromFeatures(calloutFeatures))
     }
 
     fun setMarkers(list: List<MapMarker>) {
@@ -177,15 +226,18 @@ internal class MapOverlays(private val style: Style, colors: MapOverlayColors, d
         /** MapLibre uses 512 px tiles: metres per px at zoom 0 on the equator. */
         private const val METERS_PER_PX_Z0 = 78271.517
         private const val SRC_ROUTES = "wp-routes"
+        private const val SRC_CALLOUTS = "wp-callouts"
         private const val SRC_MARKERS = "wp-markers"
         private const val SRC_PLAYER = "wp-player"
         private const val SRC_FOG = "wp-fog"
         private const val SRC_EXPLORED = "wp-explored"
         private const val LYR_FOG = "wp-fog"
         private const val LYR_EXPLORED = "wp-explored"
-        private const val LYR_ROUTE_ALT = "wp-route-alt"
-        private const val LYR_ROUTE_CASING = "wp-route-casing"
-        private const val LYR_ROUTE = "wp-route"
+        internal const val LYR_ROUTE_ALT_CASING = "wp-route-alt-casing"
+        internal const val LYR_ROUTE_ALT = "wp-route-alt"
+        internal const val LYR_ROUTE_CASING = "wp-route-casing"
+        internal const val LYR_ROUTE = "wp-route"
+        internal const val LYR_ROUTE_CALLOUTS = "wp-route-callouts"
         private const val LYR_MARKERS = "wp-markers"
         private const val LYR_ACCURACY = "wp-accuracy"
         private const val LYR_CONE = "wp-cone"

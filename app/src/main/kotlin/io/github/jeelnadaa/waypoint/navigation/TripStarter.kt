@@ -18,11 +18,11 @@ import kotlinx.coroutines.flow.first
  */
 class TripStarter(private val app: Application, private val graph: AppGraph) {
 
-    suspend fun start(route: Route, stops: List<RouteStop>, mode: TravelMode) {
+    suspend fun start(route: Route, stops: List<RouteStop>, mode: TravelMode, alternatives: List<Route> = emptyList()) {
         val settings = graph.settings.settings.first()
         val theme = graph.themes.byId(settings.themeId)
         val director = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units)
-        graph.navigation.start(route, stops, mode, settings.units, director)
+        graph.navigation.start(route, stops, mode, settings.units, director, alternatives)
         try {
             NavigationService.start(app)
         } catch (e: IllegalStateException) {

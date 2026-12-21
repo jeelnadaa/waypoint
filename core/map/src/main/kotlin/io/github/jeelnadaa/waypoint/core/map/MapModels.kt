@@ -10,7 +10,18 @@ data class PlayerMarker(
     val coneWidthDeg: Double,
 )
 
-data class MapRoute(val points: List<GeoPoint>, val primary: Boolean)
+data class MapRoute(
+    val points: List<GeoPoint>,
+    val primary: Boolean,
+    /** Route index reported by [WaypointMap]'s `onRouteClick`. */
+    val index: Int = 0,
+    /** Optional pill label (e.g. "24 min", "22 min · 2 min faster"). */
+    val callout: String? = null,
+    /** Where to place [callout] along the route. */
+    val calloutPoint: GeoPoint? = null,
+    /** True when an alternative is meaningfully faster than the active route. */
+    val faster: Boolean = false,
+)
 
 enum class MarkerKind { DESTINATION, STOP, SAVED, SELECTED }
 
@@ -40,4 +51,8 @@ data class MapOverlayColors(
     val routeDash: List<Float>?,
     /** Fog of war colour (usually the theme surface); drawn semi-transparent. */
     val fog: Int = 0xFF000000.toInt(),
+    val surface: Int = fog,
+    val onSurface: Int = 0xFFFFFFFF.toInt(),
+    val onAccent: Int = 0xFF000000.toInt(),
+    val border: Int = routeAlt,
 )

@@ -26,6 +26,10 @@ data class TripSummary(
     val stopsReached: Int,
     val arrived: Boolean,
     val arrivedAtMs: Long,
+    /** True when posted speed limit data was observed during this trip (required for Clean record). */
+    val speedLimitSeen: Boolean = false,
+    /** Number of sustained speeding events recorded during this trip. */
+    val speedingViolations: Int = 0,
 )
 
 /** What a trip earned: [trip] is this trip only, [progress] the new lifetime totals. */
@@ -41,6 +45,7 @@ enum class Achievement(val title: String, val description: String) {
     NIGHT_SHIFT("Night shift", "Arrive 10 times between 20:00 and 05:00"),
     EXPLORER("Explorer", "Explore 1,000 places"),
     MULTI_STOP("Errand master", "Finish a trip with 3 or more stops"),
+    CLEAN_RECORD("Clean record", "Finish a trip within posted speed limits"),
 }
 
 object Rules {
@@ -82,12 +87,12 @@ object Rules {
             nightArrivals = p.nightArrivals + if (night) 1 else 0,
             multiStopTrips = p.multiStopTrips + if (t.arrived && t.stopsReached >= 3) 1 else 0,
         )
-        val earned = Achievement.entries.filter { it.name !in p.achievements && unlocked(it, next, exploredCells) }
+        val earned = Achievement.entries.filter { it.name !in p.achievements && unlocked(it, next, t, exploredCells) }
         val withBadges = next.copy(achievements = p.achievements + earned.associate { it.name to t.arrivedAtMs })
         return TripResult(xp, level(p.xp), level(withBadges.xp), earned, withBadges, t)
     }
 
-    private fun unlocked(a: Achievement, p: Progress, cells: Int): Boolean = when (a) {
+    private fun unlocked(a: Achievement, p: Progress, t: TripSummary, cells: Int): Boolean = when (a) {
         Achievement.FIRST_OBJECTIVE -> p.objectives >= 1
         Achievement.TEN_OBJECTIVES -> p.objectives >= 10
         Achievement.HUNDRED_OBJECTIVES -> p.objectives >= 100
@@ -97,6 +102,7 @@ object Rules {
         Achievement.NIGHT_SHIFT -> p.nightArrivals >= 10
         Achievement.EXPLORER -> cells >= 1_000
         Achievement.MULTI_STOP -> p.multiStopTrips >= 1
+        Achievement.CLEAN_RECORD -> t.arrived && t.speedLimitSeen && t.speedingViolations == 0 && t.meters >= 500.0
     }
 }
 

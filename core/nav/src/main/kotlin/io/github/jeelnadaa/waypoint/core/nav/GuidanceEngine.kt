@@ -2,13 +2,26 @@ package io.github.jeelnadaa.waypoint.core.nav
 
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.LaneDirection
+import io.github.jeelnadaa.waypoint.core.model.LaneInfo
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteProgress
 import io.github.jeelnadaa.waypoint.core.model.Units
 import kotlin.math.max
 
-enum class GuidanceEventType { DEPART, MANEUVER, ARRIVE_SOON, ARRIVED, ARRIVED_STOP, REROUTING, BACK_ON_ROUTE }
+enum class GuidanceEventType {
+    DEPART,
+    MANEUVER,
+    ARRIVE_SOON,
+    ARRIVED,
+    ARRIVED_STOP,
+    REROUTING,
+    BACK_ON_ROUTE,
+    SPEEDING,
+    CHATTER,
+}
 
 data class GuidanceEvent(
     val type: GuidanceEventType,
@@ -17,6 +30,8 @@ data class GuidanceEvent(
     val bucket: DistanceBuckets.Bucket? = null,
     /** 1-based stop number for ARRIVED_STOP. */
     val stopNumber: Int? = null,
+    /** Posted speed limit (km/h) for SPEEDING events. */
+    val speedLimitKmh: Double? = null,
 ) {
     val isNow: Boolean get() = type == GuidanceEventType.MANEUVER && bucket == null
 }
@@ -31,6 +46,10 @@ data class GuidanceState(
     val offRoute: Boolean,
     val arrived: Boolean,
     val progress: RouteProgress?,
+    val speedLimitKmh: Double? = null,
+    val isSpeeding: Boolean = false,
+    val overLimitKmh: Double = 0.0,
+    val lanes: List<LaneInfo> = emptyList(),
 )
 
 data class GuidanceUpdate(val state: GuidanceState, val events: List<GuidanceEvent>, val rerouteNeeded: Boolean)
@@ -59,20 +78,34 @@ class GuidanceEngine(
     private var arrived = false
     private val stopsReached = HashSet<Int>()
     private val pending = ArrayList<GuidanceEvent>()
+    private var speedingSince: Long? = null
+    private var lastSpeedingEvent = Long.MIN_VALUE / 2
+    private var lastChatterAt = Long.MIN_VALUE / 2
+    private var lastGuidanceAt: Long = clock()
+    private var attributes: RouteAttributes = route.attributes
 
     init {
         load(route)
         if (announceDepart) pending += GuidanceEvent(GuidanceEventType.DEPART, maneuvers.firstOrNull()?.first)
     }
 
-    /** Swap in a new route after a reroute; announcements start fresh, no new "depart". */
+    /** Swap in a new route after a reroute or user route switch; announcements start fresh, no new "depart". */
     fun replaceRoute(newRoute: Route) {
         route = newRoute
+        attributes = newRoute.attributes
         load(newRoute)
         fired.clear()
         offSince = null
         offRoute = false
         arriveSoonDone = false
+        speedingSince = null
+        lastGuidanceAt = clock()
+    }
+
+    /** Attach road attributes (speed limits, turn lanes) fetched asynchronously without resetting guidance. */
+    fun updateAttributes(newAttributes: RouteAttributes) {
+        attributes = newAttributes
+        route = route.copy(attributes = newAttributes)
     }
 
     private fun load(r: Route) {
@@ -156,8 +189,74 @@ class GuidanceEngine(
             events += GuidanceEvent(GuidanceEventType.ARRIVED)
         }
 
+        // Speed limit and lane guidance from attached trace_attributes (absent when unavailable).
+        val currentEdge = if (!attributes.isEmpty) attributes.edgeAt(p.segmentIndex) else null
+        val limitKmh = currentEdge?.speedLimitKmh
+        val overKmh = if (limitKmh != null && speedMps != null) (speedMps * 3.6 - limitKmh).coerceAtLeast(0.0) else 0.0
+        var isSpeeding = false
+        if (limitKmh != null && overKmh > SPEEDING_TOLERANCE_KMH && !arrived) {
+            val since = speedingSince ?: now.also { speedingSince = it }
+            if (now - since >= SPEEDING_AFTER_MS) {
+                isSpeeding = true
+                if (now - lastSpeedingEvent >= SPEEDING_COOLDOWN_MS) {
+                    lastSpeedingEvent = now
+                    events += GuidanceEvent(GuidanceEventType.SPEEDING, speedLimitKmh = limitKmh)
+                }
+            }
+        } else {
+            speedingSince = null
+        }
+
+        val lanes = if (!attributes.isEmpty && !offRoute && !arrived) {
+            resolveLanes(p.segmentIndex, next)
+        } else emptyList()
+
+        // Track last non-chatter event so chatter only plays on quiet long straights.
+        if (events.isNotEmpty()) {
+            lastGuidanceAt = now
+        } else if (!offRoute && !arrived && speed >= CHATTER_MIN_SPEED_MPS &&
+            next != null && next.distanceMeters >= CHATTER_MIN_AHEAD_M &&
+            now - lastGuidanceAt >= CHATTER_AFTER_MS &&
+            now - lastChatterAt >= CHATTER_COOLDOWN_MS
+        ) {
+            lastChatterAt = now
+            events += GuidanceEvent(GuidanceEventType.CHATTER)
+        }
+
         val seconds = if (route.distanceMeters > 0) route.durationSeconds * remaining / route.distanceMeters else 0.0
-        return GuidanceUpdate(GuidanceState(next, then, remaining, seconds, offRoute, arrived, p), events, reroute)
+        return GuidanceUpdate(
+            GuidanceState(next, then, remaining, seconds, offRoute, arrived, p, limitKmh, isSpeeding, overKmh, lanes),
+            events,
+            reroute,
+        )
+    }
+
+    private fun resolveLanes(segmentIndex: Int, next: UpcomingManeuver?): List<LaneInfo> {
+        val current = attributes.edgeAt(segmentIndex)?.lanes.orEmpty()
+        val raw = when {
+            next != null && next.distanceMeters <= LANE_LOOKAHEAD_M -> {
+                val targetIdx = maneuvers.firstOrNull { it.first === next.maneuver }?.second ?: segmentIndex
+                val nearTurn = attributes.edges
+                    .filter { it.beginShapeIndex in segmentIndex..targetIdx && it.lanes.isNotEmpty() }
+                    .lastOrNull()?.lanes
+                nearTurn ?: current
+            }
+            else -> current
+        }
+        if (raw.isEmpty() || raw.any { it.active } || next == null) return raw
+        val wanted = desiredLaneDirections(next.maneuver.type)
+        return raw.map { lane -> lane.copy(active = lane.directions.any { it in wanted }) }
+    }
+
+    private fun desiredLaneDirections(maneuverType: Int): Set<LaneDirection> = when (maneuverType) {
+        11 -> setOf(LaneDirection.SHARP_RIGHT, LaneDirection.RIGHT)
+        10, 18, 20 -> setOf(LaneDirection.RIGHT, LaneDirection.SLIGHT_RIGHT)
+        9, 23 -> setOf(LaneDirection.SLIGHT_RIGHT, LaneDirection.RIGHT, LaneDirection.THROUGH)
+        14 -> setOf(LaneDirection.SHARP_LEFT, LaneDirection.LEFT)
+        15, 19, 21 -> setOf(LaneDirection.LEFT, LaneDirection.SLIGHT_LEFT)
+        16, 24 -> setOf(LaneDirection.SLIGHT_LEFT, LaneDirection.LEFT, LaneDirection.THROUGH)
+        12, 13 -> setOf(LaneDirection.UTURN)
+        else -> setOf(LaneDirection.THROUGH)
     }
 
     companion object {
@@ -169,6 +268,14 @@ class GuidanceEngine(
         const val ARRIVE_SOON_M = 300.0
         const val NOW_MIN_M = 30.0
         const val NOW_SECONDS = 4.0
+        const val SPEEDING_TOLERANCE_KMH = 5.0
+        const val SPEEDING_AFTER_MS = 4_000L
+        const val SPEEDING_COOLDOWN_MS = 60_000L
+        const val LANE_LOOKAHEAD_M = 400.0
+        const val CHATTER_MIN_AHEAD_M = 3_000.0
+        const val CHATTER_MIN_SPEED_MPS = 20.0 / 3.6
+        const val CHATTER_AFTER_MS = 90_000L
+        const val CHATTER_COOLDOWN_MS = 300_000L
         /** Valhalla maneuver types: 1-3 start, 4-6 destination. */
         val DEPART_TYPES = setOf(1, 2, 3)
         val ARRIVE_TYPES = setOf(4, 5, 6)

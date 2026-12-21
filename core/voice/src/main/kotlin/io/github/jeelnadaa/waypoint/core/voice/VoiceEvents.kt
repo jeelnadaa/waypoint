@@ -9,6 +9,7 @@ object VoiceEvents {
         "depart", "continue", "turn_left", "turn_right", "slight_left", "slight_right", "sharp_left", "sharp_right",
         "uturn", "keep_left", "keep_right", "ramp_left", "ramp_right", "exit_left", "exit_right", "merge",
         "roundabout", "ferry", "arrive_soon", "arrive", "arrive_stop", "reroute", "back_on_route",
+        "speeding", "chatter",
     )
 
     /** Valhalla maneuver type -> event key. */
@@ -43,5 +44,7 @@ object VoiceEvents {
         GuidanceEventType.ARRIVED_STOP -> "arrive_stop" to "now"
         GuidanceEventType.REROUTING -> "reroute" to "now"
         GuidanceEventType.BACK_ON_ROUTE -> "back_on_route" to "now"
+        GuidanceEventType.SPEEDING -> "speeding" to "now"
+        GuidanceEventType.CHATTER -> "chatter" to "now"
     }
 }

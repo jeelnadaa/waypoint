@@ -65,6 +65,7 @@ fun WaypointMap(
     onCameraIdle: (VisibleArea) -> Unit,
     onUserGesture: () -> Unit,
     modifier: Modifier = Modifier,
+    onRouteClick: ((Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -78,12 +79,15 @@ fun WaypointMap(
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var overlays by remember { mutableStateOf<MapOverlays?>(null) }
+    // Remembered outside LaunchedEffect(overlays, map) so theme/day-night switches never re-fly the camera.
+    var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
     val currentPlayer by rememberUpdatedState(player)
     val currentFollow by rememberUpdatedState(follow)
     val onClick by rememberUpdatedState(onMapClick)
     val onLongClick by rememberUpdatedState(onMapLongClick)
     val onIdle by rememberUpdatedState(onCameraIdle)
     val onGesture by rememberUpdatedState(onUserGesture)
+    val onRoute by rememberUpdatedState(onRouteClick)
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -117,7 +121,23 @@ fun WaypointMap(
         m.moveCamera(CameraUpdateFactory.newCameraPosition(
             CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (initialCenter == null) 2.0 else initialZoom).build(),
         ))
-        m.addOnMapClickListener { onClick(GeoPoint(it.latitude, it.longitude.wrapLon())); false }
+        m.addOnMapClickListener { latLng ->
+            val routeCb = onRoute
+            if (routeCb != null) {
+                val pt = m.projection.toScreenLocation(latLng)
+                val pad = 18f * density.density
+                val box = android.graphics.RectF(pt.x - pad, pt.y - pad, pt.x + pad, pt.y + pad)
+                val hit = m.queryRenderedFeatures(box, MapOverlays.LYR_ROUTE_CALLOUTS, MapOverlays.LYR_ROUTE_ALT)
+                    .firstOrNull { it.hasProperty("routeIndex") && it.getBooleanProperty("primary") != true }
+                val idx = hit?.getNumberProperty("routeIndex")?.toInt()
+                if (idx != null) {
+                    routeCb(idx)
+                    return@addOnMapClickListener true
+                }
+            }
+            onClick(GeoPoint(latLng.latitude, latLng.longitude.wrapLon()))
+            false
+        }
         m.addOnMapLongClickListener { onLongClick(GeoPoint(it.latitude, it.longitude.wrapLon())); true }
         m.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onGesture()
@@ -183,8 +203,6 @@ fun WaypointMap(
         var shownPoint: GeoPoint? = null
         var shownHeading = 0.0
         var lastFrame = 0L
-        // Follow mode the camera has been brought into; a new mode first flies to the player (zoom + orientation).
-        var appliedFollow = FollowMode.NONE
         // Deadband: compass noise of a fraction of a degree must not keep the arrow (and the GPU) busy.
         snapshotFlow { currentPlayer to currentFollow }.distinctUntilChanged { old, new ->
             val a = old.first

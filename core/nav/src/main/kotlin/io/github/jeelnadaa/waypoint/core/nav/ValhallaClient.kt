@@ -1,16 +1,23 @@
 package io.github.jeelnadaa.waypoint.core.nav
 
+import io.github.jeelnadaa.waypoint.core.model.EdgeAttribute
+import io.github.jeelnadaa.waypoint.core.model.LaneDirection
+import io.github.jeelnadaa.waypoint.core.model.LaneInfo
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -18,6 +25,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -34,6 +42,11 @@ interface Router {
     suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units = Units.METRIC): List<Route>
 }
 
+/** Optional lookup of road speed limits and turn-lane guidance via Valhalla /trace_attributes. */
+interface RouteAttributeLookup {
+    suspend fun attributes(route: Route): RouteAttributes
+}
+
 /**
  * Routes from a Valhalla server. Route geometry, distances, times and turn instructions come from
  * Valhalla; everything else (progress, heading, announcements) is computed on the phone.
@@ -42,7 +55,7 @@ class ValhallaClient(
     private val baseUrl: String,
     private val http: OkHttpClient,
     private val language: String = "en-US",
-) : Router {
+) : Router, RouteAttributeLookup {
     /** Returns the main route first, then alternatives (only requested when there are no stops). */
     override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> {
         require(stops.size >= 2) { "need a start and a destination" }
@@ -57,6 +70,20 @@ class ValhallaClient(
             val text = it.body.string()
             if (!it.isSuccessful) throw RoutingException(errorMessage(text) ?: "Routing failed (${it.code})")
             return parse(text, mode)
+        }
+    }
+
+    override suspend fun attributes(route: Route): RouteAttributes {
+        if (route.points.size < 2) return RouteAttributes()
+        val body = traceAttributesRequestJson(route)
+        val request = Request.Builder()
+            .url("$baseUrl/trace_attributes")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+        val response = http.newCall(request).await()
+        response.use {
+            if (!it.isSuccessful) return RouteAttributes()
+            return parseTraceAttributes(it.body.string())
         }
     }
 
@@ -136,6 +163,73 @@ class ValhallaClient(
             json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
 
-        private fun JsonArray?.orEmpty(): List<kotlinx.serialization.json.JsonElement> = this ?: emptyList()
+        /** Builds a Valhalla /trace_attributes request using precision-6 polyline matching. */
+        fun traceAttributesRequestJson(route: Route): String = buildJsonObject {
+            put("encoded_polyline", Polyline.encode(route.points, precision = 6))
+            put("costing", route.mode.valhallaCosting)
+            put("shape_match", "walk_or_snap")
+            put("units", "kilometers")
+            putJsonObject("filters") {
+                put("action", "include")
+                putJsonArray("attributes") {
+                    add("edge.way_id")
+                    add("edge.speed_limit")
+                    add("edge.speed")
+                    add("edge.lane_count")
+                    add("edge.turn_lanes")
+                    add("edge.begin_shape_index")
+                    add("edge.end_shape_index")
+                }
+            }
+        }.toString()
+
+        /** Parses speed limits (km/h) and turn lanes from a Valhalla /trace_attributes JSON response. */
+        fun parseTraceAttributes(body: String): RouteAttributes = runCatching {
+            val root = json.parseToJsonElement(body).jsonObject
+            val edges = (root["edges"] as? JsonArray).orEmpty().mapNotNull { el ->
+                val e = el as? JsonObject ?: return@mapNotNull null
+                val begin = e["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+                val end = e["end_shape_index"]?.jsonPrimitive?.intOrNull ?: begin
+                val limit = e.num("speed_limit")?.takeIf { it in 5.0..200.0 }
+                val advisory = e.num("speed")?.takeIf { it in 5.0..200.0 }
+                val laneCount = e["lane_count"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..12 }
+                val wayId = e["way_id"]?.jsonPrimitive?.longOrNull
+                val lanes = parseTurnLanes(e["turn_lanes"])
+                EdgeAttribute(begin, end, limit, advisory, laneCount, lanes, wayId)
+            }
+            RouteAttributes(edges)
+        }.getOrDefault(RouteAttributes())
+
+        private fun parseTurnLanes(el: JsonElement?): List<LaneInfo> = when (el) {
+            is JsonArray -> el.mapNotNull { item ->
+                val o = item as? JsonObject ?: return@mapNotNull null
+                val dirs = (o["directions"] as? JsonArray).orEmpty()
+                    .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.let(::parseLaneDirection) }
+                if (dirs.isEmpty()) return@mapNotNull null
+                val active = (o["active"] as? JsonPrimitive)?.booleanOrNull ?: false
+                LaneInfo(dirs, active)
+            }
+            is JsonPrimitive -> el.contentOrNull.orEmpty().split('|').mapNotNull { raw ->
+                val dirs = raw.split(';').mapNotNull { parseLaneDirection(it.trim()) }
+                if (dirs.isEmpty()) null else LaneInfo(dirs, active = false)
+            }
+            else -> emptyList()
+        }
+
+        private fun parseLaneDirection(raw: String): LaneDirection? = when (raw.lowercase()) {
+            "through", "straight" -> LaneDirection.THROUGH
+            "slight_left" -> LaneDirection.SLIGHT_LEFT
+            "left" -> LaneDirection.LEFT
+            "sharp_left" -> LaneDirection.SHARP_LEFT
+            "slight_right" -> LaneDirection.SLIGHT_RIGHT
+            "right" -> LaneDirection.RIGHT
+            "sharp_right" -> LaneDirection.SHARP_RIGHT
+            "uturn", "reverse" -> LaneDirection.UTURN
+            "merge_to_left", "merge_left" -> LaneDirection.MERGE_LEFT
+            "merge_to_right", "merge_right" -> LaneDirection.MERGE_RIGHT
+            else -> null
+        }
+
+        private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
     }
 }
