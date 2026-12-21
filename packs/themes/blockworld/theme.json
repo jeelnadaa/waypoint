@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "blockworld",
+  "name": "Blockworld",
+  "version": "1.0.0",
+  "description": "Crisp voxel meadow, timber roads and bright yellow trails.",
+  "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
+  "fonts": { "display": "fonts/display.ttf" },
+  "displayScale": 0.85,
+  "ui": {
+    "dark": true,
+    "surface": "#2E2418", "surface2": "#45362A", "onSurface": "#FFF6E0", "onSurfaceDim": "#D8C6A0",
+    "accent": "#7BD84A", "onAccent": "#10240A", "line": "#5A4733", "border": "#120C06",
+    "borderWidth": 3, "radius": 0
+  },
+  "map": {
+    "land": "#5FA342", "water": "#3D74E0", "park": "#3B7A28", "building": "#9E9B92",
+    "roadMinor": "#C9A86A", "roadMajor": "#AE8A4E", "highway": "#8C8C8C", "highwayCasing": "#4A4A4A",
+    "label": "#13240C", "labelHalo": "#DCEFC9",
+    "route": "#FFE14D", "routeCasing": "#2A2205", "routeAlt": "#E8E2C8",
+    "player": "#FFFFFF", "playerStroke": "#13240C"
+  },
+  "mapVariants": {
+    "night": {
+      "land": "#1D3216", "water": "#1A3264", "park": "#152611", "building": "#3D3C38",
+      "roadMinor": "#5A4B31", "roadMajor": "#7D6438", "highway": "#6E6E6E", "highwayCasing": "#181818",
+      "label": "#E3F2D0", "labelHalo": "#12200D",
+      "route": "#FFE14D", "routeCasing": "#2A2205", "routeAlt": "#9A9581",
+      "player": "#FFFFFF", "playerStroke": "#13240C"
+    }
+  },
+  "lexicon": {
+    "saved_places": { "one": "Spawn Point", "other": "Spawn Points" },
+    "home": "Base", "work": "Workshop", "destination": "Goal", "stop": "Wayblock",
+    "start_navigation": "Let's go", "arrived": "Goal reached", "search_hint": "Find a block",
+    "rerouting": "New path", "xp": "XP"
+  },
+  "defaultVoice": "builder",
+  "minAppVersion": 1
+}

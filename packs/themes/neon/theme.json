@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "neon",
+  "name": "Neon Grid",
+  "version": "1.0.0",
+  "description": "Glowing cyan highways and magenta objectives on a midnight grid.",
+  "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
+  "fonts": { "display": "fonts/display.ttf" },
+  "displayScale": 0.9,
+  "ui": {
+    "dark": true,
+    "surface": "#0A0C14", "surface2": "#151A30", "onSurface": "#E8FBFF", "onSurfaceDim": "#93A8BE",
+    "accent": "#00E5FF", "onAccent": "#00161A", "line": "#1F2A44", "border": "#1F3A55",
+    "borderWidth": 1, "radius": 4
+  },
+  "map": {
+    "land": "#06070C", "water": "#081530", "park": "#071A16", "building": "#0E1326",
+    "roadMinor": "#121A33", "roadMajor": "#1F3470", "highway": "#00E5FF", "highwayCasing": "#002A33",
+    "label": "#79C2E8", "labelHalo": "#06070C",
+    "route": "#FF2BD6", "routeCasing": "#2B0024", "routeAlt": "#4A6FB8",
+    "player": "#FF2BD6", "playerStroke": "#FFFFFF"
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#E6EEF5", "water": "#99C9E8", "park": "#B7E0D4", "building": "#CEDBE8",
+      "roadMinor": "#FFFFFF", "roadMajor": "#B8CFE3", "highway": "#008FA3", "highwayCasing": "#003D47",
+      "label": "#0E293D", "labelHalo": "#F2F7FC",
+      "route": "#C218A3", "routeCasing": "#2B0024", "routeAlt": "#5C748C",
+      "player": "#C218A3", "playerStroke": "#FFFFFF"
+    }
+  },
+  "lexicon": {
+    "saved_places": { "one": "Node", "other": "Nodes" },
+    "home": "Home Node", "work": "Corp Node", "destination": "Target", "stop": "Relay",
+    "start_navigation": "Jack in", "arrived": "Connection established", "search_hint": "Query the grid",
+    "rerouting": "Recalculating path", "xp": "Data"
+  },
+  "defaultVoice": "netrunner",
+  "minAppVersion": 1
+}

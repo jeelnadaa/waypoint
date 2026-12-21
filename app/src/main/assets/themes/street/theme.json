@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "A 90s west-coast sandbox at dusk. Slate streets, sunset orange.",
   "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
   "fonts": { "display": "fonts/display.ttf" },
   "displayScale": 1.08,
   "ui": {
@@ -19,6 +20,15 @@
     "label": "#9AA4B5", "labelHalo": "#1C212B",
     "route": "#FF9F43", "routeCasing": "#3D1E00", "routeAlt": "#7D8799",
     "player": "#FF9F43", "playerStroke": "#FFFFFF"
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#EAE6DF", "water": "#8AC0DE", "park": "#BDD6B5", "building": "#D9D4CB",
+      "roadMinor": "#FFFFFF", "roadMajor": "#F6E2BD", "highway": "#F2A65A", "highwayCasing": "#8A4A10",
+      "label": "#262C36", "labelHalo": "#F7F4EF",
+      "route": "#E06D10", "routeCasing": "#2B1400", "routeAlt": "#6D7686",
+      "player": "#E06D10", "playerStroke": "#FFFFFF"
+    }
   },
   "lexicon": {
     "saved_places": { "one": "Safehouse", "other": "Safehouses" },

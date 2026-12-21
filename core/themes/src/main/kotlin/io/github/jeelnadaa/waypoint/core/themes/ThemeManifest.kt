@@ -13,6 +13,8 @@ data class ThemeManifest(
     val version: String,
     val description: String = "",
     val style: String = "style.json",
+    /** Optional day/night map style files relative to the pack folder (SPEC.md §5). */
+    val variants: ThemeVariants? = null,
     val fonts: ThemeFonts,
     val displayScale: Float = 1f,
     val ui: UiTokens,
@@ -27,6 +29,9 @@ data class ThemeManifest(
         fun parse(text: String): ThemeManifest = json.decodeFromString(serializer(), text)
     }
 }
+
+@Serializable
+data class ThemeVariants(val day: String? = null, val night: String? = null)
 
 @Serializable
 data class ThemeFonts(val display: String, val displayBold: String? = null, val mono: String? = null)

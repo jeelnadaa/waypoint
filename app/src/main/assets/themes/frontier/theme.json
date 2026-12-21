@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Parchment and ink. Dotted trails, dried-red ink for the route.",
   "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
   "fonts": { "display": "fonts/display.ttf" },
   "displayScale": 0.9,
   "ui": {
@@ -20,6 +21,16 @@
     "route": "#A2321F", "routeCasing": "#F3E8CF", "routeAlt": "#8B7656",
     "player": "#A2321F", "playerStroke": "#F3E8CF",
     "minorDash": [2, 1.5], "routeDash": [0.1, 2]
+  },
+  "mapVariants": {
+    "night": {
+      "land": "#241B12", "water": "#1A3238", "park": "#242D1C", "building": "#312418",
+      "roadMinor": "#4B3A26", "roadMajor": "#7B5B35", "highway": "#B07C43", "highwayCasing": "#140E09",
+      "label": "#E3CCA0", "labelHalo": "#1E160E",
+      "route": "#E05A3E", "routeCasing": "#2B0D07", "routeAlt": "#9A8261",
+      "player": "#E05A3E", "playerStroke": "#1C130B",
+      "minorDash": [2, 1.5], "routeDash": [0.1, 2]
+    }
   },
   "lexicon": {
     "saved_places": { "one": "Hideout", "other": "Hideouts" },

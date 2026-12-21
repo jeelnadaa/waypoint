@@ -12,6 +12,10 @@ data class ThemePack(val manifest: ThemeManifest, val location: PackLocation) {
     val id: String get() = manifest.id
     val lexicon: Lexicon by lazy { Lexicon(manifest.lexicon) }
     val styleUri: String get() = location.uri(manifest.style)
+    fun styleUriFor(night: Boolean): String {
+        val chosen = if (night) manifest.variants?.night else manifest.variants?.day
+        return location.uri(chosen ?: manifest.style)
+    }
     fun file(relative: String) = location.path(relative)
 }
 

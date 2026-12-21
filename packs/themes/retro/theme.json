@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "retro",
+  "name": "Retro 8-bit",
+  "version": "1.0.0",
+  "description": "Arcade navy streets, pixel gold highways and coral high-score routes.",
+  "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
+  "fonts": { "display": "fonts/display.ttf" },
+  "displayScale": 0.62,
+  "ui": {
+    "dark": true,
+    "surface": "#14122B", "surface2": "#25214D", "onSurface": "#FFFFFF", "onSurfaceDim": "#BDB8EA",
+    "accent": "#FFCC00", "onAccent": "#1A1400", "line": "#37326B", "border": "#FFFFFF",
+    "borderWidth": 2, "radius": 0
+  },
+  "map": {
+    "land": "#1C1838", "water": "#2466FF", "park": "#16704A", "building": "#2C2758",
+    "roadMinor": "#352F68", "roadMajor": "#5B4FC4", "highway": "#FFCC00", "highwayCasing": "#3A2E00",
+    "label": "#E0DBFF", "labelHalo": "#14122B",
+    "route": "#FF4D6D", "routeCasing": "#3A0010", "routeAlt": "#8D86D9",
+    "player": "#FF4D6D", "playerStroke": "#FFFFFF"
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#DFDCFA", "water": "#4B86FF", "park": "#69C79B", "building": "#C4BFE8",
+      "roadMinor": "#FFFFFF", "roadMajor": "#A9A1EB", "highway": "#FF9E00", "highwayCasing": "#4D3200",
+      "label": "#1C1838", "labelHalo": "#F7F6FF",
+      "route": "#D91E48", "routeCasing": "#3A0010", "routeAlt": "#6D65B0",
+      "player": "#D91E48", "playerStroke": "#FFFFFF"
+    }
+  },
+  "lexicon": {
+    "saved_places": { "one": "Save Point", "other": "Save Points" },
+    "home": "Start", "work": "Stage 2", "destination": "Goal", "stop": "Bonus",
+    "start_navigation": "Press Start", "arrived": "Stage clear", "search_hint": "Search",
+    "rerouting": "Continue?", "xp": "Points"
+  },
+  "defaultVoice": "arcade",
+  "minAppVersion": 1
+}

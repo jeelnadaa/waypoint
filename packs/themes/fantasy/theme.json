@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "fantasy",
+  "name": "Fantasy Realm",
+  "version": "1.0.0",
+  "description": "Illuminated parchment chart with royal violet quest lines and gold trim.",
+  "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
+  "fonts": { "display": "fonts/display.ttf" },
+  "displayScale": 0.96,
+  "ui": {
+    "dark": true,
+    "surface": "#1C1728", "surface2": "#2C2542", "onSurface": "#F5E9C8", "onSurfaceDim": "#C4B48F",
+    "accent": "#E2B857", "onAccent": "#2A1C05", "line": "#3C3256", "border": "#8C7340",
+    "borderWidth": 1, "radius": 12
+  },
+  "map": {
+    "land": "#E9DCBC", "water": "#7AA3C7", "park": "#8FA867", "building": "#D8C6A0",
+    "roadMinor": "#C6AE80", "roadMajor": "#8B6A42", "highway": "#5E3E20", "highwayCasing": "#3A2510",
+    "label": "#3B2A18", "labelHalo": "#F4EAD0",
+    "route": "#6E3AA8", "routeCasing": "#F4EAD0", "routeAlt": "#9C8A68",
+    "player": "#6E3AA8", "playerStroke": "#F4EAD0",
+    "minorDash": [2, 2]
+  },
+  "mapVariants": {
+    "night": {
+      "land": "#211C2E", "water": "#1A2E47", "park": "#223023", "building": "#302842",
+      "roadMinor": "#443A59", "roadMajor": "#7D6442", "highway": "#D6AC4E", "highwayCasing": "#140F1C",
+      "label": "#EFE2BC", "labelHalo": "#1A1526",
+      "route": "#B67CFF", "routeCasing": "#1B0930", "routeAlt": "#8D7F9E",
+      "player": "#B67CFF", "playerStroke": "#1A1526",
+      "minorDash": [2, 2]
+    }
+  },
+  "lexicon": {
+    "saved_places": { "one": "Waystone", "other": "Waystones" },
+    "home": "Keep", "work": "Guild Hall", "destination": "Quest", "stop": "Shrine",
+    "start_navigation": "Begin quest", "arrived": "Quest complete", "search_hint": "Seek a place",
+    "rerouting": "The path shifts", "xp": "Renown"
+  },
+  "defaultVoice": "sage",
+  "minAppVersion": 1
+}

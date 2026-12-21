@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Military radar. Amber objectives on a green tactical grid.",
   "style": "style.json",
+  "variants": { "day": "style-day.json", "night": "style-night.json" },
   "fonts": { "display": "fonts/display.ttf", "displayBold": "fonts/display_bold.ttf", "mono": "fonts/mono.ttf" },
   "displayScale": 1.0,
   "ui": {
@@ -19,6 +20,15 @@
     "label": "#7FBF95", "labelHalo": "#0E1712",
     "route": "#FFB020", "routeCasing": "#3A2600", "routeAlt": "#8FA89A",
     "player": "#FFB020", "playerStroke": "#0B0F0D"
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#D7E1D6", "water": "#8EB4C4", "park": "#B7D0B6", "building": "#C2CFC1",
+      "roadMinor": "#F2F5F1", "roadMajor": "#E4E8DF", "highway": "#4A7D5B", "highwayCasing": "#243F2D",
+      "label": "#182D20", "labelHalo": "#E6EFE5",
+      "route": "#D98200", "routeCasing": "#2A1800", "routeAlt": "#5E7566",
+      "player": "#D98200", "playerStroke": "#FFFFFF"
+    }
   },
   "lexicon": {
     "saved_places": { "one": "Waypoint", "other": "Waypoints" },

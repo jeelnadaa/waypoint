@@ -12,13 +12,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.io.File
 
-/** Every built-in theme pack must load and validate (AGENTS.md §5). */
+/** Every built-in AND downloadable theme pack must load and validate (AGENTS.md §5). */
 class ThemePacksTest {
-    private val root = File("src/main/assets/themes")
-    private val packs = root.listFiles { f -> f.isDirectory }.orEmpty().sortedBy { it.name }
+    private val builtIn = File("src/main/assets/themes").listFiles { f -> f.isDirectory }.orEmpty().sortedBy { it.name }
+    private val downloadable = File("../packs/themes").listFiles { f -> f.isDirectory }.orEmpty().sortedBy { it.name }
+    private val packs = (builtIn + downloadable).sortedBy { it.name }
 
     @Test fun phaseOneWorldsShip() {
-        assertThat(packs.map { it.name }).containsAtLeast("tactical", "street", "frontier")
+        assertThat(builtIn.map { it.name }).containsAtLeast("tactical", "street", "frontier")
+        assertThat(downloadable.map { it.name }).containsAtLeast("neon", "blockworld", "retro", "fantasy")
     }
 
     @Test fun everyPackValidates() {
@@ -41,10 +43,25 @@ class ThemePacksTest {
             val manifest = ThemeManifest.parse(File(dir, "theme.json").readText())
             val style = Json.parseToJsonElement(File(dir, manifest.style).readText()).jsonObject
             assertThat(style["metadata"]!!.jsonObject["theme"]!!.jsonPrimitive.content).isEqualTo(manifest.id)
-            val background = style["layers"]!!.jsonArray.first().jsonObject["paint"]!!.jsonObject["background-color"]!!.jsonPrimitive.content
+            val layers = style["layers"]!!.jsonArray
+            val background = layers.first().jsonObject["paint"]!!.jsonObject["background-color"]!!.jsonPrimitive.content
             assertWithMessage("${dir.name}: run tools/themegen/generate.py").that(background).isEqualTo(manifest.map.land)
             // Offline maps and themes must not depend on anything but the shared tile source.
             assertThat(style["sources"]!!.jsonObject.keys).containsExactly("openmaptiles")
+            // Surrounding labels across zoom levels must be present.
+            val ids = layers.map { it.jsonObject["id"]!!.jsonPrimitive.content }.toSet()
+            assertWithMessage("${dir.name} zoom-tiered labels").that(ids).containsAtLeast(
+                "place-continent", "place-country", "place-state", "place-city", "place-town",
+                "place-suburb", "place-village", "place-neighbourhood", "road-name-major",
+                "road-name-minor", "road-ref-shield", "poi-major", "poi-mid", "poi-minor",
+                "aerodrome-label", "park-name", "mountain-peak", "water-name-point", "water-name-line",
+            )
+            // Validate declared day/night style variants.
+            listOfNotNull(manifest.variants?.day, manifest.variants?.night).forEach { variantFile ->
+                val vStyle = Json.parseToJsonElement(File(dir, variantFile).readText()).jsonObject
+                assertThat(vStyle["metadata"]!!.jsonObject["theme"]!!.jsonPrimitive.content).isEqualTo(manifest.id)
+                assertThat(vStyle["sources"]!!.jsonObject.keys).containsExactly("openmaptiles")
+            }
         }
     }
 

@@ -26,8 +26,14 @@ object ThemeValidator {
         }.mapKeys { "map.${it.key}" }
         colors.filterValues { !ThemeColor.isValid(it) }.forEach { (k, v) -> errors += "$k: invalid colour '$v'" }
 
-        listOfNotNull(manifest.style, manifest.fonts.display, manifest.fonts.displayBold, manifest.fonts.mono)
-            .filterNot(fileExists).forEach { errors += "missing file '$it'" }
+        listOfNotNull(
+            manifest.style,
+            manifest.variants?.day,
+            manifest.variants?.night,
+            manifest.fonts.display,
+            manifest.fonts.displayBold,
+            manifest.fonts.mono,
+        ).filterNot(fileExists).forEach { errors += "missing file '$it'" }
 
         manifest.lexicon.forEach { (key, value) ->
             if (key !in LexiconKeys.ALL) errors += "lexicon: unknown key '$key'"

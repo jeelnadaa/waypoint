@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.map
 
 data class CameraSnapshot(val center: GeoPoint, val zoom: Double)
 
+/** Day/night map appearance (SPEC.md Phase 2b/3). */
+enum class MapAppearance { AUTO, DAY, NIGHT }
+
 data class Settings(
     /** null until the owner picked a world on first run. */
     val themeId: String?,
@@ -26,6 +29,8 @@ data class Settings(
     val voiceId: String?,
     /** Show fog of war on the main map (the World map always shows it). */
     val fogOnMap: Boolean = false,
+    /** Map style day/night variant. */
+    val mapAppearance: MapAppearance = MapAppearance.AUTO,
 ) {
     companion object {
         const val PHONE_VOICE = "phone"
@@ -47,6 +52,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             autoDownloadUpdates = p[AUTO_UPDATES] ?: true,
             voiceId = p[VOICE_ID],
             fogOnMap = p[FOG_ON_MAP] ?: false,
+            mapAppearance = p[MAP_APPEARANCE]?.let { runCatching { MapAppearance.valueOf(it) }.getOrNull() } ?: MapAppearance.AUTO,
         )
     }
 
@@ -57,6 +63,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setAutoDownloadUpdates(on: Boolean) = store.edit { it[AUTO_UPDATES] = on }
     suspend fun setVoice(id: String) = store.edit { it[VOICE_ID] = id }
     suspend fun setFogOnMap(on: Boolean) = store.edit { it[FOG_ON_MAP] = on }
+    suspend fun setMapAppearance(appearance: MapAppearance) = store.edit { it[MAP_APPEARANCE] = appearance.name }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
         it[LAST_LON] = c.center.lon
@@ -71,6 +78,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val AUTO_UPDATES = booleanPreferencesKey("auto_download_updates")
         val VOICE_ID = stringPreferencesKey("voice_id")
         val FOG_ON_MAP = booleanPreferencesKey("fog_on_map")
+        val MAP_APPEARANCE = stringPreferencesKey("map_appearance")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")
         val LAST_ZOOM = doublePreferencesKey("last_zoom")
