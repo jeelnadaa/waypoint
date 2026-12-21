@@ -429,6 +429,78 @@ class ScreensTest {
         }
     }
 
+    @Test fun multiStopPlannerHasDragHandlesAndReordersStops() {
+        val vm = viewModel("tactical")
+        val a = GeoPoint(37.0, -122.0)
+        val cafe = Place("c", "Corner Cafe", GeoPoint(37.01, -122.01), category = "Cafe")
+        val shop = Place("s", "Book Shop", GeoPoint(37.02, -122.02), category = "Shop")
+        val dest = Place("d", "Base", GeoPoint(37.03, -122.03))
+        vm.planTo(dest)
+        vm.addStop(cafe)
+        vm.addStop(shop)
+        waitFor { (vm.state.value.mapMode as? MapMode.Planning)?.stops?.size == 4 }
+        // Reordering via moveStopTo swaps stops cleanly and clears pass-through at boundaries.
+        vm.moveStopTo(1, 2)
+        waitFor {
+            val st = (vm.state.value.mapMode as? MapMode.Planning)?.stops
+            st?.getOrNull(1)?.place?.name == "Book Shop" && st.getOrNull(2)?.place?.name == "Corner Cafe"
+        }
+        val mode = vm.state.value.mapMode as MapMode.Planning
+        val fast = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(
+                io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, shop.point), 2200.0, 300.0, emptyList()),
+                io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(shop.point, cafe.point), 1800.0, 240.0, emptyList()),
+                io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(cafe.point, dest.point), 1500.0, 180.0, emptyList()),
+            ),
+            5500.0, 720.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, mode.copy(routes = listOf(fast), loading = false, error = null), vm) }
+        compose.onNodeWithText("Book Shop").assertIsDisplayed()
+        compose.onNodeWithText("Corner Cafe").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/planner_multistop_tactical.png")
+    }
+
+    @Test fun multiStopTripShowsNextStopAndOverallMetrics() {
+        val vm = viewModel("tactical")
+        val km = 0.0089932
+        val a = GeoPoint(37.0, -122.0)
+        val b = GeoPoint(37.0 + km, -122.0)
+        val c = GeoPoint(37.0 + 3 * km, -122.0)
+        val m = { type: Int, idx: Int, street: String -> io.github.jeelnadaa.waypoint.core.model.Maneuver(type, "", listOf(street), 0.0, 0.0, idx) }
+        val route = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(
+                io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, b), 1000.0, 120.0, listOf(m(1, 0, "Main St"), m(4, 1, ""))),
+                io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(b, c), 2000.0, 360.0, listOf(m(1, 0, "Market Rd"), m(4, 1, ""))),
+            ),
+            3000.0, 480.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+        )
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val stops = listOf(
+            io.github.jeelnadaa.waypoint.core.model.RouteStop(a),
+            io.github.jeelnadaa.waypoint.core.model.RouteStop(b, "Corner Cafe"),
+            io.github.jeelnadaa.waypoint.core.model.RouteStop(c, "Base"),
+        )
+        app.graph.navigation.start(route, stops, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE, io.github.jeelnadaa.waypoint.core.model.Units.METRIC,
+            io.github.jeelnadaa.waypoint.core.voice.VoiceDirector(null, vm.state.value.tokens.lexicon, io.github.jeelnadaa.waypoint.core.model.Units.METRIC))
+        app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 0.5 * km, -122.0), 5f, 0.0, 12.0, 0.0, 1))
+        waitFor { vm.state.value.nav?.guidance != null }
+        val trip = MapMode.Trip(listOf(PlanStop(null), PlanStop(Place("c", "Corner Cafe", b)), PlanStop(Place("d", "Base", c))))
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithText("CHECKPOINT · Corner Cafe").assertIsDisplayed()
+        compose.onNodeWithText("Overall ·", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/trip_multistop_tactical.png")
+        vm.endTrip()
+    }
+
+    @Test fun browseOverlayShowsTrafficToggleAndKeyBanner() {
+        val vm = viewModel("tactical")
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.BrowseOverlay(it, null, vm, {}) }
+        compose.onNodeWithContentDescription("Show live traffic").performClick()
+        waitFor { vm.state.value.settings?.trafficEnabled == true }
+        compose.onNodeWithText("Live traffic needs a free TomTom API key in Settings.").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/browse_traffic_tactical.png")
+    }
+
     @Test fun launcherLogoRendersCleanly() {
         val ctx = ApplicationProvider.getApplicationContext<TestWaypointApp>()
         val size = 256

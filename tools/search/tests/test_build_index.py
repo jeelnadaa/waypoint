@@ -51,3 +51,19 @@ def test_package_and_merge_catalog(tmp_path):
     cat2 = bi.merge_catalog(cat, area2)
     assert len(cat2["areas"]) == 1 and cat2["areas"][0]["version"] == 20261222
     assert json.loads((tmp_path / "out" / "area.json").read_text())["id"] == "monaco"
+
+
+def test_shops_amenities_and_buildings_are_indexed(tmp_path):
+    assert {"cafe", "restaurant", "pharmacy", "atm", "clinic"}.issubset(bi.AMENITY_RANK.keys())
+    assert {"office", "commercial", "mall", "apartments"}.issubset(bi.BUILDING_TYPES)
+    idx = tmp_path / "places.wpsi"
+    count = bi.write_index(idx, [
+        ("Corner Bakery", "MG Road", "Bakery", 12.9716, 77.5946, 24),
+        ("Orion Mall", "Rajajinagar", "Mall", 13.0110, 77.5549, 20),
+        ("Apollo Clinic", "Indiranagar", "Clinic", 12.9784, 77.6408, 18),
+    ])
+    assert count == 3
+    text = idx.read_bytes().decode("utf-8")
+    assert "Corner Bakery\tMG Road\tBakery" in text
+    assert "Orion Mall\tRajajinagar\tMall" in text
+    assert "Apollo Clinic\tIndiranagar\tClinic" in text

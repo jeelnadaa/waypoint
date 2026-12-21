@@ -19,7 +19,8 @@
     "roadMinor": "#352F68", "roadMajor": "#5B4FC4", "highway": "#FFCC00", "highwayCasing": "#3A2E00",
     "label": "#E0DBFF", "labelHalo": "#14122B",
     "route": "#FF4D6D", "routeCasing": "#3A0010", "routeAlt": "#8D86D9",
-    "player": "#FF4D6D", "playerStroke": "#FFFFFF"
+    "player": "#FF4D6D", "playerStroke": "#FFFFFF",
+    "traffic": { "free": "#00F08A", "moderate": "#FFCC00", "heavy": "#FF6F3C", "severe": "#FF2957" }
   },
   "mapVariants": {
     "day": {

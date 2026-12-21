@@ -211,6 +211,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { graph.settings.setMapAppearance(appearance) }
         _state.update { it.copy(mapIsNight = resolveNight(appearance, player.value?.fix?.point)) }
     }
+    fun setTrafficEnabled(on: Boolean) {
+        viewModelScope.launch { graph.settings.setTrafficEnabled(on) }
+        if (on && effectiveTrafficKey(_state.value.settings).isNullOrBlank()) {
+            _state.update { it.copy(message = getApplication<Application>().getString(io.github.jeelnadaa.waypoint.R.string.traffic_key_needed)) }
+        }
+    }
+    fun setTrafficApiKey(key: String) = viewModelScope.launch { graph.settings.setTrafficApiKey(key) }
+
+    fun effectiveTrafficKey(settings: io.github.jeelnadaa.waypoint.core.data.Settings?): String? {
+        val fromUser = settings?.trafficApiKey?.trim().orEmpty()
+        if (fromUser.isNotEmpty()) return fromUser
+        return BuildConfig.TOMTOM_TRAFFIC_KEY.trim().takeIf { it.isNotEmpty() }
+    }
 
     private fun resolveNight(
         appearance: io.github.jeelnadaa.waypoint.core.data.MapAppearance,
@@ -376,6 +389,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Moves any stop (start, intermediate, or destination) from [fromIndex] to [toIndex]. */
+    fun moveStopTo(fromIndex: Int, toIndex: Int) = editStops { list ->
+        if (fromIndex in list.indices && toIndex in list.indices && fromIndex != toIndex) {
+            val moved = list.removeAt(fromIndex)
+            list.add(toIndex, moved)
+            // Start and destination are never pass-through points.
+            list[0] = list[0].copy(passThrough = false)
+            list[list.lastIndex] = list[list.lastIndex].copy(passThrough = false)
+        }
+    }
+
     fun togglePassThrough(index: Int) = editStops { list ->
         if (index in 1 until list.lastIndex) list[index] = list[index].copy(passThrough = !list[index].passThrough)
     }
@@ -408,6 +432,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             is MapMode.Trip -> graph.navigation.switchRoute(index)
             else -> Unit
+        }
+    }
+
+    /** Tap on a rendered shop, POI, landmark, park, peak, or building housenumber on the map. */
+    fun onFeatureClick(feature: io.github.jeelnadaa.waypoint.core.map.TappedFeature) {
+        val mode = _state.value.mapMode
+        if (mode is MapMode.Trip) return // avoid distracting place sheets while actively driving
+        val pin = Place(
+            id = "poi:${feature.point.lat},${feature.point.lon}:${feature.name}",
+            name = feature.name,
+            point = feature.point,
+            category = feature.category,
+            subtitle = "%.5f, %.5f".format(feature.point.lat, feature.point.lon),
+        )
+        if (mode is MapMode.Planning) {
+            addStop(pin)
+        } else {
+            selectPlace(pin)
+        }
+        viewModelScope.launch {
+            val found = runCatching { graph.photon.reverse(feature.point) }.getOrNull() ?: return@launch
+            val enriched = pin.copy(subtitle = found.subtitle.ifBlank { pin.subtitle })
+            _state.update { s ->
+                when (val m = s.mapMode) {
+                    is MapMode.PlaceSelected -> if (m.place.id == pin.id) s.copy(mapMode = m.copy(place = enriched)) else s
+                    is MapMode.Planning -> s.copy(mapMode = m.copy(stops = m.stops.map { st -> if (st.place?.id == pin.id) st.copy(place = enriched) else st }))
+                    else -> s
+                }
+            }
         }
     }
 

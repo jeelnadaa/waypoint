@@ -23,7 +23,10 @@ object ThemeValidator {
                 "roadMajor" to roadMajor, "highway" to highway, "highwayCasing" to highwayCasing, "label" to label,
                 "labelHalo" to labelHalo, "route" to route, "routeCasing" to routeCasing, "routeAlt" to routeAlt,
                 "player" to player, "playerStroke" to playerStroke)
-        }.mapKeys { "map.${it.key}" }
+        }.mapKeys { "map.${it.key}" } + (manifest.map.traffic?.let { tr ->
+            mapOf("free" to tr.free, "moderate" to tr.moderate, "heavy" to tr.heavy, "severe" to tr.severe)
+                .mapKeys { "map.traffic.${it.key}" }
+        } ?: emptyMap())
         colors.filterValues { !ThemeColor.isValid(it) }.forEach { (k, v) -> errors += "$k: invalid colour '$v'" }
 
         listOfNotNull(

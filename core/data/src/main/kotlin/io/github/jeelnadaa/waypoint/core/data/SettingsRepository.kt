@@ -31,6 +31,10 @@ data class Settings(
     val fogOnMap: Boolean = false,
     /** Map style day/night variant. */
     val mapAppearance: MapAppearance = MapAppearance.AUTO,
+    /** Theme-matched live traffic flow overlay (requires a TomTom API key). */
+    val trafficEnabled: Boolean = false,
+    /** Optional user-supplied TomTom API key stored locally (never committed). */
+    val trafficApiKey: String = "",
 ) {
     companion object {
         const val PHONE_VOICE = "phone"
@@ -53,6 +57,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             voiceId = p[VOICE_ID],
             fogOnMap = p[FOG_ON_MAP] ?: false,
             mapAppearance = p[MAP_APPEARANCE]?.let { runCatching { MapAppearance.valueOf(it) }.getOrNull() } ?: MapAppearance.AUTO,
+            trafficEnabled = p[TRAFFIC_ENABLED] ?: false,
+            trafficApiKey = p[TRAFFIC_API_KEY].orEmpty(),
         )
     }
 
@@ -64,6 +70,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setVoice(id: String) = store.edit { it[VOICE_ID] = id }
     suspend fun setFogOnMap(on: Boolean) = store.edit { it[FOG_ON_MAP] = on }
     suspend fun setMapAppearance(appearance: MapAppearance) = store.edit { it[MAP_APPEARANCE] = appearance.name }
+    suspend fun setTrafficEnabled(on: Boolean) = store.edit { it[TRAFFIC_ENABLED] = on }
+    suspend fun setTrafficApiKey(key: String) = store.edit { it[TRAFFIC_API_KEY] = key.trim() }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
         it[LAST_LON] = c.center.lon
@@ -79,6 +87,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val VOICE_ID = stringPreferencesKey("voice_id")
         val FOG_ON_MAP = booleanPreferencesKey("fog_on_map")
         val MAP_APPEARANCE = stringPreferencesKey("map_appearance")
+        val TRAFFIC_ENABLED = booleanPreferencesKey("traffic_enabled")
+        val TRAFFIC_API_KEY = stringPreferencesKey("traffic_api_key")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")
         val LAST_ZOOM = doublePreferencesKey("last_zoom")

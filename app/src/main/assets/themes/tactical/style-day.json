@@ -1949,6 +1949,84 @@
    }
   },
   {
+   "id": "poi-shop-dot",
+   "type": "circle",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "minzoom": 15,
+   "filter": [
+    "all",
+    [
+     "any",
+     [
+      "has",
+      "name:en"
+     ],
+     [
+      "has",
+      "name"
+     ]
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "shop",
+      "grocery",
+      "cafe",
+      "restaurant",
+      "fast_food",
+      "bakery",
+      "pharmacy",
+      "fuel",
+      "atm",
+      "bank",
+      "bar",
+      "pub",
+      "ice_cream",
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctor",
+      "veterinary",
+      "school",
+      "college",
+      "library",
+      "post_office",
+      "parking",
+      "laundry",
+      "hairdresser",
+      "clothing_store",
+      "lodging"
+     ],
+     true,
+     false
+    ]
+   ],
+   "paint": {
+    "circle-radius": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     2.0,
+     18,
+     3.0
+    ],
+    "circle-color": "#6F5312",
+    "circle-opacity": 0.8,
+    "circle-stroke-color": "#E6EFE5",
+    "circle-stroke-width": 0.7
+   }
+  },
+  {
    "id": "poi-major",
    "type": "symbol",
    "source": "openmaptiles",
@@ -2131,11 +2209,122 @@
    }
   },
   {
-   "id": "poi-minor",
+   "id": "poi-shop",
    "type": "symbol",
    "source": "openmaptiles",
    "source-layer": "poi",
    "minzoom": 15,
+   "filter": [
+    "all",
+    [
+     "any",
+     [
+      "has",
+      "name:en"
+     ],
+     [
+      "has",
+      "name"
+     ]
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "shop",
+      "grocery",
+      "cafe",
+      "restaurant",
+      "fast_food",
+      "bakery",
+      "pharmacy",
+      "fuel",
+      "atm",
+      "bank",
+      "bar",
+      "pub",
+      "ice_cream",
+      "hospital",
+      "clinic",
+      "dentist",
+      "doctor",
+      "veterinary",
+      "school",
+      "college",
+      "library",
+      "post_office",
+      "parking",
+      "laundry",
+      "hairdresser",
+      "clothing_store",
+      "lodging"
+     ],
+     true,
+     false
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     9.2,
+     18,
+     11.0
+    ],
+    "text-variable-anchor": [
+     "top",
+     "bottom",
+     "left",
+     "right"
+    ],
+    "text-radial-offset": 0.42,
+    "text-max-width": 7,
+    "text-padding": 1,
+    "symbol-sort-key": [
+     "coalesce",
+     [
+      "get",
+      "rank"
+     ],
+     99
+    ]
+   },
+   "paint": {
+    "text-halo-color": "#E6EFE5",
+    "text-halo-width": 1.2,
+    "text-halo-blur": 0.4,
+    "text-color": "#2F4336"
+   }
+  },
+  {
+   "id": "poi-minor",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "minzoom": 14.5,
    "filter": [
     "all",
     [
@@ -2177,16 +2366,28 @@
     "text-font": [
      "Noto Sans Regular"
     ],
-    "text-size": 10,
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     14.5,
+     9.2,
+     18,
+     10.8
+    ],
     "text-variable-anchor": [
      "top",
      "bottom",
      "left",
      "right"
     ],
-    "text-radial-offset": 0.45,
+    "text-radial-offset": 0.42,
     "text-max-width": 7,
-    "text-padding": 2,
+    "text-padding": 1,
     "symbol-sort-key": [
      "coalesce",
      [
@@ -2198,7 +2399,7 @@
    },
    "paint": {
     "text-halo-color": "#E6EFE5",
-    "text-halo-width": 1.4,
+    "text-halo-width": 1.2,
     "text-halo-blur": 0.4,
     "text-color": "#3A4D41"
    }
@@ -2208,7 +2409,7 @@
    "type": "symbol",
    "source": "openmaptiles",
    "source-layer": "housenumber",
-   "minzoom": 17,
+   "minzoom": 16,
    "filter": [
     "has",
     "housenumber"

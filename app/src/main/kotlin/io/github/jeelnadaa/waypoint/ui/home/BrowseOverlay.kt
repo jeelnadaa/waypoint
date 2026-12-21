@@ -90,6 +90,10 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
             if (!state.online) {
                 WpBanner(WpIcons.Wifi, stringResource(R.string.offline_title), stringResource(R.string.offline_body), null, {})
             }
+            val trafficOn = state.settings?.trafficEnabled == true
+            if (trafficOn && vm.effectiveTrafficKey(state.settings).isNullOrBlank()) {
+                WpBanner(WpIcons.Traffic, stringResource(R.string.traffic_layer), stringResource(R.string.traffic_key_needed), stringResource(R.string.settings), { vm.open(Screen.Settings) })
+            }
             val update = state.update
             if (update is UpdateUi.Ready) {
                 WpBanner(WpIcons.Download, stringResource(R.string.update_ready, update.update.info.versionName), stringResource(R.string.update_sub), stringResource(R.string.install), { vm.installUpdate() })
@@ -98,6 +102,13 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             Column(Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val trafficOn = state.settings?.trafficEnabled == true
+                WpIconButton(
+                    icon = WpIcons.Traffic,
+                    contentDescription = stringResource(if (trafficOn) R.string.traffic_hide else R.string.traffic_show),
+                    onClick = { vm.setTrafficEnabled(!trafficOn) },
+                    tint = if (trafficOn) t.accent else t.onSurface,
+                )
                 WpIconButton(WpIcons.Layers, stringResource(R.string.change_world), { vm.open(Screen.WorldPicker(firstRun = false)) })
                 WpIconButton(
                     icon = if (state.follow == FollowMode.HEADING_UP) WpIcons.Compass else WpIcons.Locate,

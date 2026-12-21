@@ -39,6 +39,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
         else -> 80.dp
     }
     Box(Modifier.fillMaxSize()) {
+        val trafficKey = if (state.settings?.trafficEnabled == true) vm.effectiveTrafficKey(state.settings) else null
         WaypointMap(
             styleUri = theme.styleUriFor(state.mapIsNight),
             colors = colors,
@@ -56,6 +57,8 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             onCameraIdle = vm::onCameraIdle,
             onUserGesture = vm::onUserGesture,
             onRouteClick = vm::selectRoute,
+            onFeatureClick = vm::onFeatureClick,
+            trafficApiKey = trafficKey,
             modifier = Modifier.fillMaxSize(),
         )
         if (state.screen == io.github.jeelnadaa.waypoint.ui.Screen.WorldMap) return@Box
@@ -87,7 +90,19 @@ private fun routesFor(state: AppUiState): List<MapRoute> = when (val mode = stat
     is MapMode.Trip -> {
         val nav = state.nav ?: return emptyList()
         buildList {
-            add(MapRoute(nav.route.points, primary = true, index = 0))
+            val legIdx = (nav.guidance?.currentLegIndex ?: 0).coerceIn(0, (nav.route.legs.size - 1).coerceAtLeast(0))
+            if (nav.route.legs.size > 1 && legIdx < nav.route.legs.lastIndex) {
+                val splitIdx = nav.route.legs.take(legIdx + 1).sumOf { (it.points.size - 1).coerceAtLeast(0) }
+                    .coerceIn(0, (nav.route.points.size - 1).coerceAtLeast(0))
+                val currentPts = nav.route.points.take(splitIdx + 1)
+                val futurePts = nav.route.points.drop(splitIdx)
+                add(MapRoute(currentPts, primary = true, index = 0))
+                if (futurePts.size >= 2) {
+                    add(MapRoute(futurePts, primary = false, index = -1, futureLeg = true))
+                }
+            } else {
+                add(MapRoute(nav.route.points, primary = true, index = 0))
+            }
             nav.alternatives.forEachIndexed { idx, alt ->
                 add(
                     MapRoute(

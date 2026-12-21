@@ -21,6 +21,23 @@ data class MapRoute(
     val calloutPoint: GeoPoint? = null,
     /** True when an alternative is meaningfully faster than the active route. */
     val faster: Boolean = false,
+    /** True for legs after the next stop on a multi-stop active trip (drawn softer/dashed). */
+    val futureLeg: Boolean = false,
+)
+
+/** A rendered shop, POI, landmark, park, peak, or building housenumber tapped directly on the map. */
+data class TappedFeature(
+    val name: String,
+    val category: String,
+    val point: GeoPoint,
+)
+
+/** Theme-matched traffic flow colors drawn over the road network. */
+data class TrafficOverlayColors(
+    val free: Int,
+    val moderate: Int,
+    val heavy: Int,
+    val severe: Int,
 )
 
 enum class MarkerKind { DESTINATION, STOP, SAVED, SELECTED }
@@ -55,4 +72,10 @@ data class MapOverlayColors(
     val onSurface: Int = 0xFFFFFFFF.toInt(),
     val onAccent: Int = 0xFF000000.toInt(),
     val border: Int = routeAlt,
+    val traffic: TrafficOverlayColors = TrafficOverlayColors(
+        free = 0xFF38E07A.toInt(),
+        moderate = 0xFFFFB020.toInt(),
+        heavy = 0xFFFF6B2B.toInt(),
+        severe = 0xFFFF3B4E.toInt(),
+    ),
 )

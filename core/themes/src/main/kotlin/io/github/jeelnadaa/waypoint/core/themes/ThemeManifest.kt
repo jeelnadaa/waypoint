@@ -70,6 +70,16 @@ data class MapTokens(
     val playerStroke: String,
     val minorDash: List<Float>? = null,
     val routeDash: List<Float>? = null,
+    /** Optional theme-matched traffic flow colors (free / moderate / heavy / severe). */
+    val traffic: TrafficTokens? = null,
+)
+
+@Serializable
+data class TrafficTokens(
+    val free: String,
+    val moderate: String,
+    val heavy: String,
+    val severe: String,
 )
 
 object ThemeColor {

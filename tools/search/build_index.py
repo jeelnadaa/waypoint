@@ -41,13 +41,27 @@ AMENITY_RANK = {
     "school": 16,
     "fuel": 18,
     "bank": 22,
-    "pharmacy": 22,
+    "atm": 26,
+    "pharmacy": 20,
+    "clinic": 18,
+    "dentist": 22,
     "police": 18,
     "fire_station": 18,
     "bus_station": 10,
     "marketplace": 16,
     "place_of_worship": 18,
+    "restaurant": 22,
+    "cafe": 22,
+    "fast_food": 24,
+    "bar": 24,
+    "pub": 24,
+    "library": 18,
+    "post_office": 20,
+    "parking": 22,
+    "theatre": 18,
+    "cinema": 18,
 }
+BUILDING_TYPES = {"office", "commercial", "retail", "apartments", "mall", "public", "civic", "hospital", "hotel", "university", "school"}
 
 
 def normalize(s: str) -> str:
@@ -128,10 +142,12 @@ def extract_osm_pbf(pbf: pathlib.Path) -> list[tuple[str, str, str, float, float
                 return
             place = tags.get("place")
             amenity = tags.get("amenity")
+            shop = tags.get("shop")
+            building = tags.get("building")
             railway = tags.get("railway")
             aeroway = tags.get("aeroway")
             tourism = tags.get("tourism")
-            sub = ", ".join(x for x in (tags.get("addr:city"), tags.get("is_in:state"), tags.get("addr:state")) if x)
+            sub = ", ".join(x for x in (tags.get("addr:street"), tags.get("addr:city"), tags.get("is_in:state"), tags.get("addr:state")) if x)
             if place in PLACE_RANK:
                 rows.append((name, sub, place.replace("_", " ").title(), lat, lon, PLACE_RANK[place]))
             elif aeroway == "aerodrome":
@@ -142,12 +158,31 @@ def extract_osm_pbf(pbf: pathlib.Path) -> list[tuple[str, str, str, float, float
                 rows.append((name, sub, "Station", lat, lon, 8 if railway == "station" else 16))
             elif amenity in AMENITY_RANK:
                 rows.append((name, sub, amenity.replace("_", " ").title(), lat, lon, AMENITY_RANK[amenity]))
+            elif shop:
+                cat = "Shop" if shop == "yes" else shop.replace("_", " ").title()
+                rank = 20 if shop in ("supermarket", "mall", "department_store") else 24
+                rows.append((name, sub, cat, lat, lon, rank))
             elif tourism in ("attraction", "museum", "viewpoint", "hotel"):
                 rows.append((name, sub, tourism.title(), lat, lon, 14 if tourism == "attraction" else 18))
+            elif building in BUILDING_TYPES:
+                rows.append((name, sub, building.replace("_", " ").title(), lat, lon, 26))
 
         def node(self, n):
             if n.location.valid() and ("name" in n.tags or "name:en" in n.tags):
                 self._visit(n.tags, n.location.lat, n.location.lon)
+
+        def way(self, w):
+            if not ("name" in w.tags or "name:en" in w.tags):
+                return
+            if not any(k in w.tags for k in ("shop", "amenity", "building", "tourism", "aeroway", "railway")):
+                return
+            lats, lons = [], []
+            for nd in w.nodes:
+                if nd.location.valid():
+                    lats.append(nd.location.lat)
+                    lons.append(nd.location.lon)
+            if lats:
+                self._visit(w.tags, sum(lats) / len(lats), sum(lons) / len(lons))
 
     Handler().apply_file(str(pbf), locations=True)
     return rows

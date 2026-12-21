@@ -186,4 +186,19 @@
     <string name="speed_limit_cd">Speed limit %1$d</string>
     <string name="heat_label">Heat</string>
     <string name="lane_guidance_cd">Lane guidance</string>
+    <string name="drag_stop_cd">Drag to reorder stop</string>
+    <string name="route_overall_summary">Overall · %1$s · %2$s · %3$s · %4$s</string>
+
+    <!-- Live traffic -->
+    <string name="traffic_layer">Live traffic</string>
+    <string name="traffic_layer_sub">Theme-colored congestion overlay (TomTom v4 vector flow)</string>
+    <string name="traffic_show">Show live traffic</string>
+    <string name="traffic_hide">Hide live traffic</string>
+    <string name="traffic_key_title">Traffic API key</string>
+    <string name="traffic_key_hint">Paste your free TomTom developer key to show real-time congestion in your theme\'s colors. Stored only on this phone.</string>
+    <string name="traffic_key_needed">Live traffic needs a free TomTom API key in Settings.</string>
+    <string name="traffic_key_set">Configured on device</string>
+    <string name="traffic_key_none">Not set (tap to add key)</string>
+    <string name="traffic_key_placeholder">TomTom API key</string>
+    <string name="traffic_clear">Clear</string>
 </resources>

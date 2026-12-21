@@ -20,7 +20,8 @@
     "label": "#4E3620", "labelHalo": "#E6D4AA",
     "route": "#A2321F", "routeCasing": "#F3E8CF", "routeAlt": "#8B7656",
     "player": "#A2321F", "playerStroke": "#F3E8CF",
-    "minorDash": [2, 1.5], "routeDash": [0.1, 2]
+    "minorDash": [2, 1.5], "routeDash": [0.1, 2],
+    "traffic": { "free": "#6B8E4E", "moderate": "#C78A28", "heavy": "#B5502A", "severe": "#8B2318" }
   },
   "mapVariants": {
     "night": {

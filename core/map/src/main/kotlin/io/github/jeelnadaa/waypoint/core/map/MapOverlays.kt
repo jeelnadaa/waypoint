@@ -40,6 +40,8 @@ import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.TileSet
+import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -58,6 +60,8 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
     private val accuracyLayer: CircleLayer
     private val calloutImages = HashSet<String>()
     private var lastAccuracyKey = ""
+    private var activeTrafficKey: String? = null
+    private val firstSymbolId: String? = style.layers.firstOrNull { it is SymbolLayer }?.id
 
     init {
         style.addImage(IMG_ARROW, MarkerBitmaps.arrow(colors.player, colors.playerStroke, density))
@@ -67,7 +71,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.playerStroke, colors.route, density, sizeDp = 18))
 
         // Place routes beneath the first symbol layer so surrounding road/place names stay legible.
-        val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }?.id
+        val firstSymbol = firstSymbolId
         fun addBelowSymbols(layer: org.maplibre.android.style.layers.Layer) {
             if (firstSymbol != null) style.addLayerBelow(layer, firstSymbol) else style.addLayer(layer)
         }
@@ -93,13 +97,19 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         style.addSource(player)
 
         val isPrimary = Expression.eq(Expression.get("primary"), Expression.literal(true))
-        addBelowSymbols(LineLayer(LYR_ROUTE_ALT_CASING, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
+        val isFuture = Expression.eq(Expression.get("futureLeg"), Expression.literal(true))
+        val isAlt = Expression.all(Expression.not(isPrimary), Expression.not(isFuture))
+        addBelowSymbols(LineLayer(LYR_ROUTE_ALT_CASING, SRC_ROUTES).withFilter(isAlt).withProperties(
             lineColor(colors.routeCasing), lineWidth(10f), lineOpacity(0.5f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
         ))
-        addBelowSymbols(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(Expression.not(isPrimary)).withProperties(
+        addBelowSymbols(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(isAlt).withProperties(
             lineColor(colors.routeAlt), lineWidth(6.5f), lineOpacity(0.92f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        addBelowSymbols(LineLayer(LYR_ROUTE_FUTURE, SRC_ROUTES).withFilter(isFuture).withProperties(
+            lineColor(colors.route), lineWidth(5.5f), lineOpacity(0.5f), lineDasharray(arrayOf(2f, 2f)),
+            lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND),
         ))
         addBelowSymbols(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isPrimary).withProperties(
             lineColor(colors.routeCasing), lineWidth(12f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
@@ -143,11 +153,56 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         explored.setGeoJson(FeatureCollection.fromFeatures(cells.orEmpty().map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }))
     }
 
+    /** Shows or hides the theme-colored TomTom v4 live traffic vector flow overlay beneath route lines. */
+    fun setTraffic(apiKey: String?) {
+        val clean = apiKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (clean == activeTrafficKey) return
+        activeTrafficKey = clean
+        if (style.getLayer(LYR_TRAFFIC) != null) style.removeLayer(LYR_TRAFFIC)
+        if (style.getSource(SRC_TRAFFIC) != null) style.removeSource(SRC_TRAFFIC)
+        if (clean == null) return
+        val tileSet = TileSet("2.1.0", TrafficConfig.tileUrl(clean)).apply {
+            minZoom = TrafficConfig.MIN_ZOOM
+            maxZoom = TrafficConfig.MAX_ZOOM
+        }
+        style.addSource(VectorSource(SRC_TRAFFIC, tileSet))
+        val tr = colors.traffic
+        val flowColor = Expression.interpolate(
+            Expression.linear(),
+            Expression.coalesce(Expression.get(TrafficConfig.PROP_LEVEL), Expression.literal(1.0)),
+            Expression.stop(TrafficConfig.LEVEL_SEVERE, Expression.color(tr.severe)),
+            Expression.stop(TrafficConfig.LEVEL_HEAVY, Expression.color(tr.heavy)),
+            Expression.stop(TrafficConfig.LEVEL_MODERATE, Expression.color(tr.moderate)),
+            Expression.stop(TrafficConfig.LEVEL_FREE, Expression.color(tr.free)),
+        )
+        val flowWidth = Expression.interpolate(
+            Expression.linear(),
+            Expression.zoom(),
+            Expression.stop(8, 1.5f),
+            Expression.stop(12, 2.8f),
+            Expression.stop(16, 5.2f),
+            Expression.stop(19, 8.0f),
+        )
+        val layer = LineLayer(LYR_TRAFFIC, SRC_TRAFFIC).apply {
+            sourceLayer = TrafficConfig.SOURCE_LAYER
+            setProperties(
+                lineColor(flowColor),
+                lineWidth(flowWidth),
+                lineOpacity(0.82f),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }
+        val anchor = listOf(LYR_ROUTE_ALT_CASING, firstSymbolId).firstOrNull { it != null && style.getLayer(it) != null }
+        if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
+    }
+
     fun setRoutes(list: List<MapRoute>) {
-        // Alternatives first so the primary route draws on top within each layer.
-        val features = list.sortedBy { it.primary }.filter { it.points.size >= 2 }.map { r ->
+        // Alternatives and future legs first so the primary current leg draws on top.
+        val features = list.sortedBy { if (it.primary) 2 else if (it.futureLeg) 1 else 0 }.filter { it.points.size >= 2 }.map { r ->
             Feature.fromGeometry(LineString.fromLngLats(r.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
                 addBooleanProperty("primary", r.primary)
+                addBooleanProperty("futureLeg", r.futureLeg)
                 addNumberProperty("routeIndex", r.index)
             }
         }
@@ -231,10 +286,13 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         private const val SRC_PLAYER = "wp-player"
         private const val SRC_FOG = "wp-fog"
         private const val SRC_EXPLORED = "wp-explored"
+        private const val SRC_TRAFFIC = "wp-traffic"
+        private const val LYR_TRAFFIC = "wp-traffic-flow"
         private const val LYR_FOG = "wp-fog"
         private const val LYR_EXPLORED = "wp-explored"
         internal const val LYR_ROUTE_ALT_CASING = "wp-route-alt-casing"
         internal const val LYR_ROUTE_ALT = "wp-route-alt"
+        internal const val LYR_ROUTE_FUTURE = "wp-route-future"
         internal const val LYR_ROUTE_CASING = "wp-route-casing"
         internal const val LYR_ROUTE = "wp-route"
         internal const val LYR_ROUTE_CALLOUTS = "wp-route-callouts"

@@ -54,8 +54,10 @@ class ThemePacksTest {
                 "place-continent", "place-country", "place-state", "place-city", "place-town",
                 "place-suburb", "place-village", "place-neighbourhood", "road-name-major",
                 "road-name-minor", "road-ref-shield", "poi-major", "poi-mid", "poi-minor",
+                "poi-shop", "poi-shop-dot", "housenumber",
                 "aerodrome-label", "park-name", "mountain-peak", "water-name-point", "water-name-line",
             )
+            assertWithMessage("${dir.name} traffic palette").that(manifest.map.traffic).isNotNull()
             // Validate declared day/night style variants.
             listOfNotNull(manifest.variants?.day, manifest.variants?.night).forEach { variantFile ->
                 val vStyle = Json.parseToJsonElement(File(dir, variantFile).readText()).jsonObject

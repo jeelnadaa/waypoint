@@ -11,6 +11,15 @@ plugins {
 val versionProps = Properties().apply {
     rootProject.file("version.properties").inputStream().use { load(it) }
 }
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+val tomtomTrafficKey = (
+    providers.environmentVariable("TOMTOM_TRAFFIC_KEY").orNull
+        ?: localProps.getProperty("TOMTOM_TRAFFIC_KEY")
+        ?: ""
+).trim().replace("\\", "\\\\").replace("\"", "\\\"")
 val versionMajor = versionProps.getProperty("VERSION_MAJOR").trim()
 val versionMinor = versionProps.getProperty("VERSION_MINOR").trim()
 // CI passes -PversionCode / -PversionName (from the workflow run number). Local builds use 1 / x.y.0-local.
@@ -42,6 +51,7 @@ android {
         buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
         buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de\"")
+        buildConfigField("String", "TOMTOM_TRAFFIC_KEY", "\"$tomtomTrafficKey\"")
     }
 
     signingConfigs {

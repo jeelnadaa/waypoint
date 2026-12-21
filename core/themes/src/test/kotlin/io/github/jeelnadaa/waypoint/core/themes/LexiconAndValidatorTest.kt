@@ -61,4 +61,13 @@ class LexiconAndValidatorTest {
         assertThat(ThemeColor.isValid("FFB020")).isFalse()
         assertThat(Json.parseToJsonElement(manifestJson).jsonObject.containsKey("lexicon")).isTrue()
     }
+
+    @Test fun invalidTrafficColourIsRejected() {
+        val badTraffic = manifestJson.replace(
+            "\"playerStroke\":\"#ffffff\"",
+            "\"playerStroke\":\"#ffffff\",\"traffic\":{\"free\":\"#00ff00\",\"moderate\":\"bad\",\"heavy\":\"#ff8800\",\"severe\":\"#ff0000\"}",
+        )
+        val errors = ThemeValidator.validate(ThemeManifest.parse(badTraffic), "demo", { true })
+        assertThat(errors.joinToString("\n")).contains("map.traffic.moderate: invalid colour")
+    }
 }

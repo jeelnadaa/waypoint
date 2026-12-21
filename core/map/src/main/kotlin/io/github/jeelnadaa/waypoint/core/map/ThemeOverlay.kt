@@ -17,5 +17,18 @@ fun ThemePack.overlayColors(): MapOverlayColors = with(manifest.map) {
         onSurface = ThemeColor.parse(manifest.ui.onSurface),
         onAccent = ThemeColor.parse(manifest.ui.onAccent),
         border = ThemeColor.parse(manifest.ui.border),
+        traffic = traffic?.let {
+            TrafficOverlayColors(
+                free = ThemeColor.parse(it.free),
+                moderate = ThemeColor.parse(it.moderate),
+                heavy = ThemeColor.parse(it.heavy),
+                severe = ThemeColor.parse(it.severe),
+            )
+        } ?: TrafficOverlayColors(
+            free = 0xFF38E07A.toInt(),
+            moderate = 0xFFFFB020.toInt(),
+            heavy = 0xFFFF6B2B.toInt(),
+            severe = 0xFFFF3B4E.toInt(),
+        ),
     )
 }

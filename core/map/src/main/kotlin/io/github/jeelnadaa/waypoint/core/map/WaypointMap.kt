@@ -66,6 +66,8 @@ fun WaypointMap(
     onUserGesture: () -> Unit,
     modifier: Modifier = Modifier,
     onRouteClick: ((Int) -> Unit)? = null,
+    onFeatureClick: ((TappedFeature) -> Unit)? = null,
+    trafficApiKey: String? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -88,6 +90,7 @@ fun WaypointMap(
     val onIdle by rememberUpdatedState(onCameraIdle)
     val onGesture by rememberUpdatedState(onUserGesture)
     val onRoute by rememberUpdatedState(onRouteClick)
+    val onFeature by rememberUpdatedState(onFeatureClick)
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -122,17 +125,47 @@ fun WaypointMap(
             CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (initialCenter == null) 2.0 else initialZoom).build(),
         ))
         m.addOnMapClickListener { latLng ->
+            val pt = m.projection.toScreenLocation(latLng)
+            val pad = 18f * density.density
+            val box = android.graphics.RectF(pt.x - pad, pt.y - pad, pt.x + pad, pt.y + pad)
             val routeCb = onRoute
             if (routeCb != null) {
-                val pt = m.projection.toScreenLocation(latLng)
-                val pad = 18f * density.density
-                val box = android.graphics.RectF(pt.x - pad, pt.y - pad, pt.x + pad, pt.y + pad)
                 val hit = m.queryRenderedFeatures(box, MapOverlays.LYR_ROUTE_CALLOUTS, MapOverlays.LYR_ROUTE_ALT)
-                    .firstOrNull { it.hasProperty("routeIndex") && it.getBooleanProperty("primary") != true }
+                    .firstOrNull {
+                        it.hasProperty("routeIndex") &&
+                            it.getBooleanProperty("primary") != true &&
+                            it.getBooleanProperty("futureLeg") != true &&
+                            it.getNumberProperty("routeIndex").toInt() >= 0
+                    }
                 val idx = hit?.getNumberProperty("routeIndex")?.toInt()
                 if (idx != null) {
                     routeCb(idx)
                     return@addOnMapClickListener true
+                }
+            }
+            val featureCb = onFeature
+            if (featureCb != null) {
+                val tapped = m.queryRenderedFeatures(box, *TAPPABLE_LAYERS)
+                    .firstOrNull { f ->
+                        f.hasProperty("name:en") || f.hasProperty("name") || f.hasProperty("housenumber")
+                    }
+                if (tapped != null) {
+                    val rawName = when {
+                        tapped.hasProperty("name:en") -> tapped.getStringProperty("name:en")
+                        tapped.hasProperty("name") -> tapped.getStringProperty("name")
+                        tapped.hasProperty("housenumber") -> tapped.getStringProperty("housenumber")
+                        else -> ""
+                    }.orEmpty().trim()
+                    if (rawName.isNotEmpty()) {
+                        val rawCat = (if (tapped.hasProperty("subclass")) tapped.getStringProperty("subclass") else null)
+                            ?.takeIf { it.isNotBlank() }
+                            ?: (if (tapped.hasProperty("class")) tapped.getStringProperty("class") else null).orEmpty()
+                        val cat = rawCat.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                        val geom = tapped.geometry() as? org.maplibre.geojson.Point
+                        val target = if (geom != null) GeoPoint(geom.latitude(), geom.longitude().wrapLon()) else GeoPoint(latLng.latitude, latLng.longitude.wrapLon())
+                        featureCb(TappedFeature(rawName, cat, target))
+                        return@addOnMapClickListener true
+                    }
                 }
             }
             onClick(GeoPoint(latLng.latitude, latLng.longitude.wrapLon()))
@@ -174,6 +207,7 @@ fun WaypointMap(
     LaunchedEffect(overlays, routes) { overlays?.setRoutes(routes) }
     LaunchedEffect(overlays, markers) { overlays?.setMarkers(markers) }
     LaunchedEffect(overlays, explored) { overlays?.setFog(explored) }
+    LaunchedEffect(overlays, trafficApiKey) { overlays?.setTraffic(trafficApiKey) }
 
     LaunchedEffect(map, cameraRequest?.token) {
         val m = map ?: return@LaunchedEffect
@@ -295,6 +329,12 @@ internal object PlayerDeadband {
 
 private const val POSITION_GLIDE_S = 0.9
 private const val HEADING_TIME_CONSTANT_S = 0.12
+
+private val TAPPABLE_LAYERS = arrayOf(
+    "poi-shop", "poi-major", "poi-mid", "poi-minor",
+    "poi-dot-major", "poi-dot-mid", "poi-shop-dot",
+    "aerodrome-label", "park-name", "mountain-peak", "housenumber",
+)
 
 private fun Double.wrapLon(): Double {
     var l = this
