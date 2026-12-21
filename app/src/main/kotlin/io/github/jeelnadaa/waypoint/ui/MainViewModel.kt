@@ -243,6 +243,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 
+    /** Trip screen: back to heading-up following after the driver panned the map. */
+    fun recenterTrip() = _state.update { it.copy(follow = FollowMode.HEADING_UP) }
+
     private fun requestCamera(r: (Long) -> CameraRequest) = _state.update { it.copy(cameraRequest = r(++requestCounter), follow = FollowMode.NONE) }
 
     fun onMapLongPress(point: GeoPoint) {

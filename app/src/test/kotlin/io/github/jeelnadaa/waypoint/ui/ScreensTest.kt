@@ -182,6 +182,24 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/offline_routing_tactical.png")
     }
 
+    @Test fun recenterCyclesFollowAndTheTripCanRecenterAfterPanning() {
+        val vm = viewModel("tactical")
+        vm.onUserGesture()
+        vm.cycleFollow()
+        assertThat(vm.state.value.follow).isEqualTo(io.github.jeelnadaa.waypoint.core.map.FollowMode.FOLLOW)
+        vm.cycleFollow()
+        assertThat(vm.state.value.follow).isEqualTo(io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP)
+
+        val trip = startTrip(vm)
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithContentDescription("Centre on my position").assertDoesNotExist() // following already
+        vm.onUserGesture() // driver pans the map
+        compose.onNodeWithContentDescription("Centre on my position").performClick()
+        assertThat(vm.state.value.follow).isEqualTo(io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP)
+        compose.onNodeWithContentDescription("Centre on my position").assertDoesNotExist()
+        vm.endTrip()
+    }
+
     @Test fun voicePickerOffersThePhoneVoice() {
         val vm = viewModel("tactical")
         show(vm) { io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(it, vm) }

@@ -163,6 +163,10 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
             WpIconButton(WpIcons.Compass, stringResource(R.string.driving_hud), vm::toggleHud)
+            if (state.follow != io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP) {
+                // Shown only after the map was moved by hand.
+                WpIconButton(WpIcons.Locate, stringResource(R.string.center_on_me), vm::recenterTrip, tint = Wp.tokens.accent)
+            }
         }
         WpSheet(Modifier.align(Alignment.BottomCenter)) {
             Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 20.dp, vertical = 4.dp)) {

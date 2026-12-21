@@ -27,6 +27,8 @@ import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -181,6 +183,8 @@ fun WaypointMap(
         var shownPoint: GeoPoint? = null
         var shownHeading = 0.0
         var lastFrame = 0L
+        // Follow mode the camera has been brought into; a new mode first flies to the player (zoom + orientation).
+        var appliedFollow = FollowMode.NONE
         // Deadband: compass noise of a fraction of a degree must not keep the arrow (and the GPU) busy.
         snapshotFlow { currentPlayer to currentFollow }.distinctUntilChanged { old, new ->
             val a = old.first
@@ -190,6 +194,18 @@ fun WaypointMap(
             if (target == null) {
                 o.setPlayer(null)
                 return@collectLatest
+            }
+            if (followMode == FollowMode.NONE) appliedFollow = FollowMode.NONE
+            if (followMode != FollowMode.NONE && followMode != appliedFollow) {
+                // Recenter: fly to the player at street zoom, north-up and flat (FOLLOW) or turned to the
+                // heading and tilted (HEADING_UP). Not cancelled by the next GPS fix, so it always lands.
+                withContext(NonCancellable) {
+                    if (shownPoint == null) shownHeading = target.headingDeg
+                    m.animateTo(FollowCamera.position(target.point, shownHeading, followMode), FollowCamera.ENTRY_MS)
+                    shownPoint = target.point
+                    o.setPlayer(PlayerMarker(target.point, target.accuracyMeters, shownHeading, target.coneWidthDeg))
+                    appliedFollow = followMode
+                }
             }
             val from = shownPoint ?: target.point
             val jump = Geo.distance(from, target.point) > 250
@@ -210,8 +226,10 @@ fun WaypointMap(
                 shownPoint = p
                 o.setPlayer(PlayerMarker(p, target.accuracyMeters, shownHeading, target.coneWidthDeg))
                 if (followMode != FollowMode.NONE) {
+                    // Zoom is kept (the user may have zoomed); orientation is always the mode's own.
                     val builder = CameraPosition.Builder().target(LatLng(p.lat, p.lon))
-                    if (followMode == FollowMode.HEADING_UP) builder.bearing(shownHeading).tilt(45.0)
+                    if (followMode == FollowMode.HEADING_UP) builder.bearing(shownHeading).tilt(FollowCamera.HEADING_UP_TILT)
+                    else builder.bearing(0.0).tilt(0.0)
                     m.moveCamera(CameraUpdateFactory.newCameraPosition(builder.build()))
                 }
                 val settled = t >= 1f && kotlin.math.abs(Geo.angleDelta(shownHeading, target.headingDeg)) < 0.3
@@ -219,6 +237,29 @@ fun WaypointMap(
             }
         }
     }
+}
+
+/** Where the camera goes when following starts (the recenter button). */
+internal object FollowCamera {
+    const val FOLLOW_ZOOM = 17.0
+    const val HEADING_UP_ZOOM = 17.5
+    const val HEADING_UP_TILT = 45.0
+    const val ENTRY_MS = 650
+
+    fun position(point: GeoPoint, headingDeg: Double, mode: FollowMode): CameraPosition = CameraPosition.Builder()
+        .target(LatLng(point.lat, point.lon))
+        .zoom(if (mode == FollowMode.HEADING_UP) HEADING_UP_ZOOM else FOLLOW_ZOOM)
+        .bearing(if (mode == FollowMode.HEADING_UP) headingDeg else 0.0)
+        .tilt(if (mode == FollowMode.HEADING_UP) HEADING_UP_TILT else 0.0)
+        .build()
+}
+
+/** Animates the camera and returns when it has arrived (or was interrupted). */
+private suspend fun MapLibreMap.animateTo(position: CameraPosition, durationMs: Int) = suspendCancellableCoroutine { cont ->
+    animateCamera(CameraUpdateFactory.newCameraPosition(position), durationMs, object : MapLibreMap.CancelableCallback {
+        override fun onFinish() { if (cont.isActive) cont.resume(Unit) }
+        override fun onCancel() { if (cont.isActive) cont.resume(Unit) }
+    })
 }
 
 /** Changes smaller than these are not worth a frame (SPEC.md §13: no work when nothing visibly changes). */
