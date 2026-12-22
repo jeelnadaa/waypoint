@@ -583,7 +583,7 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         create table label(id integer primary key, text text);
         create table area(id integer primary key, text text);
         create table place(id integer primary key, name text, icon int, label int, rank int, lat int, lon int, addr text, area int, phone text, web text, osm int);
-        create virtual table search using fts5(name, extra, content='', columnsize=0, detail=column, tokenize="{TOKENIZER}");
+        create virtual table search using fts5(name, extra, content='', columnsize=0, detail=column, prefix='2 3 4', tokenize="{TOKENIZER}");
         create table prominent(id integer primary key, place int);
         create virtual table top using fts5(name, extra, content='', columnsize=0, detail=column, tokenize="{TOKENIZER}");
     """)

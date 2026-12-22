@@ -55,16 +55,17 @@ class PlacesDb(file: File) : AutoCloseable {
         }
         // Then what is called that, before what merely stands in it: "yogi chowk" is the chowk, not its 800 shops.
         val enough = limit * 3
-        collect("name : ($match)", near, enough, found)
-        collect(match, near, enough, found)
-        // Little or nothing: a typo, or one word too many ("palanpur main chowk").
-        if (found.size < 3) {
+        val whole = Spelling.whole(words)
+        val byName = collect("name : ($whole)", near, enough, found)
+        // Whole words first: beginnings of words cost far more to look up, and are needed only while someone is still typing.
+        if (byName < enough) collect("name : ($match)", near, enough - byName, found, WIDE)
+        if (collect(whole, near, enough, found) < enough && found.size < enough) collect(match, near, enough, found, WIDE)
+        // Little or nothing: a typo, or one word too many ("palanpur main chowk"). A perfect match alone is enough.
+        // An unknown village of that name a thousand kilometres away is not: the area next door was meant.
+        val here = found.values.filter { near == null || it.rank >= 60 || Geo.distance(near, it.place.point) < 60_000 }
+        if (here.size < 3 && here.none { Spelling.likeness(words, normalize(it.place.name)) > 0.99 }) {
             val some = LinkedHashMap<Long, RankedPlace>()
-            Spelling.loose(words)?.let { loose ->
-                val all = LinkedHashMap<Long, RankedPlace>()
-                collect("name : ($loose)", near, 1, all, perRange = 20_000)
-                all.forEach { (id, p) -> if (Spelling.likeness(words, normalize("${p.place.name} ${p.place.subtitle}")) >= 0.7) some[id] = p }
-            }
+            Spelling.loose(words)?.let { similar(it, words, near, some) }
             // Still nothing: leave out one word, then all but one.
             if (found.isEmpty() && some.isEmpty() && words.size > 1) {
                 collect(words.indices.joinToString(" OR ") { i -> "(${Spelling.match(words.filterIndexed { j, _ -> j != i })})" }, near, enough, some)
@@ -76,23 +77,51 @@ class PlacesDb(file: File) : AutoCloseable {
         return found.values.sortedByDescending { score(it, q, near) }.take(limit)
     }
 
-    /** Adds what [match] finds to [found], in rings around [near] that widen until there are [enough] new ones. */
-    private fun collect(match: String, near: GeoPoint?, enough: Int, found: MutableMap<Long, RankedPlace>, perRange: Int = 0) {
+    /** Adds names near [near] that are spelled almost like [words] to [found]. Only names are read until one fits. */
+    private fun similar(loose: String, words: List<String>, near: GeoPoint?, found: MutableMap<Long, RankedPlace>) {
+        val ids = ArrayList<Long>()
+        for (zoom in if (near != null) intArrayOf(13, 11) else intArrayOf(0)) {
+            db.prepare("select p.id, p.name, p.addr, a.text from (select rowid id from search where search match ? and rowid between ? and ? limit 20000) h join place p on p.id = h.id left join area a on a.id = p.area").use { s ->
+                for (r in rangesAround(near, zoom)) {
+                    s.reset()
+                    s.bindText(1, "name : ($loose)")
+                    s.bindLong(2, r.first)
+                    s.bindLong(3, r.last)
+                    while (s.step()) {
+                        val text = listOf(1, 2, 3).joinToString(" ") { if (s.isNull(it)) "" else s.getText(it) }
+                        if (Spelling.likeness(words, normalize(text)) >= 0.7) ids += s.getLong(0)
+                    }
+                }
+            }
+            if (ids.isNotEmpty()) break
+        }
+        db.prepare("select $COLUMNS from place p $JOINS where p.id = ?").use { s ->
+            for (id in ids.take(200)) {
+                s.reset()
+                s.bindLong(1, id)
+                if (s.step()) found[id] = read(s)
+            }
+        }
+    }
+
+    /** Adds what [match] finds to [found], in rings around [near] that widen until there are [enough] new ones. Returns how many are new. */
+    private fun collect(match: String, near: GeoPoint?, enough: Int, found: MutableMap<Long, RankedPlace>, zooms: IntArray = RINGS): Int {
         val before = found.size
         val sql = "select $COLUMNS from (select rowid id from search where search match ? and rowid between ? and ? limit ?) h join place p on p.id = h.id $JOINS"
-        for (zoom in if (near != null) intArrayOf(13, 11, 9, 6, 0) else intArrayOf(0)) {
+        for (zoom in if (near != null) zooms else intArrayOf(0)) {
             db.prepare(sql).use { s ->
                 for (r in rangesAround(near, zoom)) {
                     s.reset()
                     s.bindText(1, match)
                     s.bindLong(2, r.first)
                     s.bindLong(3, r.last)
-                    s.bindLong(4, if (perRange > 0) perRange.toLong() else if (zoom >= 9) 300 else 1500)
+                    s.bindLong(4, if (zoom >= 9) 300 else 1500)
                     while (s.step()) found.getOrPut(s.getLong(0)) { read(s) }
                 }
             }
-            if (found.size - before >= enough || (perRange > 0 && zoom <= 11)) break
+            if (found.size - before >= enough) break
         }
+        return found.size - before
     }
 
     /** Nearest places with one of these [badges] ("fuel", "charging-station"): widening rings around [near]. */
@@ -240,6 +269,8 @@ class PlacesDb(file: File) : AutoCloseable {
         const val MAX_ON_MAP = 700
         private const val ID_ZOOM = 16
         private const val SEQ_BITS = 20
+        private val RINGS = intArrayOf(13, 11, 9, 6, 0)
+        private val WIDE = intArrayOf(12, 9, 0)
         private const val COLUMNS = "p.id, p.name, p.icon, l.text, p.lat, p.lon, p.addr, a.text, p.phone, p.web, p.osm, p.rank"
         private const val JOINS = "left join label l on l.id = p.label left join area a on a.id = p.area"
 

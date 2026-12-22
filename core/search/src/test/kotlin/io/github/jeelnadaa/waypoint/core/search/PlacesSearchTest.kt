@@ -37,7 +37,7 @@ class PlacesSearchTest {
     /** The same layout tools/places/build_places.py writes. */
     private fun database(vararg rows: Row): File {
         val f = File(tmp.newFolder(), "p.db")
-        val icons = listOf("cafe", "fuel", "restaurant", "monument", "locality", "road", "junction", "building")
+        val icons = listOf("cafe", "fuel", "restaurant", "monument", "locality", "road", "junction", "building", "village")
         BundledSQLiteDriver().open(f.absolutePath).use { db ->
             db.execSQL("create table meta(key text primary key, value text)")
             db.execSQL("create table label(id integer primary key, text text)")
@@ -111,6 +111,19 @@ class PlacesSearchTest {
                 "lakshmi soc" to "Laxmi Society", "near vraj chowk" to "Vraj Chowk", "vraj chowk circle" to "Vraj Chowk",
             )) assertThat("$typed -> ${db.search(typed, cp).firstOrNull()?.place?.name}").isEqualTo("$typed -> $name")
             assertThat(db.search("qwertyuiop", cp)).isEmpty()
+        }
+    }
+
+    @Test fun aTypoMeansTheAreaNextDoorNotAFarVillage() {
+        PlacesDb(database(*town, Row("Khajrna", "village", 30, at(8.0, 3.0)))).use { db ->
+            assertThat(db.search("khajrna", cp).first().place.name).isEqualTo("Khajrana")
+            assertThat(db.search("khajrna", at(8.0, 3.0)).first().place.name).isEqualTo("Khajrna")
+        }
+    }
+
+    @Test fun halfTypedWordsFindWhatTheyBegin() {
+        PlacesDb(database(*town)).use { db ->
+            for (typed in listOf("kha", "khajr", "pal", "palanpur jak", "yogi cho")) assertThat(db.search(typed, cp).first().place.name).startsWith(typed.take(3).replaceFirstChar { it.uppercase() })
         }
     }
 

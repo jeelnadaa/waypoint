@@ -16,8 +16,14 @@ internal object Spelling {
     /** The words that matter: "atm near vraj chowk" is atm, vraj, chowk. */
     fun important(words: List<String>): List<String> = words.filterNot { it in filler }.ifEmpty { words }
 
-    private fun term(w: String): String {
+    private fun term(w: String, whole: Boolean = false): String {
         val forms = LinkedHashSet<String>()
+        if (whole) {
+            (same[w].orEmpty() + w).forEach { forms += "\"$it\"" }
+            if (w.length >= 4 && w.endsWith("s")) forms += "\"${w.dropLast(1)}\""
+            glued.matchEntire(w)?.let { m -> forms += "(\"${m.groupValues[1]}\" AND \"${m.groupValues[2]}\")" }
+            return if (forms.size == 1) forms.first() else forms.joinToString(" OR ", "(", ")")
+        }
         // Short forms ("st", "rd") only count as whole words: "st"* would match every "Star".
         (same[w].orEmpty()).forEach { forms += if (it.length <= 3) "\"$it\"" else "\"$it\"*" }
         forms += "\"$w\"*"
@@ -27,7 +33,17 @@ internal object Spelling {
         return if (forms.size == 1) forms.first() else forms.joinToString(" OR ", "(", ")")
     }
 
-    /** The full-text query in which every word must appear, in any of its spellings. */
+    /** Like [match] for words typed to their end. Finding a whole word is a hundred times quicker than finding a beginning. */
+    fun whole(words: List<String>): String {
+        val plain = words.joinToString(" AND ") { term(it, whole = true) }
+        val joined = words.zipWithNext().mapIndexedNotNull { i, (a, b) ->
+            if (a.length < 3 || b.length < 3) return@mapIndexedNotNull null
+            (words.take(i).map { term(it, true) } + "\"$a$b\"" + words.drop(i + 2).map { term(it, true) }).joinToString(" AND ", "(", ")")
+        }
+        return if (joined.isEmpty()) plain else (listOf("($plain)") + joined).joinToString(" OR ")
+    }
+
+    /** The full-text query in which every word must appear, in any of its spellings, from its beginning. */
     fun match(words: List<String>): String {
         val plain = words.joinToString(" AND ") { term(it) }
         // "jakat naka" is also "jakatnaka".
