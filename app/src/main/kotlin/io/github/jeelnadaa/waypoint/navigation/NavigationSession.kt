@@ -180,7 +180,8 @@ class NavigationSession(
             director?.utterancesFor(ev)?.forEach(say)
             if (ev.type == GuidanceEventType.ARRIVED_STOP) {
                 tracker?.let { it.stopsReached++ }
-                _state.update { s -> s?.copy(remainingStops = s.remainingStops.drop(1), stopsDone = s.stopsDone + 1) }
+                // Pass-through stops on the way there have no arrival of their own.
+                _state.update { s -> s?.passed(s.remainingStops.indexOfFirst { !it.passThrough } + 1) }
             }
             if (ev.type == GuidanceEventType.SPEEDING) {
                 tracker?.let { it.speedingViolations++ }
@@ -197,6 +198,7 @@ class NavigationSession(
                 tracker = null
             }
         }
+        dropPassedThrough(update.state)
         _state.update { it?.copy(guidance = update.state, heatLevel = heat) }
         if (update.rerouteNeeded) {
             reroute(fix)
@@ -204,6 +206,16 @@ class NavigationSession(
             dropPassedAlternatives(fix)
             maybeRefresh(fix, update.state, now)
         }
+    }
+
+    private fun NavState.passed(count: Int) = copy(remainingStops = remainingStops.drop(count), stopsDone = stopsDone + count)
+
+    /** A pass-through stop behind the driver is done: a reroute must not lead back to it. */
+    private fun dropPassedThrough(g: GuidanceState) {
+        val s = _state.value ?: return
+        val stop = s.remainingStops.firstOrNull()?.takeIf { it.passThrough && s.remainingStops.size > 1 } ?: return
+        val along = g.progress?.takeIf { !g.offRoute }?.distanceAlong ?: return
+        if (along > RouteProgress.compute(s.route.points, stop.point).distanceAlong + 30) _state.update { it?.passed(1) }
     }
 
     private fun fetchAttributes(route: Route) {

@@ -119,21 +119,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
     override fun toggleMute() = graph.setMuted(!graph.muted.value)
 
     override fun addStop(place: Place) {
-        val nav = graph.navigation.state.value ?: return
-        scope.launch {
-            val here = here() ?: nav.route.points.firstOrNull() ?: return@launch
-            val updatedRemaining = buildList {
-                addAll(nav.remainingStops.dropLast(1))
-                add(RouteStop(place.point, place.name))
-                add(nav.remainingStops.last())
-            }
-            val routes = runCatching {
-                graph.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, units.value)
-            }.getOrNull() ?: return@launch
-            val newRoute = routes.firstOrNull() ?: return@launch
-            graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
-            graph.places.addRecent(place)
-        }
+        scope.launch { graph.trips.addStop(place, player.value?.point, units.value) }
     }
 
     override fun switchRoute(index: Int) {

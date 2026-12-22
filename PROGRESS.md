@@ -5,9 +5,21 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 **Current phase:** 4, the everyday map (SPEC.md §4 Phase 4), on `main`.
 
 ## In progress
+
+**On branch `india-buildings`, not on `main` yet (2026-12-22):**
+- Done and unit-tested there (275 tests, 0 failures; emulator tests not run yet): stops added during a trip are never lost and say when they fail; two quick ones both stay; pass-through stops are ticked off; a plan between two chosen places does not wait for GPS; quicker search on the India file (needs the rebuilt places file for full speed).
+- `tools/buildings` + `buildings.yml` (SPEC.md §5.3) build India's missing buildings into the `buildings` pre-release. Check that every block and the catalog finished. Remove the workflow's temporary `push` trigger before merging.
+- `core/map/.../Buildings.kt` (list, download, squares in view) compiles but has no tests and is not used yet.
+
 - Nothing.
 
 ## Next
+
+1. Planner: tap any row to change it, the start included (search, "your position", or choose on the map); "Distance" on a place page to a second place (road and straight line); when the start is not where you are, the button offers to start from your position. `SearchTarget` in `AppState.kt` needs the new targets.
+2. Buildings in the app: `BUILDINGS_URL`, `AppGraph`, `MapOverlays.setBuildings`, `WaypointMap` (phone and car), Settings section, download with a map area, credits, tests, an emulator picture. Check `pmtiles://` from a file and from GitHub.
+3. Smaller map details: unpaved and toll roads, seasonal water, taxiway numbers, house numbers sooner.
+4. Merge to `main`, check the release, delete `india-buildings` and `preview-all-out`.
+
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done

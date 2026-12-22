@@ -74,6 +74,19 @@ class NavigationSessionTest {
         assertThat(session.state.value!!.rerouting).isFalse()
     }
 
+    @Test fun aPassedThroughStopIsDoneAndNoRerouteLeadsBackToIt() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val session = NavigationSession(this, router = { _, _, _ -> error("no reroute expected") }, say = {}, clock = { now })
+        val through = listOf(stops[0], RouteStop(GeoPoint(km / 2, 0.0), "Bridge", passThrough = true)) + stops.drop(1)
+        session.start(route(), through, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        var lat = 0.0
+        while (lat <= 0.7 * km) { session.onFix(fix(lat, 0.0, now)); lat += 14 / 111_195.0; now += 1000 }
+        assertThat(session.state.value!!.remainingStops.map { it.name }).containsExactly("Fuel", "Saloon").inOrder()
+        while (lat <= 1.2 * km) { session.onFix(fix(lat, 0.0, now)); lat += 14 / 111_195.0; now += 1000 }
+        assertThat(session.state.value!!.remainingStops.map { it.name }).containsExactly("Saloon")
+        assertThat(session.state.value!!.stopsDone).isEqualTo(2)
+    }
+
     @Test fun rerouteFailureIsReportedNotCrashing() = runTest(UnconfinedTestDispatcher()) {
         var now = 0L
         val session = NavigationSession(this, router = { _, _, _ -> throw java.io.IOException("offline") }, say = {}, clock = { now })

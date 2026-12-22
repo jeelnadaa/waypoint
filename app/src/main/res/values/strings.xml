@@ -233,6 +233,7 @@
     <string name="ahead_on">in %1$s · on the route</string>
     <string name="speak_to_search">Speak to search</string>
     <string name="shared_pin">Shared location</string>
+    <string name="stop_failed">Couldn\'t add %1$s to your trip. %2$s</string>
     <string name="shared_stop_added">Added %1$s to your trip.</string>
     <string name="link_opening">Opening the shared link…</string>
     <string name="link_failed">No place found in that link.</string>

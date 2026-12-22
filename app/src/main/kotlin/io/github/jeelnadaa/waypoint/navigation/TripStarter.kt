@@ -43,6 +43,42 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
         }
     }
 
+    private val stopLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Adds a stop to the running trip where it costs the least extra way. One at a time, so two quick ones both stay.
+     * Null when it worked, else why not ("" when the trip is full or over).
+     */
+    suspend fun addStop(place: Place, here: io.github.jeelnadaa.waypoint.core.model.GeoPoint?, units: io.github.jeelnadaa.waypoint.core.model.Units): String? {
+        stopLock.lock()
+        try {
+            repeat(3) {
+                val nav = graph.navigation.state.value ?: return ""
+                val left = nav.remainingStops
+                if (left.isEmpty() || nav.guidance?.arrived == true || left.size - 1 >= io.github.jeelnadaa.waypoint.core.nav.ValhallaClient.MAX_STOPS) return ""
+                val from = here ?: graph.navigation.lastPoint ?: nav.route.points.first()
+                val at = io.github.jeelnadaa.waypoint.core.model.StopOrder.insertAt(listOf(from) + left.map { it.point }, place.point) - 1
+                val stops = left.toMutableList().apply { add(at.coerceIn(0, left.lastIndex), RouteStop(place.point, place.name)) }
+                val routes = try {
+                    graph.route(listOf(RouteStop(from)) + stops, nav.mode, units)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    return e.message ?: e.javaClass.simpleName
+                }
+                val route = routes.firstOrNull() ?: return ""
+                // A stop was reached while the route was on its way: work it out again from there.
+                if (graph.navigation.state.value?.remainingStops != left) return@repeat
+                graph.navigation.replaceStops(route, stops, routes.drop(1))
+                graph.places.addRecent(place)
+                return null
+            }
+            return ""
+        } finally {
+            stopLock.unlock()
+        }
+    }
+
     private var settingsJob: Job? = null
 
     private suspend fun director(settings: Settings, theme: ThemePack) = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units)

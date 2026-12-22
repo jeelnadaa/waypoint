@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -304,7 +305,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is Found.At -> {
                     val driving = _state.value.nav?.let { it.guidance?.arrived != true } == true
                     if (driving) {
-                        say(io.github.jeelnadaa.waypoint.R.string.shared_stop_added, found.place.name)
                         addStop(found.place)
                     } else {
                         if (_state.value.nav != null) endTrip()
@@ -611,19 +611,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 recalculate()
             }
             is MapMode.Trip -> {
-                val nav = _state.value.nav ?: return
-                if (nav.remainingStops.size - 1 >= ValhallaClient.MAX_STOPS) return
                 _state.update { it.copy(screen = Screen.Map) }
                 viewModelScope.launch {
-                    val here = player.value?.fix?.point ?: nav.route.points.firstOrNull() ?: return@launch
-                    val at = StopOrder.insertAt(listOf(here) + nav.remainingStops.map { it.point }, place.point) - 1
-                    val updatedRemaining = nav.remainingStops.toMutableList().apply { add(at.coerceIn(0, size - 1), RouteStop(place.point, place.name)) }
-                    val routes = runCatching {
-                        graph.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, _state.value.settings?.units ?: Units.METRIC)
-                    }.getOrNull() ?: return@launch
-                    val newRoute = routes.firstOrNull() ?: return@launch
-                    graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
-                    graph.places.addRecent(place)
+                    val name = place.name.ifBlank { getApplication<Application>().getString(io.github.jeelnadaa.waypoint.R.string.dropped_pin) }
+                    val problem = graph.trips.addStop(place, player.value?.fix?.point, _state.value.settings?.units ?: Units.METRIC)
+                    if (problem == null) say(io.github.jeelnadaa.waypoint.R.string.shared_stop_added, name)
+                    else say(io.github.jeelnadaa.waypoint.R.string.stop_failed, name, problem)
                 }
             }
             else -> return
@@ -740,7 +733,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         routeJob = viewModelScope.launch {
             val m = _state.value.mapMode as? MapMode.Planning ?: return@launch
             _state.update { it.copy(mapMode = m.copy(loading = true, error = null)) }
-            val here = player.value?.fix?.point ?: withContext(Dispatchers.Default) {
+            // Between two chosen places the phone's own position does not matter.
+            val here = if (m.stops.none { it.place == null }) null else player.value?.fix?.point ?: withContext(Dispatchers.Default) {
                 kotlinx.coroutines.withTimeoutOrNull(8_000) { player.filterNotNull().map { it.fix?.point }.filterNotNull().first() }
             }
             val stops = m.stops.map { st ->
@@ -752,6 +746,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RouteStop(point, st.place?.name ?: "", st.passThrough)
             }
             val result = runCatching { graph.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
+            // The plan changed meanwhile: a newer request is already on its way.
+            kotlin.coroutines.coroutineContext.ensureActive()
             _state.update { s ->
                 val cur = s.mapMode as? MapMode.Planning ?: return@update s
                 result.fold(
