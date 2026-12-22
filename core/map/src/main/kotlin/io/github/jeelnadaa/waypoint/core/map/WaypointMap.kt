@@ -1,6 +1,9 @@
 package io.github.jeelnadaa.waypoint.core.map
 
 import android.annotation.SuppressLint
+import android.graphics.PixelFormat
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -91,8 +94,10 @@ fun WaypointMap(
             onCreate(null)
             contentDescription = "Map"
             // A new size (small window and back, a car's screen) comes with an empty surface, and a map at rest draws nothing.
+            // The engine also asks only once how large its surface is, sometimes before Android has made it larger:
+            // the map would stay small and be stretched over the screen. So it is told again when the window has settled.
             addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
-                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) getMapAsync { it.triggerRepaint() } }, wait)
+                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) redrawAtFullSize() }, wait)
             }
         }
     }
@@ -345,6 +350,12 @@ fun WaypointMap(
             }
         }
     }
+}
+
+private fun MapView.redrawAtFullSize() {
+    val surface = (0 until childCount).map(::getChildAt).filterIsInstance<SurfaceView>().firstOrNull()
+    if (surface is SurfaceHolder.Callback && surface.width > 0 && surface.holder.surface.isValid) surface.surfaceChanged(surface.holder, PixelFormat.RGBA_8888, surface.width, surface.height)
+    getMapAsync { it.triggerRepaint() }
 }
 
 private val REDRAW_AFTER_MS = listOf(0L, 400L, 1_500L)

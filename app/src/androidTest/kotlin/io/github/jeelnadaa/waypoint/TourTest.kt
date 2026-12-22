@@ -228,21 +228,22 @@ class TourTest {
 
     /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
     private fun picture(name: String, reader: ImageReader) {
-        var colours = 0
-        repeat(20) {
+        var full = 0
+        repeat(40) {
             run(3_000)
             val now = Shots.save(name, reader)
-            // Streets arrive after houses: only a picture that has stopped growing is the whole map.
-            if (colours > 200 && now <= colours * 1.05) return
-            colours = maxOf(colours, now)
+            // Streets arrive after houses, and slowly here: only a picture that has stopped growing is the whole map.
+            if (full >= 30 && now <= full + 2) return
+            full = maxOf(full, now)
         }
-        check(colours > 200) { "the car's map stays empty: $name" }
+        check(full >= 30) { "the car's map stays empty: $name ($full%)" }
     }
 
     /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
     private fun theTripFloatsOverOtherApps(drive: () -> Unit) {
         val activity = compose.activity
         if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val sharp = Shots.sharpnessOfTheMap()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
         until("the small window") { activity.isInPictureInPictureMode && state.floating }
         val before = state.nav!!.guidance!!.distanceRemaining
@@ -261,6 +262,9 @@ class TourTest {
             run(3_000)
             shot("14_back_from_small_window")
         }
+        // A map that kept the small window's size is stretched over the screen: everything large and soft.
+        val now = Shots.sharpnessOfTheMap()
+        check(now > sharp * 0.7) { "the map is blurred after the small window: $now, before $sharp" }
     }
 
     /** "Download this area" finishes: a small box, all shared tiles and fonts. */
