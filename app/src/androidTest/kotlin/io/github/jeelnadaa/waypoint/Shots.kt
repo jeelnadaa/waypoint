@@ -33,9 +33,9 @@ internal object Shots {
         return pixels.contentHashCode()
     }
 
-    /** Saves what was drawn into [reader] (the car's screen) and returns how many different colours it has. */
+    /** Saves what was drawn into [reader] (the car's screen) and returns how many different colours it has; 0 when nothing new was drawn. */
     fun save(name: String, reader: android.media.ImageReader): Int {
-        val image = checkNotNull(reader.acquireLatestImage()) { "nothing was drawn" }
+        val image = reader.acquireLatestImage() ?: return 0
         val plane = image.planes[0]
         val wide = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
         wide.copyPixelsFromBuffer(plane.buffer)

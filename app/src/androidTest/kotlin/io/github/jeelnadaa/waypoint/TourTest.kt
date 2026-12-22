@@ -205,13 +205,21 @@ class TourTest {
         run(8_000)
         drive(950.0)
         run(6_000)
-        check(Shots.save("tour_15_car", reader) > 200) { "the car's map is empty" }
+        picture("tour_15_car", reader)
         instrumentation.runOnMainSync { map.zoomBy(-2.5) }
-        run(6_000)
-        Shots.save("tour_16_car_zoomed_out", reader)
+        picture("tour_16_car_zoomed_out", reader)
         instrumentation.runOnMainSync { screen.release() }
         reader.close()
         check(state.nav != null) { "the trip ended with the car's screen" }
+    }
+
+    /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
+    private fun picture(name: String, reader: ImageReader) {
+        repeat(20) {
+            run(3_000)
+            if (Shots.save(name, reader) > 200) { run(3_000); Shots.save(name, reader); return }
+        }
+        error("the car's map stays empty: $name")
     }
 
     /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
