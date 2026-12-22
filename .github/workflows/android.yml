@@ -142,9 +142,10 @@ jobs:
   instrumented:
     name: Emulator tests
     needs: build
-    if: needs.build.outputs.has_app == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Also by hand on a branch (Run workflow), to look at the screenshots before a release.
+    if: needs.build.outputs.has_app == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
 
@@ -208,13 +209,22 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew --build-cache --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.requireRoutingTiles=true -PversionCode=${{ needs.build.outputs.version_code }} -PversionName=${{ needs.build.outputs.version_name }}
+          script: bash tools/ci/device_tests.sh -PofflineStyleRef=${{ github.sha }} -PversionCode=${{ needs.build.outputs.version_code }} -PversionName=${{ needs.build.outputs.version_name }}
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reports-instrumented-${{ needs.build.outputs.version_name }}
-          path: '**/build/reports/androidTests/**'
+          path: |
+            **/build/reports/androidTests/**
+            emulator-log.txt
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-screenshots-${{ needs.build.outputs.version_name }}
+          path: '**/build/outputs/connected_android_test_additional_output/**/*.png'
           if-no-files-found: ignore
 
   packs:
