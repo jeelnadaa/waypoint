@@ -1,7 +1,7 @@
 # Build, test and release the Android app.
 # DO NOT RENAME THIS FILE: versionCode comes from this workflow's run number (see SPEC.md §9).
 #
-# Every push (any branch): lint + unit tests + debug/release APKs, uploaded as artifacts.
+# Every push (any branch, site/ alone excepted): lint + unit tests + debug/release APKs, uploaded as artifacts.
 # Push to main:            also emulator tests, then a GitHub Release that installed apps auto-update to.
 # Until the Android project exists (no gradlew), build steps are skipped with a notice.
 
@@ -11,6 +11,8 @@ on:
   push:
     branches: ['**']
     tags-ignore: ['**']
+    # The web page is not the app: changing only it must not send phones an update.
+    paths-ignore: ['site/**']
   pull_request:
   workflow_dispatch:
 

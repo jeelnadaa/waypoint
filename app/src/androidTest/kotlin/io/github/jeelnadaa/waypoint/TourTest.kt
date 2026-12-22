@@ -228,11 +228,15 @@ class TourTest {
 
     /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
     private fun picture(name: String, reader: ImageReader) {
+        var colours = 0
         repeat(20) {
             run(3_000)
-            if (Shots.save(name, reader) > 200) { run(3_000); Shots.save(name, reader); return }
+            val now = Shots.save(name, reader)
+            // Streets arrive after houses: only a picture that has stopped growing is the whole map.
+            if (colours > 200 && now <= colours * 1.05) return
+            colours = maxOf(colours, now)
         }
-        error("the car's map stays empty: $name")
+        check(colours > 200) { "the car's map stays empty: $name" }
     }
 
     /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
@@ -247,8 +251,8 @@ class TourTest {
         Shots.take("tour_13_small_window")
         val g = state.nav!!.guidance!!
         check(!g.arrived && g.next != null && g.distanceRemaining < before) { "the small window stands still: ${g.distanceRemaining} of $before" }
-        // The same intent the test began with: with another one it would not see the app close at the end.
-        activity.startActivity(Intent(activity.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // The same intent the test began with, or it would not see the app close at the end. Not its flags: they start the app anew.
+        activity.startActivity(Intent(activity.intent).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         until("the whole screen again") { !activity.isInPictureInPictureMode && !state.floating && activity.lifecycle.currentState == Lifecycle.State.RESUMED }
         shot("14_back_from_small_window")
         var tries = 0
