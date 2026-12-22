@@ -33,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 /** Every world, by day and by night, on the real map engine with real tiles: central Delhi, a route, a jam and shops. */
 @RunWith(AndroidJUnit4::class)
@@ -70,6 +71,17 @@ class MapStylesTest {
         return (0 until rows.length()).map { i -> rows.getJSONArray(i).run { MapPlace("$i", getString(0), getString(1), GeoPoint(getDouble(2), getDouble(3)), getInt(4)) } }
     }
 
+    private fun arrived(styleUri: String, center: GeoPoint, zoom: Double): Boolean {
+        var there = false
+        Shots.mapView(compose.activity.window.decorView)?.getMapAsync { m ->
+            val at = m.cameraPosition
+            val target = at.target
+            there = m.style?.isFullyLoaded == true && m.style?.uri == styleUri && target != null &&
+                abs(target.latitude - center.lat) < 1e-4 && abs(target.longitude - center.lon) < 1e-4 && abs(at.zoom - zoom) < 0.05
+        }
+        return there
+    }
+
     @Test fun everyWorldDrawsOnTheRealEngine() {
         Shots.needInternet()
         val worlds = worlds()
@@ -102,9 +114,13 @@ class MapStylesTest {
         val pictures = mutableMapOf<String, Int>()
         for (pack in worlds) for (night in listOf(false, true)) for ((center, zoom) in listOf(place to 16.3, gate to 14.6)) {
             compose.runOnUiThread { scene = Scene(pack, night, zoom, center) }
-            val flown = android.os.SystemClock.uptimeMillis() + 1_500
-            compose.waitUntil(10_000) { android.os.SystemClock.uptimeMillis() > flown } // the new world and the camera flight
             val name = "map_${pack.id}_${if (night) "night" else "day"}_${if (center == gate) "drive" else "streets"}"
+            // The new world, then the camera flight. A slow machine needs longer than the flight takes, so look where the camera is.
+            repeat(30) { compose.mainClock.advanceTimeByFrame() }
+            val started = android.os.SystemClock.uptimeMillis()
+            compose.waitUntil("$name: the map got there", 30_000) {
+                android.os.SystemClock.uptimeMillis() - started > 1_500 && compose.runOnUiThread { arrived(pack.styleUriFor(night), center, zoom) }
+            }
             if (!Shots.awaitMap({ compose.activity.window.decorView })) late += name
             pictures[name] = Shots.take(name)
         }
