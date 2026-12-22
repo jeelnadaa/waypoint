@@ -40,6 +40,8 @@ data class Settings(
     val routeOptions: RouteOptions = RouteOptions(),
     /** Photo map instead of the world's drawing (needs the TomTom key). */
     val satellite: Boolean = false,
+    /** A trip goes on in a small window over other apps. */
+    val floatingTrip: Boolean = true,
 ) {
     companion object {
         const val PHONE_VOICE = "phone"
@@ -66,6 +68,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             trafficApiKey = p[TRAFFIC_API_KEY].orEmpty(),
             routeOptions = RouteOptions(p[AVOID_TOLLS] ?: false, p[AVOID_HIGHWAYS] ?: false, p[AVOID_FERRIES] ?: false),
             satellite = p[SATELLITE] ?: false,
+            floatingTrip = p[FLOATING_TRIP] ?: true,
         )
     }
 
@@ -84,6 +87,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         it[AVOID_HIGHWAYS] = o.avoidHighways
         it[AVOID_FERRIES] = o.avoidFerries
     }
+    suspend fun setFloatingTrip(on: Boolean) = store.edit { it[FLOATING_TRIP] = on }
     suspend fun setSatellite(on: Boolean) = store.edit { it[SATELLITE] = on }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
@@ -105,6 +109,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")
         val AVOID_HIGHWAYS = booleanPreferencesKey("avoid_highways")
         val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
+        val FLOATING_TRIP = booleanPreferencesKey("floating_trip")
         val SATELLITE = booleanPreferencesKey("satellite")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")

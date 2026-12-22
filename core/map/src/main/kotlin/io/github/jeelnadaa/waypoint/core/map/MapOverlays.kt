@@ -177,7 +177,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
             iconAnchor(Expression.get("anchor")),
             iconAllowOverlap(true), iconIgnorePlacement(true),
             textField(Expression.get("label")), textFont(arrayOf("Noto Sans Bold")), textSize(12f),
-            textColor(colors.playerStroke), textAllowOverlap(true), textIgnorePlacement(true),
+            textColor(colors.onRoute), textAllowOverlap(true), textIgnorePlacement(true),
         ))
         accuracyLayer = CircleLayer(LYR_ACCURACY, SRC_PLAYER).withProperties(
             circleRadius(0f), circleColor(colors.player), circleOpacity(0.12f),
@@ -299,8 +299,8 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
             activeKeys += imgKey
             if (calloutImages.add(imgKey)) {
                 val (bg, fg, border) = when {
-                    r.primary -> Triple(colors.route, colors.onAccent, colors.routeCasing)
-                    r.faster -> Triple(colors.surface, colors.route, colors.route)
+                    r.primary -> Triple(colors.route, colors.onRoute, colors.routeCasing)
+                    r.faster -> Triple(colors.surface, colors.routeText, colors.route)
                     else -> Triple(colors.surface, colors.onSurface, colors.border)
                 }
                 style.addImage(imgKey, MarkerBitmaps.routeCallout(label, colors.poiShape, bg, fg, border, density))

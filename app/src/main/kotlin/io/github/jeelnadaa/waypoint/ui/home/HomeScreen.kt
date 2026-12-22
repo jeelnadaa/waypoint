@@ -1,5 +1,8 @@
 package io.github.jeelnadaa.waypoint.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
@@ -38,14 +43,15 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
     val theme = state.theme ?: return
     val colors = remember(theme.id, state.mapIsNight) { theme.overlayColors(state.mapIsNight) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPanel = when (state.mapMode) {
+    val small = state.floating && state.mapMode is MapMode.Trip
+    val bottomPanel = if (small) 44.dp else when (state.mapMode) {
         MapMode.Browse -> 290.dp
         is MapMode.PlaceSelected -> 330.dp
         is MapMode.Planning -> 330.dp
         is MapMode.Results -> 330.dp
         is MapMode.Trip -> if (state.mapMode.hud) 330.dp else 150.dp + 52.dp * (state.nav?.alternatives?.size ?: 0)
     }
-    val topPanel = when (state.mapMode) {
+    val topPanel = if (small) 90.dp else when (state.mapMode) {
         is MapMode.Planning -> 200.dp
         // Driving, the arrow sits low: the road ahead matters, not the road behind.
         is MapMode.Trip -> if (state.mapMode.hud) 210.dp else 340.dp
@@ -97,6 +103,15 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             modifier = Modifier.fillMaxSize(),
         )
         if (worldMap) return@Box
+        if (small) {
+            FloatingTrip(state, vm)
+            return@Box
+        }
+        // Clock and battery on a quiet strip of the map's own ground, not on top of street names.
+        val ground = remember(theme.id, state.mapIsNight) { Color(io.github.jeelnadaa.waypoint.core.themes.ThemeColor.parse(theme.manifest.mapFor(state.mapIsNight).land)) }
+        if (state.settings?.satellite != true) {
+            Box(Modifier.fillMaxWidth().height(top + 14.dp).background(Brush.verticalGradient(0f to ground.copy(alpha = 0.92f), 0.6f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0f))))
+        }
         when (val mode = state.mapMode) {
             MapMode.Browse -> BrowseOverlay(state, player, vm, onRequestLocation)
             is MapMode.PlaceSelected -> PlaceSheet(state, player, mode, vm)
@@ -105,6 +120,13 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             is MapMode.Trip -> TripOverlay(state, player, mode, vm)
         }
         if (state.quickOpen) QuickSheet(state, vm)
+        if (state.stopsOpen && nav != null && nav.guidance?.arrived != true) {
+            TripStopsSheet(
+                nav.remainingStops, state.stopsBusy, vm::moveTripStop, vm::removeTripStop,
+                onAdd = { vm.showStops(false); vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.STOP)) },
+                onClose = { vm.showStops(false) },
+            )
+        }
         state.message?.let { text ->
             LaunchedEffect(text) {
                 delay(5_000)

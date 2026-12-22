@@ -75,6 +75,10 @@ object Contrast {
         return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
     }
 
+    /** The first of [wanted] that can be read on [under] (4.5:1), else whichever of them, black or white reads best. */
+    fun readable(under: Int, vararg wanted: Int): Int =
+        wanted.firstOrNull { ratio(it, under) >= 4.5 } ?: (wanted.toList() + 0xFF000000.toInt() + 0xFFFFFFFF.toInt()).maxBy { ratio(it, under) }
+
     private fun luminance(argb: Int): Double {
         fun ch(v: Int): Double {
             val c = v / 255.0

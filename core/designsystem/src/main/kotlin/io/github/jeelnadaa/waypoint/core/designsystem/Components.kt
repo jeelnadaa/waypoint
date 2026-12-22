@@ -297,7 +297,7 @@ fun <T> WpSegmented(options: List<T>, selected: T, label: @Composable (T) -> Str
 
 /** A banner with an icon, title, subtitle and one action (update ready, offline, errors). */
 @Composable
-fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String?, onAction: () -> Unit, modifier: Modifier = Modifier) {
+fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String?, onAction: () -> Unit, modifier: Modifier = Modifier, onDismiss: Pair<String, () -> Unit>? = null) {
     val t = Wp.tokens
     Row(
         modifier
@@ -319,6 +319,12 @@ fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String
                 Modifier.heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).background(t.accent).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(action, style = WpType.label.copy(fontSize = 14.sp), color = t.onAccent) }
+        }
+        if (onDismiss != null) {
+            Box(
+                Modifier.size(44.dp).clip(wpShape(t.radiusSmall)).clickable(onClickLabel = onDismiss.first, role = Role.Button, onClick = onDismiss.second),
+                contentAlignment = Alignment.Center,
+            ) { Icon(WpIcons.Close, onDismiss.first, tint = t.onSurfaceDim, modifier = Modifier.size(20.dp)) }
         }
     }
 }

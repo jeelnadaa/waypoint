@@ -130,6 +130,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             graph.game.progress.collect { p -> _state.update { it.copy(progress = p, exploredCells = graph.game.cells.size) } }
         }
         watchConnectivity()
+        viewModelScope.launch {
+            val open = withContext(Dispatchers.IO) { graph.tripMemory.load() }
+            if (open != null && !graph.navigation.active) _state.update { it.copy(openTrip = open) }
+        }
+        _state.map { s -> Pair(s.saved.map { it.kind }.toSet(), s.tokens.lexicon) }.distinctUntilChanged()
+            .onEach { withContext(Dispatchers.IO) { AppShortcuts.publish(getApplication(), _state.value.saved, it.second) } }.launchIn(viewModelScope)
         if (!BuildConfig.DEBUG) checkForUpdate(silent = true)
     }
 
@@ -204,6 +210,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         when {
             s.quickOpen -> showQuick(false)
+            s.stopsOpen && s.screen == Screen.Map -> showStops(false)
             s.screen is Screen.WorldPicker && s.screen.firstRun -> return false
             s.screen !is Screen.Map -> {
                 _state.update { it.copy(screen = if (it.screen == Screen.Offline || it.screen == Screen.Voices) Screen.Settings else Screen.Map) }
@@ -225,6 +232,88 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun showQuick(on: Boolean) = _state.update { it.copy(quickOpen = on) }
+
+    // --- Trip: stops, going on, the small window -------------------------------------------------------
+
+    fun showStops(on: Boolean) = _state.update { it.copy(stopsOpen = on) }
+
+    fun removeTripStop(stop: RouteStop) = changeTrip { here, units -> graph.trips.removeStop(stop, here, units) }
+
+    fun moveTripStop(stop: RouteStop, by: Int) = changeTrip { here, units -> graph.trips.moveStop(stop, by, here, units) }
+
+    private fun changeTrip(change: suspend (GeoPoint?, Units) -> String?) {
+        if (_state.value.stopsBusy) return
+        _state.update { it.copy(stopsBusy = true) }
+        viewModelScope.launch {
+            try {
+                val problem = change(player.value?.fix?.point, _state.value.settings?.units ?: Units.METRIC)
+                if (!problem.isNullOrEmpty()) say(io.github.jeelnadaa.waypoint.R.string.stops_failed, problem)
+            } finally {
+                _state.update { it.copy(stopsBusy = false) }
+            }
+        }
+    }
+
+    /** Goes on with a trip that was cut short, from where the phone is now. */
+    fun resumeTrip() {
+        val open = _state.value.openTrip ?: return
+        val stops = listOf(PlanStop(null)) + open.routeStops.mapIndexed { i, s -> PlanStop(Place("trip#$i:${s.name}", s.name, s.point), s.passThrough) }
+        _state.update { it.copy(openTrip = null, mapMode = MapMode.Planning(stops, open.mode), screen = Screen.Map) }
+        recalculate()
+        val route = routeJob
+        viewModelScope.launch {
+            route?.join()
+            // Changed by hand or without a route meanwhile: then it is an ordinary plan.
+            val m = _state.value.mapMode as? MapMode.Planning ?: return@launch
+            if (m.stops == stops && m.routes.isNotEmpty() && m.error == null) startTrip()
+        }
+    }
+
+    fun forgetTrip() {
+        _state.update { it.copy(openTrip = null) }
+        viewModelScope.launch(Dispatchers.IO) { graph.tripMemory.clear() }
+    }
+
+    fun setFloating(on: Boolean) = _state.update { it.copy(floating = on) }
+
+    fun setFloatingTrip(on: Boolean) = viewModelScope.launch { graph.settings.setFloatingTrip(on) }
+
+    // --- Backup of saved places ---------------------------------------------------------------------------
+
+    fun exportPlaces(to: android.net.Uri) = viewModelScope.launch {
+        val saved = graph.places.saved.first()
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(to, "wt")!!.use { it.write(io.github.jeelnadaa.waypoint.core.data.PlacesBackup.write(saved).encodeToByteArray()) }
+            }.isSuccess
+        }
+        say(if (ok) io.github.jeelnadaa.waypoint.R.string.backup_done else io.github.jeelnadaa.waypoint.R.string.backup_failed)
+    }
+
+    fun importPlaces(from: android.net.Uri) = viewModelScope.launch {
+        val incoming = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openInputStream(from)!!.use { s ->
+                    // Real files are a few hundred kilobytes; a film picked by mistake must not fill the memory.
+                    val bytes = s.readNBytesUpTo(MAX_BACKUP_BYTES)
+                    io.github.jeelnadaa.waypoint.core.data.PlacesBackup.read(bytes.decodeToString())
+                }
+            }.getOrNull()
+        }
+        if (incoming == null) say(io.github.jeelnadaa.waypoint.R.string.restore_unknown)
+        else say(io.github.jeelnadaa.waypoint.R.string.restore_done, graph.places.addAll(incoming))
+    }
+
+    private fun java.io.InputStream.readNBytesUpTo(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (out.size() < max) {
+            val n = read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
@@ -292,6 +381,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             pendingGeoUri = uriString
             return
         }
+        AppShortcuts.parse(uriString)?.let { return openShortcut(it) }
         val target = io.github.jeelnadaa.waypoint.core.model.GeoUriParser.parse(uriString) ?: return
         when (target) {
             is io.github.jeelnadaa.waypoint.core.model.GeoTarget.Point -> {
@@ -304,6 +394,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             is io.github.jeelnadaa.waypoint.core.model.GeoTarget.Query ->
                 open(Screen.Search(SearchTarget.DESTINATION, initialQuery = target.query))
+        }
+    }
+
+    /** From the app icon: nothing that is running is thrown away for it. */
+    private fun openShortcut(target: AppShortcuts.Target) {
+        if (graph.navigation.active) return
+        viewModelScope.launch {
+            _state.update { it.copy(screen = Screen.Map) }
+            when (target) {
+                is AppShortcuts.Target.Go -> graph.places.saved.first().firstOrNull { it.kind == target.kind }?.let { planTo(placeOf(it)) }
+                is AppShortcuts.Target.Find -> showCategory(target.category)
+            }
         }
     }
 
@@ -419,16 +521,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val on = _state.value.settings?.trafficEnabled == true && graph.tomTomKey() != null && area.zoom >= 10
         if (!on) return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (incidentsBox?.covers(area) == true && now - incidentsAt < 120_000) return
+        if (incidentsBox?.covers(area) == true && now - incidentsAt < INCIDENTS_EVERY_MS) return
         incidentsJob?.cancel()
         incidentsJob = viewModelScope.launch {
             kotlinx.coroutines.delay(700)
-            val box = padded(area, 0.4)
+            // The free key allows 2,500 of these a month: one big box, so a drive stays inside it for a while.
+            val box = widened(area, INCIDENTS_HALF_DEG)
             incidentsBox = box
             incidentsAt = now
-            val found = graph.traffic.incidents(box.south, box.west, box.north, box.east)
-            _state.update { it.copy(incidents = found) }
+            try {
+                val found = graph.traffic.incidents(box.south, box.west, box.north, box.east)
+                _state.update { it.copy(incidents = found) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Used up for this month, or no internet: what is known stays, and it is asked again later.
+            }
         }
+    }
+
+    /** At least [half] degrees to every side of the middle. */
+    private fun widened(a: VisibleArea, half: Double): VisibleArea {
+        val c = a.center
+        return a.copy(south = minOf(a.south, c.lat - half), north = maxOf(a.north, c.lat + half), west = minOf(a.west, c.lon - half), east = maxOf(a.east, c.lon + half))
     }
 
     private var exploredJob: Job? = null
@@ -529,10 +644,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (savedId == null && place.name.isNotBlank()) viewModelScope.launch { graph.places.addRecent(place) }
     }
 
-    fun selectSaved(saved: SavedPlace) = selectPlace(
-        Place(id = "saved:${saved.id}", name = nameOf(saved), point = saved.point, subtitle = saved.address),
-        savedId = saved.id,
-    )
+    fun selectSaved(saved: SavedPlace) = selectPlace(placeOf(saved), savedId = saved.id)
+
+    fun placeOf(saved: SavedPlace) = Place(id = "saved:${saved.id}", name = nameOf(saved), point = saved.point, subtitle = saved.address)
 
     private fun nameOf(s: SavedPlace) = if (s.kind == SavedPlaceKind.PARKED) getApplication<Application>().getString(io.github.jeelnadaa.waypoint.R.string.parked_car) else s.name
 
@@ -818,7 +932,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val stops = m.stops.map { RouteStop(it.place?.point ?: here, it.place?.name.orEmpty(), it.passThrough) }
         viewModelScope.launch {
             graph.trips.start(route, stops, m.mode, alternatives)
-            _state.update { it.copy(mapMode = MapMode.Trip(m.stops), follow = FollowMode.HEADING_UP) }
+            _state.update { it.copy(mapMode = MapMode.Trip(m.stops), follow = FollowMode.HEADING_UP, openTrip = null, stopsOpen = false) }
         }
     }
 
@@ -829,10 +943,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A trip started, ended or updated elsewhere (e.g. addStop on Android Auto) keeps the phone trip UI synced. */
     private fun tripSync(s: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState {
-        if (nav == null) return if (s.mapMode is MapMode.Trip) s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW) else s
+        if (nav == null) return if (s.mapMode is MapMode.Trip) s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW, stopsOpen = false) else s
         val existing = s.mapMode as? MapMode.Trip
         val expectedStopCount = nav.remainingStops.size + nav.stopsDone
-        val needsStopsSync = existing == null || existing.stops.size - 1 != expectedStopCount
+        val needsStopsSync = existing == null || existing.stops.size - 1 != expectedStopCount ||
+            existing.stops.drop(1 + nav.stopsDone).map { it.place?.point } != nav.remainingStops.map { it.point }
         if (!needsStopsSync) return s
         val doneStops = existing?.stops?.drop(1)?.take(nav.stopsDone).orEmpty().let { kept ->
             if (kept.size == nav.stopsDone) kept else List(nav.stopsDone) { idx -> PlanStop(Place("done#$idx", "", nav.route.points.first())) }
@@ -949,6 +1064,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val WAITING_FOR_GPS = "waiting-for-gps"
+        private const val INCIDENTS_EVERY_MS = 300_000L
+        private const val INCIDENTS_HALF_DEG = 0.15
+        private const val MAX_BACKUP_BYTES = 20_000_000
     }
 }
 

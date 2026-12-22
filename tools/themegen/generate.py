@@ -14,7 +14,7 @@ import sys
 
 import categories as cat
 import sprites
-from sprites import is_dark, mix
+from sprites import is_dark, legible, mix
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUILT_IN = ROOT / "app" / "src" / "main" / "assets" / "themes"
@@ -38,6 +38,7 @@ TERRAIN_SOURCE = {"type": "raster-dem", "tiles": [TERRAIN], "encoding": "terrari
 MORE_BUILDINGS = {"type": "vector", "tiles": ["https://buildings.waypoint.invalid/{z}/{x}/{y}.pbf"], "minzoom": 14, "maxzoom": 14,
                   "attribution": "Google Open Buildings, Microsoft, Overture Maps Foundation"}
 MORE_HEIGHT = 6  # metres: a house of two floors; their real height is not known
+READ = 6  # least contrast between a name on the map and its outline
 REGULAR, BOLD, ITALIC = ["Noto Sans Regular"], ["Noto Sans Bold"], ["Noto Sans Italic"]
 
 NAME = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]
@@ -69,10 +70,12 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     tertiary = mix(major, minor, 0.5)
     service = mix(minor, land, 0.35)
     fam = {f: sprites.family_color(f, m) for f in cat.FAMILIES}
-    text = {f: mix(c, ink, 0.34) for f, c in fam.items()}
-    water_ink = mix(mix(water, away, 0.55), ink, 0.35)
+    ink = legible(ink, halo, 9)
+    text = {f: legible(mix(c, ink, 0.34), halo, READ) for f, c in fam.items()}
+    water_ink = legible(mix(mix(water, away, 0.55), ink, 0.35), halo, READ)
 
-    halo_paint = {"text-halo-color": halo, "text-halo-width": 1.5, "text-halo-blur": 0.3}
+    # A solid outline, not a soft one: names stay readable wherever they fall, on a bright road as on dark ground.
+    halo_paint = {"text-halo-color": halo, "text-halo-width": 1.8, "text-halo-blur": 0}
 
     def fill(id_, layer, color, flt=None, minz=0, opacity=1.0, **paint):
         d = {"id": id_, "type": "fill", "source": "omt", "source-layer": layer, "minzoom": minz,
@@ -94,7 +97,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         d = {"id": id_, "type": "symbol", "source": "omt", "source-layer": layer, "minzoom": minz, "maxzoom": maxz,
              "filter": ["all", HAS_NAME, flt] if flt else HAS_NAME,
              "layout": {"text-field": NAME, "text-font": font, "text-size": size, "text-max-width": 8, "text-padding": 3, **layout},
-             "paint": {"text-color": color, **halo_paint, **(paint or {})}}
+             "paint": {"text-color": legible(color, halo, READ), **halo_paint, **(paint or {})}}
         if sort is not None:
             d["layout"]["symbol-sort-key"] = sort
         return d
@@ -262,7 +265,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     layers += [
         {"id": "housenumber", "type": "symbol", "source": "omt", "source-layer": "housenumber", "minzoom": 16.6,
          "layout": {"text-field": ["get", "housenumber"], "text-font": REGULAR, "text-size": 10, "text-padding": 4},
-         "paint": {"text-color": mix(ink, building, 0.4), "text-halo-color": building, "text-halo-width": 1}},
+         "paint": {"text-color": legible(mix(ink, building, 0.4), building, 4.5), "text-halo-color": building, "text-halo-width": 1}},
         label("aeroway-ref", "aeroway", ["all", ["has", "ref"], is_in("class", "runway", "taxiway")], zoom((13, 9), (17, 13)), mix(ink, land, 0.25), BOLD, 13.5,
               **{"text-field": ["get", "ref"], "symbol-placement": "line", "symbol-spacing": 260, "text-max-width": 99}),
         app_places("poi-places", "places", zoom((15, 10.5), (18, 11.5)), zoom((15, 0.64), (17, 0.76), (19, 1.0)), REGULAR, 2),
@@ -270,8 +273,8 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         poi("poi-all", 17, [["!", big]], 11.5, zoom((17, 0.78), (19, 1.0)), pad=1),
         # One step out: only what has earned its zoom, thinned by local rank.
         poi("poi-street", 15, [["!", big], ["<=", first, 16.5], ["<=", rank, ["step", Z, 30, 16, 150]]], 11, zoom((15, 0.68), (17, 0.78)), pad=4),
-        label("road-name-small", "transportation_name", is_in("class", "minor", "service", "track", "path"), zoom((15, 10.5), (18, 12.5)), mix(ink, land, 0.12),
-              minz=15, **{"symbol-placement": "line", "symbol-spacing": 260, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name-small", "transportation_name", is_in("class", "minor", "service", "track", "path"), zoom((15, 11), (18, 13.5)), mix(ink, land, 0.12),
+              minz=15, paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 260, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
         label("water-name-line", "water_name", ["==", ["geometry-type"], "LineString"], zoom((10, 11), (16, 14)), water_ink, ITALIC, 10,
               **{"symbol-placement": "line", "symbol-spacing": 340, "text-letter-spacing": 0.12, "text-max-width": 99}),
         label("waterway-name", "waterway", is_in("class", "river", "canal"), zoom((12, 11), (17, 13.5)), water_ink, ITALIC, 12,
@@ -279,10 +282,10 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         label("park-name", "park", None, zoom((11, 10.5), (16, 12.5)), text["outdoor"], minz=11.5, sort=rank),
         label("peak", "mountain_peak", ["<=", rank, 4], 11, mix(ink, land, 0.2), minz=10, sort=rank,
               **{"text-field": ["concat", "▲\n", NAME, ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""]]}),
-        label("road-name", "transportation_name", is_in("class", "tertiary", "secondary"), zoom((13, 10.5), (17, 13)), ink, minz=13,
-              **{"symbol-placement": "line", "symbol-spacing": 300, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
-        label("road-name-major", "transportation_name", is_in("class", "primary", "trunk", "motorway"), zoom((12, 11), (17, 14)), ink, minz=12.2,
-              **{"symbol-placement": "line", "symbol-spacing": 320, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name", "transportation_name", is_in("class", "tertiary", "secondary"), zoom((13, 11), (17, 14.5)), ink, BOLD, 13,
+              paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 300, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name-major", "transportation_name", is_in("class", "primary", "trunk", "motorway"), zoom((12, 11.5), (17, 15.5)), ink, BOLD, 12.2,
+              paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 320, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
         poi("poi-landmark", 12, [big, [">=", ["zoom"], 12], ["<=", rank, 60]], zoom((12, 10.5), (16, 12.5)), zoom((12, 0.7), (16, 0.95)), pad=6),
     ]
     # Landmarks also wait for their own zoom (stations first, then malls, fuel, parks...).

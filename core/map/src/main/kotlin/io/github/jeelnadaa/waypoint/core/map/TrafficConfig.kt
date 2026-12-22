@@ -8,7 +8,8 @@ object TrafficConfig {
     const val SOURCE_LAYER = "Traffic flow"
     const val PROP_LEVEL = "traffic_level"
     const val MIN_ZOOM = 5f
-    const val MAX_ZOOM = 22f
+    /** Closer in, the same tile is drawn larger: a drive at street level needs a sixteenth of the requests. */
+    const val MAX_ZOOM = 15f
 
     /** Color stop thresholds on TomTom's relative `traffic_level` (0.0 = stopped/closed, 1.0 = free-flow). */
     const val LEVEL_SEVERE = 0.0

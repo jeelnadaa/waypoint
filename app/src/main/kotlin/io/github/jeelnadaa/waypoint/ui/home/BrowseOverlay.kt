@@ -90,6 +90,12 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
             if (!state.online) {
                 WpBanner(WpIcons.Wifi, stringResource(R.string.offline_title), stringResource(R.string.offline_body), null, {})
             }
+            state.openTrip?.let { trip ->
+                WpBanner(
+                    WpIcons.Route, stringResource(R.string.resume_trip, trip.stops.last().name.ifBlank { stringResource(R.string.dropped_pin) }), stringResource(R.string.resume_trip_sub),
+                    stringResource(R.string.resume_action), vm::resumeTrip, onDismiss = stringResource(R.string.cancel) to vm::forgetTrip,
+                )
+            }
             val update = state.update
             if (update is UpdateUi.Ready) {
                 WpBanner(WpIcons.Download, stringResource(R.string.update_ready, update.update.info.versionName), stringResource(R.string.update_sub), stringResource(R.string.install), { vm.installUpdate() })
@@ -119,7 +125,7 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
                     Text(stringResource(R.string.no_saved_yet), style = WpType.small, color = t.onSurfaceDim, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        state.saved.forEach { s -> SavedCard(s, player, state.settings?.units ?: Units.METRIC) { vm.selectSaved(s) } }
+                        state.saved.forEach { s -> SavedCard(s, player, state.settings?.units ?: Units.METRIC, onGo = { vm.planTo(vm.placeOf(s)) }) { vm.selectSaved(s) } }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -130,7 +136,7 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
 }
 
 @Composable
-private fun SavedCard(saved: SavedPlace, player: PlayerState?, units: Units, onClick: () -> Unit) {
+private fun SavedCard(saved: SavedPlace, player: PlayerState?, units: Units, onGo: () -> Unit, onClick: () -> Unit) {
     val t = Wp.tokens
     Column(
         Modifier
@@ -141,8 +147,12 @@ private fun SavedCard(saved: SavedPlace, player: PlayerState?, units: Units, onC
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        WpIconTile(iconFor(saved.kind), size = 36.dp)
-        Text(displayName(saved), style = WpType.title.copy(fontSize = 15.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val name = displayName(saved)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            WpIconTile(iconFor(saved.kind), size = 36.dp)
+            WpIconButton(WpIcons.Route, stringResource(R.string.directions_to, name), onGo, size = 48.dp, tint = t.accent)
+        }
+        Text(name, style = WpType.title.copy(fontSize = 15.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val here = player?.fix?.point
         Text(
             if (here != null) Format.distance(Geo.distance(here, saved.point), units) else saved.address.ifBlank { " " },

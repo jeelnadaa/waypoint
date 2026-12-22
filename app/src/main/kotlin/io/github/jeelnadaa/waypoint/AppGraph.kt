@@ -206,6 +206,9 @@ class AppGraph(
         voicePlayer.muted = on
     }
 
+    /** The running trip, kept in case the app is closed in the middle of it. */
+    val tripMemory by lazy { io.github.jeelnadaa.waypoint.core.data.TripMemory(File(app.filesDir, "trip.json")) }
+
     val trips by lazy { io.github.jeelnadaa.waypoint.navigation.TripStarter(app, this) }
 
     /** Latest units setting, for places that cannot suspend (notifications). */

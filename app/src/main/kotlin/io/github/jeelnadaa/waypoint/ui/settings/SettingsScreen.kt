@@ -95,6 +95,8 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             onClick = { editingTrafficKey = true },
         )
 
+        WpSwitchRow(stringResource(R.string.floating_trip), s?.floatingTrip ?: true, vm::setFloatingTrip, description = stringResource(R.string.floating_trip_sub))
+
         WpSectionHeader(stringResource(R.string.section_game))
         WpSwitchRow(stringResource(R.string.fog_on_map), s?.fogOnMap ?: false, vm::setFogOnMap, description = stringResource(R.string.fog_on_map_sub))
 

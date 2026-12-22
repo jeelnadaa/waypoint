@@ -14,7 +14,7 @@ import categories as cat
 
 HERE = pathlib.Path(__file__).resolve().parent
 ICONS = HERE / "icons"
-VERSION = "4"      # bump when the drawing code changes
+VERSION = "5"      # bump when the drawing code changes
 BADGE = 24         # css px, including the halo
 SCALES = {"": 1, "@2x": 3}  # the "@2x" sheet really is 3x (declared as pixelRatio 3): sharp on phones such as the Pixel 8
 
@@ -31,6 +31,22 @@ def mix(a: str, b: str, t: float) -> str:
 def luminance(c: str) -> float:
     ch = [v / 255 / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rgb(c)]
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG 2 contrast ratio."""
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def legible(ink: str, under: str, ratio: float) -> str:
+    """[ink], moved toward white or black only as far as it takes to be read on [under]."""
+    end = "#FFFFFF" if contrast("#FFFFFF", under) > contrast("#000000", under) else "#000000"
+    for step in range(21):
+        c = mix(ink, end, step / 20)
+        if contrast(c, under) >= ratio:
+            return c
+    return end
 
 
 def is_dark(m: dict) -> bool:
@@ -72,7 +88,7 @@ def glyph(icon: str) -> str:
 
 def badge(icon: str, m: dict) -> str:
     fill = family_color(cat.family(icon), m)
-    ink = "#FFFFFF" if luminance(fill) < 0.36 else mix(m["land"] if is_dark(m) else "#101010", "#000000", 0.35)
+    ink = "#FFFFFF" if luminance(fill) < 0.28 else mix(m["land"] if is_dark(m) else "#101010", "#000000", 0.35)
     kind = m.get("poiShape", "circle")
     g = 13.2 if kind != "diamond" else 11.6
     off = (BADGE - g) / 2
@@ -93,7 +109,7 @@ def drawings(m: dict) -> dict[str, tuple[str, int, int, dict]]:
     out = {i: (badge(i, m), BADGE, BADGE, {}) for i in cat.all_icons()}
     stretch = {"stretchX": [[7, 17]], "stretchY": [[6, 12]], "content": [5, 3, 19, 15]}
     square = m.get("poiShape") == "pixel"
-    national = "#2F8F5B" if not dark else "#2C7A50"
+    national = "#1F7747" if not dark else "#2A7049"
     out["shield-national"] = (shield(national, "#FFFFFF", 0 if square else 4), 24, 18, stretch)
     out["shield-state"] = (shield("#F4C542", "#4A3A08", 0 if square else 4), 24, 18, stretch)
     out["shield-road"] = (shield(m["labelHalo"], mix(m["label"], m["labelHalo"], 0.25), 0 if square else 4), 24, 18, stretch)

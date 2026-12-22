@@ -138,12 +138,13 @@ private fun ArrivalOverlay(state: AppUiState, mode: MapMode.Trip, units: Units, 
 
 /** Multi-stop trips: the stops as an objective checklist (SPEC.md Phase 2b missions). */
 @Composable
-private fun MissionChecklist(stops: List<io.github.jeelnadaa.waypoint.ui.PlanStop>, done: Int) {
+private fun MissionChecklist(stops: List<io.github.jeelnadaa.waypoint.ui.PlanStop>, done: Int, onClick: () -> Unit) {
     val t = Wp.tokens
     val targets = stops.drop(1)
     if (targets.size < 2) return
     Column(
-        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall))
+            .clickable(onClickLabel = stringResource(R.string.change_stops), role = Role.Button, onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         targets.forEachIndexed { i, stop ->
@@ -183,7 +184,7 @@ private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.
                 )
             }
             nav?.rerouteError?.let { Text(stringResource(R.string.reroute_failed, it), style = WpType.small, color = t.accent) }
-            MissionChecklist(mode.stops, nav?.stopsDone ?: 0)
+            MissionChecklist(mode.stops, nav?.stopsDone ?: 0) { vm.showStops(true) }
             state.subtitle?.let { Subtitle(it) }
         }
         Column(Modifier.align(Alignment.CenterStart).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -218,7 +219,10 @@ private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.
                 val nowMs = rememberNow()
                 val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.change_stops), role = Role.Button) { vm.showStops(true) },
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         val arriveNext = timeFmt.format(Date(nowMs + (nextSeconds * 1000).toLong()))
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(Format.duration(nextSeconds), style = WpType.display(32.sp, bold = true), color = t.accent)
@@ -453,6 +457,37 @@ private fun HeatMeterBar(level: Int) {
     }
 }
 
+/** The trip in a small window over another app: the next turn, and when it ends. Nothing to press. */
+@Composable
+fun FloatingTrip(state: AppUiState, vm: MainViewModel) {
+    val t = Wp.tokens
+    val units = state.settings?.units ?: Units.METRIC
+    val g = state.nav?.guidance
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().background(t.surface).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val next = g?.next
+            when {
+                g?.arrived == true -> Text(Wp.lex("arrived", 1), style = WpType.title, color = t.accent, maxLines = 2)
+                state.nav?.rerouting == true || next == null -> Text(Wp.lex(if (next == null) "start_navigation" else "rerouting", 1), style = WpType.title, color = t.onSurface, maxLines = 2)
+                else -> {
+                    TurnTile(next.maneuver, 44, vm.drivesOnLeft)
+                    Column(Modifier.weight(1f)) {
+                        Text(Format.distance(next.distanceMeters, units), style = WpType.display(24.sp, bold = true), color = t.onSurface, maxLines = 1)
+                        Text(next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction, style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        if (g != null && !g.arrived) {
+            val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(rememberNow() + (g.secondsRemaining * 1000).toLong()))
+            Text(
+                "${Format.duration(g.secondsRemaining)} · $at", style = WpType.label, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().background(t.surface).padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun TurnTile(m: Maneuver, sizeDp: Int, leftHand: Boolean) {
     val t = Wp.tokens
@@ -490,7 +525,7 @@ internal fun turnIcon(type: Int, leftHand: Boolean): ImageVector = when (type) {
 private fun Subtitle(u: Utterance) {
     val t = Wp.tokens
     Row(
-        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(Color(0xD1080A0C)).padding(horizontal = 12.dp, vertical = 10.dp)
+        Modifier.fillMaxWidth().clip(wpShape(t.radiusSmall)).background(t.surface).border(BorderStroke(1.dp, t.border), wpShape(t.radiusSmall)).padding(horizontal = 12.dp, vertical = 10.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -498,8 +533,8 @@ private fun Subtitle(u: Utterance) {
             Text(u.speaker.take(1), style = WpType.display(13.sp, bold = true), color = t.onAccent)
         }
         Column {
-            Text(u.speaker.uppercase(), style = WpType.overline, color = Color.White.copy(alpha = 0.75f))
-            Text(u.text, style = WpType.body.copy(fontSize = 15.sp), color = Color.White)
+            Text(u.speaker.uppercase(), style = WpType.overline, color = t.onSurfaceDim)
+            Text(u.text, style = WpType.body.copy(fontSize = 15.sp), color = t.onSurface)
         }
     }
 }

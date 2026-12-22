@@ -79,7 +79,7 @@ fun WaypointRoot(vm: MainViewModel) {
                     permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 },
             )
-            AnimatedContent(
+            if (!state.floating) AnimatedContent(
                 targetState = state.screen,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 contentKey = { it::class },

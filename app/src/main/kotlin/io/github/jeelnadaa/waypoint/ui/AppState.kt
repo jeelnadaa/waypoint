@@ -139,6 +139,13 @@ data class AppUiState(
     val muted: Boolean = false,
     /** World, voice and layers sheet over the map (also during a trip). */
     val quickOpen: Boolean = false,
+    /** The stops still ahead, open for changes during a trip; [stopsBusy] while a change is worked out. */
+    val stopsOpen: Boolean = false,
+    val stopsBusy: Boolean = false,
+    /** A trip that was cut short and can go on. */
+    val openTrip: io.github.jeelnadaa.waypoint.core.data.OpenTrip? = null,
+    /** The app is a small window over another one. */
+    val floating: Boolean = false,
     /** Opening hours and more for the open place page; null until loaded or when unknown. */
     val details: io.github.jeelnadaa.waypoint.core.search.PlaceDetails? = null,
     /** Places of the downloaded database in the visible area. */

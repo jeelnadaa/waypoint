@@ -94,6 +94,9 @@ data class MapOverlayColors(
     val onSurface: Int = 0xFFFFFFFF.toInt(),
     val onAccent: Int = 0xFF000000.toInt(),
     val border: Int = routeAlt,
+    /** Text on the route's own colour, and the route's colour as text on a panel: always readable. */
+    val onRoute: Int = onAccent,
+    val routeText: Int = route,
     val traffic: TrafficOverlayColors = TrafficOverlayColors(
         free = 0xFF38E07A.toInt(),
         moderate = 0xFFFFB020.toInt(),

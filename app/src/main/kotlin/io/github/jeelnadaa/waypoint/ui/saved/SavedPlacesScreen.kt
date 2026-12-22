@@ -1,5 +1,7 @@
 package io.github.jeelnadaa.waypoint.ui.saved
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.designsystem.WpBanner
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
@@ -44,8 +47,11 @@ import io.github.jeelnadaa.waypoint.ui.home.iconFor
 fun SavedPlacesScreen(state: AppUiState, vm: MainViewModel) {
     val t = Wp.tokens
     var renaming by remember { mutableStateOf<SavedPlace?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(vm::exportPlaces) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importPlaces) }
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
         WpTopBar(Wp.lex("saved_places"), onBack = { vm.open(Screen.Map) })
+        state.message?.let { WpBanner(WpIcons.Info, it, null, stringResource(R.string.done), vm::dismissMessage, Modifier.padding(horizontal = 20.dp)) }
         LazyColumn(Modifier.weight(1f)) {
             val bases = state.saved.filter { it.kind != SavedPlaceKind.CUSTOM }
             val mine = state.saved.filter { it.kind == SavedPlaceKind.CUSTOM }
@@ -54,6 +60,13 @@ fun SavedPlacesScreen(state: AppUiState, vm: MainViewModel) {
             items(bases, key = { it.id }) { SavedRow(it, vm) { renaming = it } }
             if (mine.isNotEmpty()) item { WpSectionHeader(Wp.lex("saved_places")) }
             items(mine, key = { it.id }) { SavedRow(it, vm) { renaming = it } }
+            item { WpSectionHeader(stringResource(R.string.backup_section)) }
+            if (state.saved.isNotEmpty()) item {
+                WpListRow(stringResource(R.string.backup_save), subtitle = stringResource(R.string.backup_save_sub), leading = { WpIconTile(WpIcons.Share, size = 44.dp) }, onClick = { save.launch("waypoint-places.json") })
+            }
+            item {
+                WpListRow(stringResource(R.string.backup_restore), subtitle = stringResource(R.string.backup_restore_sub), leading = { WpIconTile(WpIcons.Download, size = 44.dp) }, onClick = { open.launch(arrayOf("*/*")) })
+            }
             item { Text(stringResource(R.string.names_stay), style = WpType.small, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp)) }
         }
     }

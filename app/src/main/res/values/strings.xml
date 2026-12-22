@@ -72,6 +72,25 @@
 
     <!-- Trip -->
     <string name="end_trip">End trip</string>
+    <string name="trip_stops">Your trip</string>
+    <string name="change_stops">Change stops</string>
+    <string name="stop_earlier">Go to %1$s earlier</string>
+    <string name="stops_failed">Could not change the trip: %1$s</string>
+    <string name="updating_route">Updating…</string>
+    <string name="resume_trip">Continue to %1$s?</string>
+    <string name="resume_trip_sub">Your last trip was cut short.</string>
+    <string name="resume_action">Continue</string>
+    <string name="floating_trip">Small window while driving</string>
+    <string name="floating_trip_sub">The next turn stays on screen when you open another app.</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_save_sub">Keep it in Drive or on your computer.</string>
+    <string name="backup_restore">Bring places in</string>
+    <string name="backup_restore_sub">A Waypoint backup, or Saved Places.json from Google Takeout.</string>
+    <string name="backup_done">Your places are saved to the file.</string>
+    <string name="backup_failed">The file could not be written.</string>
+    <string name="restore_done">%1$d new places added.</string>
+    <string name="restore_unknown">That file has no saved places in it.</string>
     <string name="off_route">Off route</string>
 
     <!-- Navigation (Phase 2) -->

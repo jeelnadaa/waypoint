@@ -59,6 +59,17 @@ class PlacesRepository(private val store: DataStore<PlacesState>, private val cl
         return entry
     }
 
+    /** Places out of a backup; what is here already stays as it is. Returns how many came in. */
+    suspend fun addAll(incoming: List<SavedPlace>): Int {
+        var added = 0
+        store.updateData { s ->
+            val news = PlacesBackup.news(s.saved, incoming).map { it.copy(id = UUID.randomUUID().toString(), createdAt = if (it.createdAt > 0) it.createdAt else clock()) }
+            added = news.size
+            s.copy(saved = s.saved + news)
+        }
+        return added
+    }
+
     suspend fun rename(id: String, name: String) = store.updateData { s ->
         s.copy(saved = s.saved.map { if (it.id == id && name.isNotBlank()) it.copy(name = name.trim()) else it })
     }
