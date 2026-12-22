@@ -483,7 +483,7 @@ class ScreensTest {
             downloaded = java.io.File("../packs/themes"),
         )
         val all = kotlinx.coroutines.runBlocking { repo.all() }
-        assertThat(all.map { it.id }).containsAtLeast("tactical", "street", "frontier", "neon", "blockworld", "retro", "fantasy")
+        assertThat(all.map { it.id }).containsAtLeast("tactical", "street", "frontier", "neon", "blockworld", "retro", "fantasy", "ashlands", "inkblade", "deeporbit", "blacktide")
         all.forEach { pack ->
             val tokens = pack.toTokens(ctx.assets)
             assertThat(tokens.displayBold).isNotNull()

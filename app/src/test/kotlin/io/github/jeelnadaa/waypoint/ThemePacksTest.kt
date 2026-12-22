@@ -2,7 +2,9 @@ package io.github.jeelnadaa.waypoint
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import io.github.jeelnadaa.waypoint.core.themes.Contrast
 import io.github.jeelnadaa.waypoint.core.themes.LexiconKeys
+import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
 import io.github.jeelnadaa.waypoint.core.themes.ThemeManifest
 import io.github.jeelnadaa.waypoint.core.themes.ThemeValidator
 import kotlinx.serialization.json.Json
@@ -20,7 +22,7 @@ class ThemePacksTest {
 
     @Test fun phaseOneWorldsShip() {
         assertThat(builtIn.map { it.name }).containsAtLeast("tactical", "street", "frontier")
-        assertThat(downloadable.map { it.name }).containsAtLeast("neon", "blockworld", "retro", "fantasy")
+        assertThat(downloadable.map { it.name }).containsAtLeast("neon", "blockworld", "retro", "fantasy", "ashlands", "inkblade", "deeporbit", "blacktide")
     }
 
     @Test fun everyPackValidates() {
@@ -92,6 +94,33 @@ class ThemePacksTest {
         packs.forEach { dir ->
             val fonts = File(dir, "fonts")
             assertWithMessage(dir.name).that(fonts.listFiles { f -> f.name.startsWith("OFL") }.orEmpty().toList()).isNotEmpty()
+        }
+    }
+
+    /** Names on the map against their outline, by day and by night: the outline is what makes them readable over roads. */
+    @Test fun everyNameOnTheMapCanBeRead() {
+        packs.forEach { dir ->
+            dir.listFiles { f -> f.name.startsWith("style") && f.extension == "json" }.orEmpty().forEach { f ->
+                var checked = 0
+                Json.parseToJsonElement(f.readText()).jsonObject["layers"]!!.jsonArray.forEach { layer ->
+                    val paint = layer.jsonObject["paint"]?.jsonObject ?: return@forEach
+                    val ink = (paint["text-color"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@forEach
+                    val halo = (paint["text-halo-color"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@forEach
+                    if (!ThemeColor.isValid(ink) || !ThemeColor.isValid(halo)) return@forEach
+                    checked++
+                    assertWithMessage("${dir.name}/${f.name} ${layer.jsonObject["id"]}").that(Contrast.ratio(ThemeColor.parse(ink), ThemeColor.parse(halo))).isAtLeast(5.9)
+                }
+                assertWithMessage("${dir.name}/${f.name}").that(checked).isAtLeast(8)
+            }
+        }
+    }
+
+    @Test fun panelsCanBeReadOnBothOfTheirGrounds() {
+        packs.forEach { dir ->
+            val ui = ThemeManifest.parse(File(dir, "theme.json").readText()).ui
+            for (ground in listOf(ui.surface, ui.surface2)) for (ink in listOf(ui.onSurface, ui.onSurfaceDim, ui.accent)) {
+                assertWithMessage("${dir.name}: $ink on $ground").that(Contrast.ratio(ThemeColor.parse(ink), ThemeColor.parse(ground))).isAtLeast(if (ink == ui.accent) 3.0 else 4.5)
+            }
         }
     }
 }

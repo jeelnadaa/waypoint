@@ -56,7 +56,7 @@ class MapStylesTest {
             to.parentFile!!.mkdirs()
             assets.open(from).use { i -> to.outputStream().use { i.copyTo(it) } }
         }
-        listOf("neon", "blockworld", "retro", "fantasy").forEach { id ->
+        listOf("neon", "blockworld", "retro", "fantasy", "ashlands", "inkblade", "deeporbit", "blacktide").forEach { id ->
             val dir = File(home, id)
             copy(id, dir)
             dir.listFiles().orEmpty().filter { it.name.startsWith("style") }
@@ -73,7 +73,7 @@ class MapStylesTest {
     @Test fun everyWorldDrawsOnTheRealEngine() {
         Shots.needInternet()
         val worlds = worlds()
-        check(worlds.size == 7) { "worlds: ${worlds.map { it.id }}" }
+        check(worlds.size == 11) { "worlds: ${worlds.map { it.id }}" }
         val shops = shops()
         Shots.shell("logcat -c")
         var scene by mutableStateOf(Scene(worlds.first(), false, 16.3, place))

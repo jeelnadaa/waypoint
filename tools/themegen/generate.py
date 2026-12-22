@@ -265,7 +265,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     layers += [
         {"id": "housenumber", "type": "symbol", "source": "omt", "source-layer": "housenumber", "minzoom": 16.6,
          "layout": {"text-field": ["get", "housenumber"], "text-font": REGULAR, "text-size": 10, "text-padding": 4},
-         "paint": {"text-color": legible(mix(ink, building, 0.4), building, 4.5), "text-halo-color": building, "text-halo-width": 1}},
+         "paint": {"text-color": legible(mix(ink, building, 0.4), building, READ), "text-halo-color": building, "text-halo-width": 1}},
         label("aeroway-ref", "aeroway", ["all", ["has", "ref"], is_in("class", "runway", "taxiway")], zoom((13, 9), (17, 13)), mix(ink, land, 0.25), BOLD, 13.5,
               **{"text-field": ["get", "ref"], "symbol-placement": "line", "symbol-spacing": 260, "text-max-width": 99}),
         app_places("poi-places", "places", zoom((15, 10.5), (18, 11.5)), zoom((15, 0.64), (17, 0.76), (19, 1.0)), REGULAR, 2),
