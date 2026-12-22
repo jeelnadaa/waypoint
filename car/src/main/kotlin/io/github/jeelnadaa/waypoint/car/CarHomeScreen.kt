@@ -12,9 +12,13 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver
+import io.github.jeelnadaa.waypoint.core.nav.upNext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -24,7 +28,9 @@ import kotlin.math.roundToInt
  */
 class CarHomeScreen(carContext: CarContext, private val host: CarHost, private val map: CarMapController) : Screen(carContext) {
 
-    private var panning = false
+    /** Where a trip that was cut short was going. */
+    private var openTrip: String? = null
+    private var continuing = false
 
     init {
         lifecycleScope.launch {
@@ -33,6 +39,14 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                 combine(host.trip, host.world, host.units, host.muted) { trip, world, units, muted ->
                     listOf(trip?.let { shown(it) }, world.id, units, muted)
                 }.distinctUntilChanged().drop(1).collect { invalidate() }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                host.trip.map { it == null }.distinctUntilChanged().collect { browsing ->
+                    val open = if (browsing) host.openTrip() else null
+                    if (open != openTrip) { openTrip = open; invalidate() }
+                }
             }
         }
         lifecycleScope.launch {
@@ -54,7 +68,7 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
             g?.next?.maneuver?.beginShapeIndex, g?.next?.distanceMeters?.let { (it / 10).roundToInt() },
             g?.distanceRemaining?.let { (it / 100).roundToInt() }, g?.secondsRemaining?.let { (it / 60).roundToInt() },
             g?.nextStopDistanceRemaining?.let { (it / 100).roundToInt() }, g?.currentLegIndex,
-            t.rerouting, t.arrived, t.destinationName, t.nextStopName, t.hasNextStop, t.alternatives.size,
+            g?.then?.beginShapeIndex, g?.lanes, t.rerouting, t.arrived, t.destinationName, t.stops.map { it.name },
         )
     }
 
@@ -67,16 +81,18 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
         val trip = host.trip.value
         val builder = NavigationTemplate.Builder()
             .setMapActionStrip(mapActions())
-            .setPanModeListener { panning = it }
+            .setPanModeListener { }
         if (trip == null) {
             builder.setActionStrip(
                 ActionStrip.Builder()
+                    .apply { if (openTrip != null) addAction(CarTemplates.action(carContext, carContext.getString(R.string.car_continue)) { continueTrip() }) }
                     .addAction(CarTemplates.action(carContext, carContext.getString(R.string.car_search), R.drawable.ic_car_search) {
                         screenManager.push(CarSearchScreen(carContext, host, map))
                     })
                     .addAction(CarTemplates.action(carContext, lex.other("saved_places"), R.drawable.ic_car_saved) {
                         screenManager.push(CarSavedScreen(carContext, host, map))
                     })
+                    .addAction(menu())
                     .build(),
             )
             return builder.build()
@@ -95,6 +111,7 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                         host.toggleMute()
                     },
                 )
+                .addAction(menu())
                 .addAction(
                     CarTemplates.action(carContext, carContext.getString(if (trip.arrived) R.string.car_done else R.string.car_end_trip)) {
                         host.endTrip()
@@ -107,23 +124,41 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                 MessageInfo.Builder(lex.one("arrived")).setText(trip.destinationName)
                     .setImage(CarTemplates.icon(carContext, R.drawable.ic_mnv_arrive)).build(),
             )
-            trip.rerouting || g?.next == null -> builder.setNavigationInfo(
-                if (trip.rerouting) MessageInfo.Builder(lex.one("rerouting")).build()
-                else RoutingInfo.Builder().setLoading(true).build(),
-            )
+            trip.rerouting -> builder.setNavigationInfo(MessageInfo.Builder(lex.one("rerouting")).build())
+            g == null -> builder.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build())
             else -> {
-                val next = g.next!!
+                // On the last stretch the stop itself is what comes next.
+                val next = g.upNext(trip.nextStopName ?: trip.destinationName)
                 builder.setNavigationInfo(
                     RoutingInfo.Builder()
                         .setCurrentStep(CarTemplates.step(carContext, next, g.lanes, host.drivesOnLeft), CarFormat.distance(next.distanceMeters, units))
+                        .apply { g.then?.let { setNextStep(CarTemplates.step(carContext, UpcomingManeuver(it, 0.0), drivesOnLeft = host.drivesOnLeft)) } }
                         .build(),
                 )
-                val dist = if (trip.hasNextStop) g.nextStopDistanceRemaining else g.distanceRemaining
-                val secs = if (trip.hasNextStop) g.nextStopSecondsRemaining else g.secondsRemaining
-                builder.setDestinationTravelEstimate(CarTemplates.estimate(dist, secs, units))
             }
         }
+        if (g != null && !trip.arrived && !trip.rerouting) {
+            builder.setDestinationTravelEstimate(
+                if (trip.hasNextStop) CarTemplates.estimate(g.nextStopDistanceRemaining, g.nextStopSecondsRemaining, units, trip.nextStopName)
+                else CarTemplates.estimate(g.distanceRemaining, g.secondsRemaining, units, trip.destinationName),
+            )
+        }
+        CarTemplates.cardColor(host.world.value.colors)?.let(builder::setBackgroundColor)
         return builder.build()
+    }
+
+    private fun menu() = CarTemplates.iconAction(carContext, R.drawable.ic_car_menu) { screenManager.push(CarMenuScreen(carContext, host, map)) }
+
+    private fun continueTrip() {
+        val to = openTrip ?: return
+        if (continuing) return
+        continuing = true
+        CarTemplates.toast(carContext, carContext.getString(R.string.car_continuing, to))
+        lifecycleScope.launch {
+            val going = try { host.continueTrip() } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+            continuing = false
+            if (!going) CarTemplates.toast(carContext, carContext.getString(R.string.car_continue_failed))
+        }
     }
 
     private fun mapActions(): ActionStrip = ActionStrip.Builder()

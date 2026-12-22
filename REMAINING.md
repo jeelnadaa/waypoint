@@ -13,7 +13,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] The small window: start a trip, go to the home screen
    - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
    - [ ] India's map, buildings, search and routing in airplane mode
-   - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first)
+   - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first): how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at a car's screen size on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
@@ -25,7 +25,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 |------|-------|
 | Places for more countries | Add a region to `tools/routing/regions.json`, run `places.yml` and `routing-tiles.yml` |
 | Speed-camera warnings | OpenStreetMap has few in India; needs a decision on the data source |
-| Satellite and layers in the car | The car follows the phone's world; it has no layers button of its own |
+| Layers button in the car | Traffic and satellite follow the phone's switches; world, voice and day/night can be changed in the car |
 | Imperial lines for Netrunner, Builder, Arcade, Captain and Sage | They read miles with the phone's voice; about 80 credits each (Sage more), possible from 2027-01-22 |
 | Baseline profile and macrobenchmark | SPEC.md §13; can run on CI's emulator |
 | Deprecation cleanup | `MapLibreMap.setPadding`, `MessageTemplate.Builder.setHeaderAction` |

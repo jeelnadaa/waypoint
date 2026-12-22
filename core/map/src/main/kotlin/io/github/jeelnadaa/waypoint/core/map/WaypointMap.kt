@@ -102,6 +102,7 @@ fun WaypointMap(
     // Outlives a change of world, so the arrow keeps gliding through it.
     val glide = remember { PlayerGlide() }
     val currentFollow by rememberUpdatedState(follow)
+    val cameraRested = remember { kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED) }
     val currentFollowZoom by rememberUpdatedState(followZoom)
     val onClick by rememberUpdatedState(onMapClick)
     val onLongClick by rememberUpdatedState(onMapLongClick)
@@ -199,19 +200,22 @@ fun WaypointMap(
         m.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onGesture()
         }
-        var lastIdle = 0L
-        m.addOnCameraIdleListener {
-            // Following moves the camera every frame, and every move ends in "idle": twice a second is plenty then.
-            val now = android.os.SystemClock.uptimeMillis()
-            if (currentFollow != FollowMode.NONE && now - lastIdle < 500) return@addOnCameraIdleListener
-            lastIdle = now
+        m.addOnCameraIdleListener { cameraRested.trySend(Unit) }
+        map = m
+    }
+
+    LaunchedEffect(map) {
+        val m = map ?: return@LaunchedEffect
+        for (rest in cameraRested) {
             val pos = m.cameraPosition
-            val target = pos.target ?: return@addOnCameraIdleListener
+            val target = pos.target ?: continue
             val b = m.projection.visibleRegion.latLngBounds
             onIdle(VisibleArea(GeoPoint(target.latitude, target.longitude.wrapLon()), pos.zoom,
                 b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast))
+            // Following moves the camera every frame, and every move ends in "idle": twice a second is plenty then.
+            // The last one waits in the channel, so where the camera came to rest is never missed.
+            if (currentFollow != FollowMode.NONE) kotlinx.coroutines.delay(500)
         }
-        map = m
     }
 
     LaunchedEffect(map, contentPadding) {
@@ -258,7 +262,8 @@ fun WaypointMap(
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(r.points[0].lat, r.points[0].lon), 15.0), 600)
             }
             is CameraRequest.PanBy -> m.scrollBy(-r.dxPx, -r.dyPx)
-            is CameraRequest.ZoomBy -> m.animateCamera(CameraUpdateFactory.zoomBy(r.delta), 250)
+            // A pinch comes as many small steps: each one counts at once, an animation would swallow them.
+            is CameraRequest.ZoomBy -> if (abs(r.delta) < 0.5) m.moveCamera(CameraUpdateFactory.zoomBy(r.delta)) else m.animateCamera(CameraUpdateFactory.zoomBy(r.delta), 250)
             null -> Unit
         }
     }

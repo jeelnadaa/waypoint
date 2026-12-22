@@ -102,6 +102,20 @@ class GuidanceEngineTest {
         assertThat(u.state.arrived).isTrue()
     }
 
+    @Test fun theStopIsWhatComesNextOnceNoTurnIsLeftAndTheStreetIsKnown() {
+        val drive = Drive(lRoute())
+        drive.run(10.0, to = 2_000.0)
+        val before = drive.engine.update(drive.at(2_000.0), 10.0, 5.0).state
+        assertThat(before.upNext("Harbor").maneuver.streetNames).containsExactly("Harbor Ave")
+        assertThat(drive.route.streetNow(before)).isEqualTo("Grand Blvd")
+        drive.run(10.0, from = 2_000.0, to = 3_500.0)
+        val last = drive.engine.update(drive.at(3_500.0), 10.0, 5.0).state
+        assertThat(last.next).isNull()
+        assertThat(last.upNext("Harbor").maneuver.streetNames).containsExactly("Harbor")
+        assertThat(last.upNext("Harbor").distanceMeters).isWithin(40.0).of(500.0)
+        assertThat(drive.route.streetNow(last)).isEqualTo("Harbor Ave")
+    }
+
     @Test fun highwaySpeedAnnouncesEarly() {
         val drive = Drive(lRoute())
         drive.run(speedMps = 110 / 3.6)

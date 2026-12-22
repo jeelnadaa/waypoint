@@ -69,6 +69,7 @@ import io.github.jeelnadaa.waypoint.core.model.delayAhead
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.navigation.NavState
 import io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver
+import io.github.jeelnadaa.waypoint.core.nav.upNext
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import io.github.jeelnadaa.waypoint.feature.game.HeatMeter
@@ -461,11 +462,7 @@ private fun HeatMeterBar(level: Int) {
 }
 
 /** No turn left before the next stop: then the stop itself is what comes next. */
-private fun NavState.lastStretch(): UpcomingManeuver? {
-    val g = guidance ?: return null
-    val stop = remainingStops.firstOrNull() ?: return null
-    return UpcomingManeuver(Maneuver(type = 4, instruction = "", streetNames = listOf(stop.name).filter { it.isNotBlank() }, lengthMeters = 0.0, timeSeconds = 0.0, beginShapeIndex = 0), g.nextStopDistanceRemaining)
-}
+private fun NavState.lastStretch(): UpcomingManeuver? = remainingStops.firstOrNull()?.let { stop -> guidance?.upNext(stop.name) }
 
 /** The trip in a small window over another app: the next turn, and when it ends. Nothing to press. */
 @Composable

@@ -12,4 +12,25 @@
     <string name="car_route_summary">%1$s · %2$s</string>
     <string name="car_traffic_delay">%1$s of traffic</string>
     <string name="car_parked">Parked car</string>
+    <string name="car_more">More</string>
+    <string name="car_menu">Trip, world and voice</string>
+    <string name="car_stops_ahead">Still ahead</string>
+    <string name="car_other_ways">Other ways</string>
+    <string name="car_world">World</string>
+    <string name="car_voice">Voice</string>
+    <string name="car_map">Map</string>
+    <string name="car_map_auto">Day and night by the sun</string>
+    <string name="car_map_day">Always day</string>
+    <string name="car_map_night">Always night</string>
+    <string name="car_in_use">In use</string>
+    <string name="car_go_first">Go here next</string>
+    <string name="car_remove_stop">Remove from the trip</string>
+    <string name="car_trip_problem">Could not change the trip: %1$s</string>
+    <string name="car_continue">Continue</string>
+    <string name="car_continue_failed">Could not continue the trip</string>
+    <string name="car_continuing">To %1$s</string>
+    <string name="car_nothing_to_choose">Nothing to choose here yet</string>
+    <string name="car_way">%1$s · %2$s</string>
+    <string name="car_kmh">km/h</string>
+    <string name="car_mph">mph</string>
 </resources>

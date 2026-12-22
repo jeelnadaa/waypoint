@@ -37,6 +37,7 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 
 **Android Auto**
 - The same themed map, search, saved places, route choice with traffic delays, lanes, turn cards and voice in the car. Phone and car share one trip.
+- Change world, voice, day or night, the stops ahead or the way in the middle of a trip, from the car's own menu. One-tap searches for fuel, food, cash and parking while driving. Speed and speed limit on the map. An interrupted trip can be continued.
 
 **Game layer** (optional): fog of war, XP and ranks, achievements, mission checklist, heat meter.
 

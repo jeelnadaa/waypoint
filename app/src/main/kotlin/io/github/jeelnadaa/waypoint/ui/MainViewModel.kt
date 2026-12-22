@@ -109,6 +109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.launchIn(viewModelScope)
         cameraSnapshots.filterNotNull().debounce(1_500).onEach { graph.settings.saveCamera(it) }.launchIn(viewModelScope)
         graph.navigation.state.onEach { n -> _state.update { tripSync(it.copy(nav = n), n) } }.launchIn(viewModelScope)
+        graph.trafficSigns.incidents.onEach { i -> _state.update { it.copy(incidents = i) } }.launchIn(viewModelScope)
         graph.muted.onEach { m -> _state.update { it.copy(muted = m) } }.launchIn(viewModelScope)
         graph.voicePlayer.speaking.onEach { u -> _state.update { it.copy(subtitle = u) } }.launchIn(viewModelScope)
         graph.settings.settings.onEach { graph.currentUnits = it.units }.launchIn(viewModelScope)
@@ -120,11 +121,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.searchAreas.state.onEach { a -> _state.update { it.copy(searchAreas = a) } }.launchIn(viewModelScope)
         combine(
             graph.settings.settings.map { it.mapAppearance }.distinctUntilChanged(),
-            player.map { p -> p?.fix?.point?.let { (it.lat * 2).toInt() to (it.lon * 2).toInt() } }.distinctUntilChanged(),
+            // Dusk can come in the middle of a trip.
+            player.map { p -> io.github.jeelnadaa.waypoint.core.themes.SunTimes.isNight(System.currentTimeMillis(), p?.fix?.point) }.distinctUntilChanged(),
         ) { appearance, _ -> appearance }.onEach { appearance ->
             _state.update { it.copy(mapIsNight = resolveNight(appearance, player.value?.fix?.point)) }
         }.launchIn(viewModelScope)
         graph.packsChanged.onEach { kind -> reloadPacks(kind) }.launchIn(viewModelScope)
+        graph.worldPicked.onEach { id -> if (_state.value.ready && _state.value.theme?.id != id) selectWorld(id, finish = false) }.launchIn(viewModelScope)
         viewModelScope.launch {
             graph.game.init()
             graph.game.progress.collect { p -> _state.update { it.copy(progress = p, exploredCells = graph.game.cells.size) } }
@@ -386,8 +389,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTrafficEnabled(on: Boolean) {
         viewModelScope.launch { graph.settings.setTrafficEnabled(on) }
-        if (!on) _state.update { it.copy(incidents = emptyList()) }
-        incidentsBox = null
+        graph.trafficSigns.clear()
         if (on && graph.tomTomKey() == null) needKey()
     }
     fun setTrafficApiKey(key: String) = viewModelScope.launch { graph.settings.setTrafficApiKey(key) }
@@ -544,37 +546,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var incidentsJob: Job? = null
-    private var incidentsBox: VisibleArea? = null
-    private var incidentsAt = 0L
-
     private fun refreshIncidents(area: VisibleArea) {
-        val on = _state.value.settings?.trafficEnabled == true && graph.tomTomKey() != null && area.zoom >= 10
-        if (!on) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (incidentsBox?.covers(area) == true && now - incidentsAt < INCIDENTS_EVERY_MS) return
-        incidentsJob?.cancel()
-        incidentsJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(700)
-            // The free key allows 2,500 of these a month: one big box, so a drive stays inside it for a while.
-            val box = widened(area, INCIDENTS_HALF_DEG)
-            incidentsBox = box
-            incidentsAt = now
-            try {
-                val found = graph.traffic.incidents(box.south, box.west, box.north, box.east)
-                _state.update { it.copy(incidents = found) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Used up for this month, or no internet: what is known stays, and it is asked again later.
-            }
-        }
-    }
-
-    /** At least [half] degrees to every side of the middle. */
-    private fun widened(a: VisibleArea, half: Double): VisibleArea {
-        val c = a.center
-        return a.copy(south = minOf(a.south, c.lat - half), north = maxOf(a.north, c.lat + half), west = minOf(a.west, c.lon - half), east = maxOf(a.east, c.lon + half))
+        if (_state.value.settings?.trafficEnabled == true && graph.tomTomKey() != null) graph.trafficSigns.lookAt(area)
     }
 
     private var exploredJob: Job? = null
@@ -973,7 +946,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A trip started, ended or updated elsewhere (e.g. addStop on Android Auto) keeps the phone trip UI synced. */
-    private fun tripSync(s: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState {
+    private fun tripSync(before: AppUiState, nav: io.github.jeelnadaa.waypoint.navigation.NavState?): AppUiState {
+        val s = if (nav != null && before.openTrip != null) before.copy(openTrip = null) else before // continued in the car
         if (nav == null) return if (s.mapMode is MapMode.Trip) s.copy(mapMode = MapMode.Browse, follow = FollowMode.FOLLOW, stopsOpen = false) else s
         val existing = s.mapMode as? MapMode.Trip
         val expectedStopCount = nav.remainingStops.size + nav.stopsDone
@@ -1096,8 +1070,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val WAITING_FOR_GPS = "waiting-for-gps"
-        private const val INCIDENTS_EVERY_MS = 300_000L
-        private const val INCIDENTS_HALF_DEG = 0.15
         private const val MAX_BACKUP_BYTES = 20_000_000
     }
 }

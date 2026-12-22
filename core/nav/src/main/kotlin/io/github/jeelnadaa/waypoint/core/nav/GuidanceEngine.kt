@@ -42,6 +42,19 @@ data class GuidanceEvent(
 
 data class UpcomingManeuver(val maneuver: Maneuver, val distanceMeters: Double)
 
+/** The next turn, or on the last stretch, where no turn is left, the stop itself. */
+fun GuidanceState.upNext(stopName: String): UpcomingManeuver = next ?: UpcomingManeuver(
+    Maneuver(type = 4, instruction = "", streetNames = listOf(stopName).filter { it.isNotBlank() }, lengthMeters = 0.0, timeSeconds = 0.0, beginShapeIndex = 0),
+    nextStopDistanceRemaining,
+)
+
+/** The street being driven now: the one the last turn led onto. */
+fun Route.streetNow(g: GuidanceState): String? {
+    val turns = legs.getOrNull(g.currentLegIndex)?.maneuvers ?: return null
+    val now = g.next?.let { turns.indexOf(it.maneuver) - 1 } ?: turns.indexOfLast { it.type !in 4..6 }
+    return turns.getOrNull(now)?.streetNames?.firstOrNull()
+}
+
 data class GuidanceState(
     val next: UpcomingManeuver?,
     val then: Maneuver?,

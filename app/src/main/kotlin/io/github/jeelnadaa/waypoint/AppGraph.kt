@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import okhttp3.Cache
@@ -113,6 +115,8 @@ class AppGraph(
 
     val traffic by lazy { io.github.jeelnadaa.waypoint.core.nav.TrafficClient(http, { tomTomKey() }, trafficUrl) }
 
+    val trafficSigns by lazy { io.github.jeelnadaa.waypoint.navigation.TrafficSigns(appScope, traffic::incidents) }
+
     val valhalla by lazy { ValhallaClient(valhallaUrl, http, options = { latestSettings?.routeOptions ?: io.github.jeelnadaa.waypoint.core.model.RouteOptions() }) }
 
     /** Routes with live travel times when a traffic key is set, quickest first. */
@@ -183,6 +187,20 @@ class AppGraph(
             packsChanged.tryEmit(kind)
         }
     }
+    /** A world picked in the car: the phone's screens change with it. */
+    val worldPicked = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** A world's own voice comes with it, unless the owner chose one. */
+    suspend fun useWorld(id: String) {
+        val theme = themes.byId(id)
+        settings.setTheme(theme.id)
+        worldPicked.tryEmit(theme.id)
+        val voice = theme.manifest.defaultVoice ?: return
+        if (settings.settings.first().voiceFollowsTheme && voices.byId(voice) == null) {
+            appScope.launch { packs.ensure(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, voice) }
+        }
+    }
+
     /** Fires after a pack was installed or removed, so screens reload worlds or voices. */
     val packsChanged = kotlinx.coroutines.flow.MutableSharedFlow<io.github.jeelnadaa.waypoint.core.packs.PackKind>(extraBufferCapacity = 4)
     val game by lazy { io.github.jeelnadaa.waypoint.game.GameRecorder(File(app.filesDir, "game")) }
