@@ -22,6 +22,7 @@ import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.ui.saved.SavedPlacesScreen
 import io.github.jeelnadaa.waypoint.ui.search.SearchScreen
 import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
+import io.github.jeelnadaa.waypoint.ui.settings.countrySection
 import io.github.jeelnadaa.waypoint.ui.settings.routingAreasSection
 import io.github.jeelnadaa.waypoint.ui.settings.searchAreasSection
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
@@ -161,6 +162,64 @@ class ScreensTest {
         }
         compose.onNodeWithText("Couldn't load the list. Check your connection.").performClick()
         assertThat(retried).isTrue()
+    }
+
+    private val sq = io.github.jeelnadaa.waypoint.core.map.BuildingSquare(182, 107, "buildings-india-20261216-182-107.pmtiles", 100_000_000, "", 1_234_567)
+    private val sq2 = sq.copy(x = 100, file = "buildings-india-20261216-100-107.pmtiles", size = 300_000_000)
+    private val india = io.github.jeelnadaa.waypoint.core.map.OfflineTilesState(
+        maps = listOf(io.github.jeelnadaa.waypoint.core.map.BaseMap("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 20261222,
+            listOf(io.github.jeelnadaa.waypoint.core.map.MapPart("basemap-india-20261222.pmtiles.00", 1_600_000_000, "")))),
+        buildings = listOf(io.github.jeelnadaa.waypoint.core.map.BuildingArea("india", "India", 20261216, listOf(sq, sq2))),
+    )
+
+    @Test fun aWholeCountryIsOneDownload() {
+        val vm = viewModel("street")
+        var all: String? = null
+        var some: List<String> = emptyList()
+        var stopped = false
+        val actions = io.github.jeelnadaa.waypoint.ui.settings.CountryActions({ all = it }, { l -> some = l.map { it.file } }, { stopped = true })
+        var tiles by androidx.compose.runtime.mutableStateOf(india)
+        val none = io.github.jeelnadaa.waypoint.core.routing.AreasState() to io.github.jeelnadaa.waypoint.core.search.SearchAreasState()
+        fun country() = io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(tiles, none.first, none.second)
+        show(vm) {
+            androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface)) {
+                countrySection(country(), tiles, GeoPoint(28.1, 76.6), 50_000_000_000, true, actions)
+            }
+        }
+        compose.onNodeWithText("DOWNLOAD EVERYTHING · 2.0 GB", ignoreCase = true).performClick()
+        assertThat(all).isEqualTo("india")
+        compose.onNodeWithText("You are on mobile data. Wi-Fi is better for this.").assertIsDisplayed()
+        compose.onNodeWithText("Buildings around you").performClick()
+        assertThat(some).containsExactly(sq.file)
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_country_street.png")
+
+        tiles = india.copy(files = mapOf(sq2.file to java.io.File(sq2.file)), queue = india.maps[0].parts + sq, current = 700_000_000)
+        assertThat(country().single().percent).isEqualTo(50)
+        compose.onNodeWithText("50% · 1.0 GB to go").assertIsDisplayed()
+        compose.onNodeWithText("Downloading · 43%").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop Map").performClick()
+        assertThat(stopped).isTrue()
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_country_loading_street.png")
+
+        tiles = india.copy(files = (india.maps[0].parts + sq + sq2).associate { it.file to java.io.File(it.file) })
+        assertThat(country().single().complete).isTrue()
+        compose.onNodeWithText("Everything is on your phone.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove Map").assertIsDisplayed()
+    }
+
+    @Test fun aCountryIsReadyOnlyWithItsRoadsAndPlaces() {
+        val files = (india.maps[0].parts + sq + sq2).associate { it.file to java.io.File(it.file) }
+        val road = io.github.jeelnadaa.waypoint.core.routing.RoutingArea("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 2, "3.9.2", tarSize = 9, tarSha256 = "",
+            parts = listOf(io.github.jeelnadaa.waypoint.core.routing.TilePart("a", 1_000_000_000, "")))
+        fun country(e: io.github.jeelnadaa.waypoint.core.routing.AreaEntry) = io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(
+            india.copy(files = files), io.github.jeelnadaa.waypoint.core.routing.AreasState(entries = listOf(e, e.copy(area = road.copy(id = "monaco")))), io.github.jeelnadaa.waypoint.core.search.SearchAreasState()).single()
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, null)).left).isEqualTo(1_000_000_000)
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, 1)).complete).isFalse()
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, 2)).complete).isTrue()
+        with(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, null, progress = 0.25f))) {
+            assertThat(downloading).isTrue()
+            assertThat(left).isEqualTo(750_000_000)
+        }
     }
 
     @Test fun offlineRoutingRegionsShowSizeStateAndActions() {

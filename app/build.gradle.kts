@@ -47,11 +47,15 @@ android {
         // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
         // Offline routing regions: routing.json on the repo's "routing" release (SPEC.md §7.2).
         buildConfigField("String", "ROUTING_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/routing/routing.json\"")
+        // Whole countries of base map, and buildings OpenStreetMap does not have (SPEC.md §4.2, §5.3).
+        buildConfigField("String", "BASEMAP_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/basemap/basemap.json\"")
+        buildConfigField("String", "BUILDINGS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/buildings/buildings.json\"")
+        buildConfigField("String", "LETTERS_URL", "\"https://tiles.openfreemap.org/fonts\"")
         buildConfigField("String", "SEARCH_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/places/places.json\"")
         // Opening hours, phone and address of a place on its page (SPEC.md §7.3).
         // Shared tiles and fonts for "download this area" (tools/themegen/offline-style.json). CI tests its own commit's file.
         val offlineStyleRef = providers.gradleProperty("offlineStyleRef").orNull ?: "main"
-        buildConfigField("String", "OFFLINE_STYLE_URL", "\"https://raw.githubusercontent.com/jeelnadaa/waypoint/$offlineStyleRef/tools/themegen/offline-style.json\"")
+        buildConfigField("String", "OFFLINE_STYLE_URL", "\"https://raw.githubusercontent.com/jeelnadaa/waypoint/$offlineStyleRef/tools/themegen/offline-style-2.json\"")
         buildConfigField("String", "DETAILS_URL", "\"https://nominatim.openstreetmap.org\"")
         buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")

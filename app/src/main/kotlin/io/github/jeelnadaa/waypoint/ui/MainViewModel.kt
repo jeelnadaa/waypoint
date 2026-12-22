@@ -116,6 +116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { _state.update { it.copy(voices = graph.voices.all()) } }
         graph.packs.state.onEach { p -> _state.update { it.copy(packs = p) } }.launchIn(viewModelScope)
         graph.routingAreas.state.onEach { a -> _state.update { it.copy(routingAreas = a) } }.launchIn(viewModelScope)
+        graph.tiles.state.onEach { t -> _state.update { it.copy(tiles = t) } }.launchIn(viewModelScope)
         graph.searchAreas.state.onEach { a -> _state.update { it.copy(searchAreas = a) } }.launchIn(viewModelScope)
         combine(
             graph.settings.settings.map { it.mapAppearance }.distinctUntilChanged(),
@@ -147,6 +148,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshSearchAreas() { graph.searchAreas.refresh() }
     fun installSearchArea(entry: io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry) { graph.searchAreas.install(entry.area) }
     fun removeSearchArea(id: String) = graph.searchAreas.remove(id)
+    fun refreshTiles() = graph.tiles.refresh(now = true)
+    fun downloadTiles(files: List<io.github.jeelnadaa.waypoint.core.map.TileFile>) = graph.tiles.download(files)
+    fun stopTiles() = graph.tiles.stop()
+    fun removeOfflineMap(id: String) = graph.tiles.removeMap(id)
+    fun removeBuildings() = graph.tiles.removeBuildings()
+
+    /** Map, buildings, roads and places of a country: whatever of it is not on the phone yet. */
+    fun downloadCountry(id: String) {
+        graph.tiles.download(io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.files(graph.tiles.state.value, id))
+        graph.routingAreas.state.value.entries.firstOrNull { it.area.id == id && it.progress == null && (!it.installed || it.updateAvailable) }?.let(::installRoutingArea)
+        graph.searchAreas.state.value.entries.firstOrNull { it.area.id == id && it.progress == null && (!it.installed || it.updateAvailable) }?.let(::installSearchArea)
+    }
+
+    /** Free room for downloads, and whether the connection costs money. */
+    fun freeBytes(): Long = getApplication<Application>().filesDir.usableSpace
+    fun onMeteredNetwork(): Boolean = _state.value.online && !isUnmeteredNetwork()
+
     fun installPack(entry: io.github.jeelnadaa.waypoint.core.packs.PackEntry) { graph.packs.install(entry.info) }
     fun removePack(kind: io.github.jeelnadaa.waypoint.core.packs.PackKind, id: String) = graph.packs.remove(kind, id)
 
@@ -176,6 +194,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = graph.packs.state.value
         if ((screen == Screen.Voices || screen is Screen.WorldPicker) && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
         val r = graph.routingAreas.state.value
+        if (screen == Screen.Offline) graph.tiles.refresh()
         if (screen == Screen.Offline && (r.entries.isEmpty() || r.catalogError != null) && !r.loading) refreshRoutingAreas()
         val sa = graph.searchAreas.state.value
         if ((screen == Screen.Offline || screen is Screen.Search) && (sa.entries.isEmpty() || sa.catalogError != null) && !sa.loading) refreshSearchAreas()

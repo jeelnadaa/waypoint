@@ -24,13 +24,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
-import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
 import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.map.OfflineArea
@@ -62,33 +64,42 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
 
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
         WpTopBar(stringResource(R.string.offline_maps), onBack = { vm.open(Screen.Settings) })
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            WpPrimaryButton(
-                stringResource(R.string.download_visible_area),
-                icon = WpIcons.Download,
-                enabled = area != null && !tooLarge && state.online,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    val a = area ?: return@WpPrimaryButton
-                    scope.launch {
-                        runCatching {
-                            val id = vm.offline.download(newAreaName, a.south, a.west, a.north, a.east, density)
-                            refresh()
-                            vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
-                        }.onFailure { error = it.message }
-                    }
-                },
-            )
-            if (tiles != null) {
-                Text(
-                    if (tooLarge) stringResource(R.string.area_too_large)
-                    else stringResource(R.string.download_estimate, "%,d".format(tiles), Formatter.formatShortFileSize(context, TileMath.estimateBytes(tiles))),
-                    style = WpType.small, color = if (tooLarge) t.accent else t.onSurfaceDim, modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            error?.let { Text(it, style = WpType.small, color = t.accent, modifier = Modifier.padding(top = 8.dp)) }
-        }
+        val free = remember { vm.freeBytes() }
+        val metered = remember(state.online) { vm.onMeteredNetwork() }
+        val actions = remember { CountryActions(vm::downloadCountry, vm::downloadTiles, vm::stopTiles, vm::removeOfflineMap, vm::removeBuildings, vm::refreshTiles) }
+        val here = vm.player.collectAsStateWithLifecycle().value?.fix?.point
         LazyColumn(Modifier.weight(1f)) {
+            countrySection(OfflineCountry.list(state.tiles, state.routingAreas, state.searchAreas), state.tiles, here, free, metered, actions)
+            routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
+            searchAreasSection(state.searchAreas, vm::installSearchArea, vm::removeSearchArea, vm::refreshSearchAreas)
+            item {
+                WpSectionHeader(stringResource(R.string.other_areas), Modifier.padding(top = 16.dp))
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    WpSecondaryButton(
+                        stringResource(R.string.download_visible_area),
+                        icon = WpIcons.Download,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val a = area?.takeIf { !tooLarge && state.online } ?: return@WpSecondaryButton
+                            scope.launch {
+                                runCatching {
+                                    val id = vm.offline.download(newAreaName, a.south, a.west, a.north, a.east, density)
+                                    refresh()
+                                    vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
+                                }.onFailure { error = it.message }
+                            }
+                        },
+                    )
+                    if (tiles != null) {
+                        Text(
+                            if (tooLarge) stringResource(R.string.area_too_large)
+                            else stringResource(R.string.download_estimate, "%,d".format(tiles), Formatter.formatShortFileSize(context, TileMath.estimateBytes(tiles))),
+                            style = WpType.small, color = if (tooLarge) t.accent else t.onSurfaceDim, modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    error?.let { Text(it, style = WpType.small, color = t.accent, modifier = Modifier.padding(top = 8.dp)) }
+                }
+            }
             if (areas.isEmpty()) item { Text(stringResource(R.string.no_offline_areas), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp)) }
             items(areas, key = { it.id }) { stored ->
                 val a = live[stored.id] ?: stored
@@ -100,8 +111,6 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                     trailing = { WpIconButton(WpIcons.Trash, stringResource(R.string.delete), { scope.launch { vm.offline.delete(a.id); live.remove(a.id); refresh() } }, size = 44.dp) },
                 )
             }
-            routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
-            searchAreasSection(state.searchAreas, vm::installSearchArea, vm::removeSearchArea, vm::refreshSearchAreas)
         }
     }
 }

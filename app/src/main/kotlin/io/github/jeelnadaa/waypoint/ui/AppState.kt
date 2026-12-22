@@ -130,6 +130,8 @@ data class AppUiState(
     val packs: io.github.jeelnadaa.waypoint.core.packs.PacksState = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
     /** Regions for offline routing (SPEC.md §7.2). */
     val routingAreas: io.github.jeelnadaa.waypoint.core.routing.AreasState = io.github.jeelnadaa.waypoint.core.routing.AreasState(),
+    /** Whole countries of map and buildings (SPEC.md §4.2, §5.3). */
+    val tiles: io.github.jeelnadaa.waypoint.core.map.OfflineTilesState = io.github.jeelnadaa.waypoint.core.map.OfflineTilesState(),
     /** Regions whose places can be downloaded (SPEC.md §7.3). */
     val searchAreas: io.github.jeelnadaa.waypoint.core.search.SearchAreasState = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(),
     /** Resolved day/night flag for map style variants. */

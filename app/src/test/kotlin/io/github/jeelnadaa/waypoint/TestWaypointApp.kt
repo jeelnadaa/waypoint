@@ -18,6 +18,8 @@ class TestWaypointApp : WaypointApp() {
     override fun packsUrl() = "http://127.0.0.1:9/packs.json"
     override fun routingUrl() = "http://127.0.0.1:9/routing.json"
     override fun searchUrl() = "http://127.0.0.1:9/places.json"
+    override fun basemapUrl() = "http://127.0.0.1:9/basemap.json"
+    override fun buildingsUrl() = "http://127.0.0.1:9/buildings.json"
     override fun detailsUrl() = "http://127.0.0.1:9"
     override fun valhallaUrl() = "http://127.0.0.1:9"
     var nowMs: Long? = null

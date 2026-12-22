@@ -41,6 +41,8 @@ class AppGraph(
     private val clock: () -> Long = System::currentTimeMillis,
     detailsUrl: String = BuildConfig.DETAILS_URL,
     trafficUrl: String = "https://api.tomtom.com",
+    private val basemapUrl: String = BuildConfig.BASEMAP_URL,
+    private val buildingsUrl: String = BuildConfig.BUILDINGS_URL,
 ) {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -61,6 +63,31 @@ class AppGraph(
             appScope,
         )
     }
+    /** Whole countries of base map and buildings, for use without internet. */
+    val tiles: io.github.jeelnadaa.waypoint.core.map.OfflineTiles by lazy {
+        io.github.jeelnadaa.waypoint.core.map.OfflineTiles(
+            io.github.jeelnadaa.waypoint.core.map.TileStore(http, File(app.filesDir, "tiles"), basemapUrl, buildingsUrl), appScope,
+        ) { fetchLetters() }
+    }
+
+    /** What the map engine asks through: downloaded countries and extra buildings first, then the internet. */
+    val mapHttp: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .addInterceptor(io.github.jeelnadaa.waypoint.core.map.TileServer(http, File(app.filesDir, "letters")) { tiles.state.value })
+            .build()
+    }
+
+    /** The letters of every name in a downloaded country; asking for them once keeps them. */
+    private suspend fun fetchLetters() = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        with(io.github.jeelnadaa.waypoint.core.map.TileServer) {
+            for (style in LETTER_STYLES) for (from in LETTER_RANGES) runCatching {
+                mapHttp.newCall(okhttp3.Request.Builder().url("${BuildConfig.LETTERS_URL}/$style/$from-${from + 255}.pbf").build()).execute().close()
+            }
+        }
+    }
+
     val hybridSearch by lazy {
         io.github.jeelnadaa.waypoint.core.search.HybridSearch(photon) { searchAreas.state.value.installed }
     }

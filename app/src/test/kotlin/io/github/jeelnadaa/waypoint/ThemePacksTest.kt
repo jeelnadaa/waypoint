@@ -48,7 +48,9 @@ class ThemePacksTest {
             assertWithMessage("${dir.name}: run tools/themegen/generate.py").that(background).isEqualTo(manifest.map.land)
             // Offline maps and themes must not depend on anything but the shared tile source.
             // "places" and "results" are filled by the app itself.
-            assertThat(style["sources"]!!.jsonObject.keys).containsExactly("omt", "terrain", "places", "results")
+            assertThat(style["sources"]!!.jsonObject.keys).containsExactly("omt", "buildings", "terrain", "places", "results")
+            assertThat(style["sources"]!!.jsonObject["buildings"]!!.jsonObject["tiles"]!!.jsonArray.single().jsonPrimitive.content)
+                .isEqualTo(io.github.jeelnadaa.waypoint.core.map.TileServer.BUILDINGS)
             // Surrounding labels across zoom levels must be present.
             val ids = layers.map { it.jsonObject["id"]!!.jsonPrimitive.content }.toSet()
             assertWithMessage("${dir.name} zoom-tiered labels").that(ids).containsAtLeast(
@@ -56,7 +58,7 @@ class ThemePacksTest {
                 "place-suburb", "place-village", "place-small", "road-name-major",
                 "road-name", "road-name-small", "shield-national", "shield-state", "oneway", "housenumber",
                 "airport", "park-name", "peak", "water-name", "water-name-line", "building-3d", "hills",
-                "metro", "tunnel", "bridge-highway", "poi-places", "poi-all", "poi-results",
+                "metro", "tunnel", "bridge-highway", "building-more", "building-more-3d", "water-seasonal", "road-unpaved", "aeroway-ref", "poi-places", "poi-all", "poi-results",
             )
             assertWithMessage("${dir.name} places can be tapped")
                 .that(ids.count(io.github.jeelnadaa.waypoint.core.map.TrafficConfig::isTappable)).isAtLeast(8)
@@ -67,7 +69,7 @@ class ThemePacksTest {
             listOfNotNull(manifest.variants?.day, manifest.variants?.night).forEach { variantFile ->
                 val vStyle = Json.parseToJsonElement(File(dir, variantFile).readText()).jsonObject
                 assertThat(vStyle["metadata"]!!.jsonObject["theme"]!!.jsonPrimitive.content).isEqualTo(manifest.id)
-                assertThat(vStyle["sources"]!!.jsonObject.keys).containsExactly("omt", "terrain", "places", "results")
+                assertThat(vStyle["sources"]!!.jsonObject.keys).containsExactly("omt", "buildings", "terrain", "places", "results")
             }
         }
     }
