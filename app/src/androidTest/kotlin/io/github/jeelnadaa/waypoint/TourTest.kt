@@ -195,21 +195,34 @@ class TourTest {
     private fun theCarShowsTheSameTrip(drive: (Double) -> Unit) {
         val host = (compose.activity.application as WaypointApp).carHost
         val map = CarMapController().apply { recenter(headingUp = true) }
-        val reader = ImageReader.newInstance(1280, 720, PixelFormat.RGBA_8888, 3)
-        val screen = CarMapSurface(compose.activity, host, map)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.runOnMainSync {
-            screen.onSurfaceAvailable(SurfaceContainer(reader.surface, 1280, 720, 160))
-            screen.onVisibleAreaChanged(Rect(460, 0, 1200, 720)) // left: the turn card, right: the map's buttons
+        // Size, dpi and free part (left: the turn card, right: the map's buttons) of real car screens.
+        val screens = listOf(
+            "7_inch" to Triple(800 to 480, 160, Rect(330, 0, 730, 480)), // most 7-inch screens
+            "720p" to Triple(1280 to 720, 160, Rect(460, 0, 1200, 720)),
+            "wide" to Triple(1920 to 720, 160, Rect(620, 0, 1830, 720)),
+        )
+        var at = 900.0
+        for ((name, spec) in screens) {
+            val (size, dpi, free) = spec
+            val reader = ImageReader.newInstance(size.first, size.second, PixelFormat.RGBA_8888, 3)
+            val screen = CarMapSurface(compose.activity, host, map)
+            instrumentation.runOnMainSync {
+                screen.onSurfaceAvailable(SurfaceContainer(reader.surface, size.first, size.second, dpi))
+                screen.onVisibleAreaChanged(free)
+            }
+            run(8_000)
+            at += 20
+            drive(at)
+            picture("tour_15_car_$name", reader)
+            if (name == "720p") {
+                instrumentation.runOnMainSync { map.zoomBy(-2.5) }
+                picture("tour_16_car_zoomed_out", reader)
+                instrumentation.runOnMainSync { map.recenter(headingUp = true) }
+            }
+            instrumentation.runOnMainSync { screen.release() }
+            reader.close()
         }
-        run(8_000)
-        drive(950.0)
-        run(6_000)
-        picture("tour_15_car", reader)
-        instrumentation.runOnMainSync { map.zoomBy(-2.5) }
-        picture("tour_16_car_zoomed_out", reader)
-        instrumentation.runOnMainSync { screen.release() }
-        reader.close()
         check(state.nav != null) { "the trip ended with the car's screen" }
     }
 
