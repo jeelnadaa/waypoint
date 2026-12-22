@@ -126,7 +126,7 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     if (world.styleUri.isEmpty()) return
     val t = trip
     val routes = remember(t, preview) {
-        if (t != null) RouteLines.trip(t.route, t.guidance, t.alternatives, t.alternativeDeltas) else RouteLines.planning(preview, 0)
+        if (t != null) RouteLines.trip(t.route, t.guidance, t.alternatives, t.alternativeDeltas, player?.speedMps ?: 0.0) else RouteLines.planning(preview, 0)
     }
     var area by remember { mutableStateOf<VisibleArea?>(null) }
     val places by produceState(emptyList<MapPlace>(), area) { area?.let { value = host.placesOnMap(it) } }

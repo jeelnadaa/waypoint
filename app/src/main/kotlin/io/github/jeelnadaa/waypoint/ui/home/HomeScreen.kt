@@ -57,7 +57,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
     val routes = remember(state.mapMode, nav) {
         when (val mode = state.mapMode) {
             is MapMode.Planning -> RouteLines.planning(mode.routes, mode.selected)
-            is MapMode.Trip -> nav?.let { RouteLines.trip(it.route, it.guidance, it.alternatives, it.alternativeDeltas) }.orEmpty()
+            is MapMode.Trip -> nav?.let { RouteLines.trip(it.route, it.guidance, it.alternatives, it.alternativeDeltas, player?.fix?.speedMps ?: 0.0) }.orEmpty()
             else -> emptyList()
         }
     }

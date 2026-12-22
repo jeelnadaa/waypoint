@@ -39,6 +39,20 @@ class RouteLinesTest {
         assertThat(line.jams[1].points).hasSize(6)
     }
 
+    @Test fun whileDrivingTheFirstStretchIsLeftToTheMovingArrow() {
+        val here = GeoPoint(4.5 * step, 0.0)
+        val line = RouteLines.trip(route, guidanceAt(here), emptyList(), emptyList(), speedMps = 15.0).single()
+        val head = line.head!!
+        assertThat(head.to - head.from).isWithin(0.1).of(24.0)
+        assertThat(head.jam).isEqualTo(JamLevel.SLOW)
+        val road = io.github.jeelnadaa.waypoint.core.model.RoadLine(pts)
+        val stretch = road.slice(head.from + 10, head.to)
+        assertThat(Geo.distance(stretch.last(), line.points.first())).isLessThan(0.1) // no gap
+        assertThat(Geo.distance(stretch.first(), here)).isWithin(0.5).of(10.0)
+        assertThat(line.jams[0].points.first()).isEqualTo(line.points.first()) // no jam colour behind the arrow
+        assertThat(RouteLines.trip(route, guidanceAt(GeoPoint(10 * step, 9.95 * step)), emptyList(), emptyList(), speedMps = 15.0).single().head).isNull()
+    }
+
     @Test fun alternativesSayWhatTheyCostFromHere() {
         val alt = route.copy(durationSeconds = 999.0)
         val lines = RouteLines.trip(route, null, listOf(alt, alt), listOf(-240.0, 180.0))

@@ -84,7 +84,20 @@ class RoadLine(val points: List<GeoPoint>) {
         return if (Geo.distance(a, b) < 0.5) Geo.bearing(points[i], points[i + 1]) else Geo.bearing(a, b)
     }
 
-    private fun segmentAt(along: Double): Int =
+    /** The part between two places on the line; empty when [to] is not ahead of [from]. */
+    fun slice(from: Double, to: Double): List<GeoPoint> {
+        val a = from.coerceIn(0.0, length)
+        val b = to.coerceIn(0.0, length)
+        if (b - a < 0.1) return emptyList()
+        return buildList {
+            add(pointAt(a))
+            for (i in points.indices) if (cumulative[i] > a && cumulative[i] < b) add(points[i])
+            add(pointAt(b))
+        }
+    }
+
+    /** The segment (index of its first point) that [along] lies on. */
+    fun segmentAt(along: Double): Int =
         cumulative.binarySearch(along).let { if (it >= 0) it else -it - 2 }.coerceIn(0, points.size - 2)
 
     private companion object {

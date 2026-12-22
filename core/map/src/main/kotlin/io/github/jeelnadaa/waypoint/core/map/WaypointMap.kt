@@ -24,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -96,6 +97,7 @@ fun WaypointMap(
     // Remembered outside LaunchedEffect(overlays, map) so theme/day-night switches never re-fly the camera.
     var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
     val currentPlayer by rememberUpdatedState(player)
+    val currentRoutes by rememberUpdatedState(routes)
     val currentRoad by rememberUpdatedState(road)
     // Outlives a change of world, so the arrow keeps gliding through it.
     val glide = remember { PlayerGlide() }
@@ -268,6 +270,7 @@ fun WaypointMap(
         var entry = 1.0
         var entryFrom: CameraPosition? = null
         var lastFrame = 0L
+        var offLine: RoadLine? = null
         while (true) {
             val target = currentPlayer
             val road = currentRoad
@@ -275,6 +278,7 @@ fun WaypointMap(
             val zoomWanted = currentFollowZoom
             if (target == null) {
                 o.setPlayer(null)
+                o.setRouteHead(emptyList(), null)
                 snapshotFlow { currentPlayer }.first { it != null }
                 continue
             }
@@ -300,6 +304,9 @@ fun WaypointMap(
                 lastFrame = now
                 val shown = glide.frame(dt) ?: break
                 o.setPlayer(shown)
+                val head = currentRoutes.firstOrNull { it.primary }?.head
+                val line = glide.onLine ?: road?.takeIf { head != null }?.let { points -> offLine?.takeIf { it.points === points } ?: RoadLine(points).also { offLine = it } }?.let { it to head!!.from }
+                o.setRouteHead(if (head == null || line == null) emptyList() else line.first.slice(line.second, head.to), head?.jam)
                 val following = currentFollow
                 if (following != FollowMode.NONE && following == appliedFollow) {
                     // Orientation is always the mode's own; the zoom eases toward [followZoom], or stays the user's.

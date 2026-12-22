@@ -1,6 +1,7 @@
 package io.github.jeelnadaa.waypoint.core.map
 
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.JamLevel
 
 /** What the player arrow should show. */
 data class PlayerMarker(
@@ -29,7 +30,12 @@ data class MapRoute(
     val futureLeg: Boolean = false,
     /** Slow stretches, drawn over the line in the traffic colours. */
     val jams: List<JamLine> = emptyList(),
+    /** The stretch between the player and the start of [points], redrawn every frame as the arrow moves. */
+    val head: RouteHead? = null,
 )
+
+/** Metres along the trip's road, and the colour of a jam there. */
+data class RouteHead(val from: Double, val to: Double, val jam: JamLevel? = null)
 
 /** A place the app adds to the map: from the downloaded database, or a search result. [icon] is a sprite name. */
 data class MapPlace(val id: String, val name: String, val icon: String, val point: GeoPoint, val rank: Int = 0)

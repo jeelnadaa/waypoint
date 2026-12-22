@@ -42,6 +42,9 @@ class PlayerGlide {
             return !coasting && hypot(east, north) < 0.15 && (held || abs(alongError) < 0.15) && abs(Geo.angleDelta(heading, wantedHeading(f))) < 0.4
         }
 
+    /** The road under the arrow and how far along it is; null when it is not on one. */
+    val onLine: Pair<RoadLine, Double>? get() = road?.takeIf { onRoad }?.let { it to along }
+
     fun retarget(marker: PlayerMarker, roadPoints: List<GeoPoint>?) {
         val before = fix
         val moved = before == null || before.timeMs != marker.timeMs || before.point != marker.point

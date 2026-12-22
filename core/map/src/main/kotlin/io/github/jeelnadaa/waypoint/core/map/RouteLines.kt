@@ -3,6 +3,7 @@ package io.github.jeelnadaa.waypoint.core.map
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.JamLevel
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
@@ -11,6 +12,8 @@ import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 object RouteLines {
     /** This much quicker is worth telling the driver about. */
     const val WORTH_SWITCHING_S = -90.0
+    /** A fix comes every second; a late one still finds line ahead. */
+    private const val LEAD_S = 1.6
 
     /** Routes to choose from: the selected one solid, the others tappable with their live time difference. */
     fun planning(routes: List<Route>, selected: Int): List<MapRoute> {
@@ -29,8 +32,9 @@ object RouteLines {
     /**
      * An active trip: the road already driven disappears behind the player, the leg to the next stop is solid with its
      * jams, later legs are dashed, and other ways carry how much time they would cost or save from here.
+     * While moving, the line starts where the player will be shortly; [MapRoute.head] fills the way there.
      */
-    fun trip(route: Route, guidance: GuidanceState?, alternatives: List<Route>, deltas: List<Double>): List<MapRoute> = buildList {
+    fun trip(route: Route, guidance: GuidanceState?, alternatives: List<Route>, deltas: List<Double>, speedMps: Double = 0.0): List<MapRoute> = buildList {
         val pts = route.points
         if (pts.size < 2) return@buildList
         val progress = guidance?.progress?.takeIf { !guidance.offRoute }
@@ -39,8 +43,18 @@ object RouteLines {
         val split = if (leg < route.legs.lastIndex) {
             route.legs.take(leg + 1).sumOf { (it.points.size - 1).coerceAtLeast(0) }.coerceIn(from + 1, pts.lastIndex)
         } else pts.lastIndex
-        val start = progress?.snapped ?: pts[from]
-        add(MapRoute(listOf(start) + pts.subList(from + 1, split + 1), primary = true, index = 0, jams = jams(route, from, split)))
+        val road = progress?.let { RoadLine(pts) }
+        val lead = if (road != null && speedMps > 0.5) progress.distanceAlong + speedMps * LEAD_S else null
+        // Close to the end of a leg the rest is short enough to redraw as a whole.
+        if (road != null && lead != null && road.segmentAt(lead) < split && lead < road.length) {
+            val seg = road.segmentAt(lead)
+            val level = route.traffic?.jams.orEmpty().firstOrNull { seg >= it.begin && seg < it.end }?.level
+            add(MapRoute(listOf(road.pointAt(lead)) + pts.subList(seg + 1, split + 1), primary = true, index = 0,
+                jams = jams(route, seg, split, road.pointAt(lead)), head = RouteHead(progress.distanceAlong, lead, level)))
+        } else {
+            val start = progress?.snapped ?: pts[from]
+            add(MapRoute(listOf(start) + pts.subList(from + 1, split + 1), primary = true, index = 0, jams = jams(route, from, split, start)))
+        }
         if (split < pts.lastIndex) add(MapRoute(pts.subList(split, pts.size), primary = false, index = -1, futureLeg = true))
         alternatives.forEachIndexed { i, alt ->
             val delta = deltas.getOrElse(i) { alt.durationSeconds - route.durationSeconds }
@@ -83,10 +97,11 @@ object RouteLines {
         }
     }
 
-    private fun jams(route: Route, from: Int, to: Int): List<JamLine> = route.traffic?.jams.orEmpty().mapNotNull { j ->
+    /** Jams between two points of the route; one that has begun already starts at [start]. */
+    private fun jams(route: Route, from: Int, to: Int, start: GeoPoint? = null): List<JamLine> = route.traffic?.jams.orEmpty().mapNotNull { j ->
         val a = j.begin.coerceAtLeast(from)
         val b = j.end.coerceAtMost(to)
-        if (b <= a) null else JamLine(route.points.subList(a, b + 1), j.level)
+        if (b <= a) null else JamLine(if (a == from && start != null) listOf(start) + route.points.subList(a + 1, b + 1) else route.points.subList(a, b + 1), j.level)
     }
 }
 

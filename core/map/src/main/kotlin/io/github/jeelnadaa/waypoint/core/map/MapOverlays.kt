@@ -55,6 +55,8 @@ import kotlin.math.cos
 internal class MapOverlays(private val style: Style, private val colors: MapOverlayColors, private val density: Float) {
     private val routes = GeoJsonSource(SRC_ROUTES)
     private val callouts = GeoJsonSource(SRC_CALLOUTS)
+    private val head = GeoJsonSource(SRC_HEAD, GeoJsonOptions().withSynchronousUpdate(true))
+    private var headShown = false
     private val markers = GeoJsonSource(SRC_MARKERS)
     /** Applied in the same frame as the camera: otherwise the arrow trembles against the map while driving. */
     private val player = GeoJsonSource(SRC_PLAYER, GeoJsonOptions().withSynchronousUpdate(true))
@@ -102,6 +104,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         )
         style.addLayer(exploredLayer)
         style.addSource(routes)
+        style.addSource(head)
         style.addSource(callouts)
         style.addSource(markers)
         style.addSource(player)
@@ -133,13 +136,24 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         addBelowSymbols(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isLine).withProperties(
             lineColor(colors.routeCasing), wide(8f, 13.5f, 22f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ))
+        addBelowSymbols(LineLayer("wp-route-head-casing", SRC_HEAD).withProperties(
+            lineColor(colors.routeCasing), wide(8f, 13.5f, 22f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
         addBelowSymbols(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isLine).withProperties(
             lineColor(colors.route), wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
             *listOfNotNull(colors.routeDash?.let { lineDasharray(it.toTypedArray()) }).toTypedArray(),
         ))
+        addBelowSymbols(LineLayer("wp-route-head", SRC_HEAD).withFilter(Expression.not(Expression.has("jam"))).withProperties(
+            lineColor(colors.route), wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+            *listOfNotNull(colors.routeDash?.let { lineDasharray(it.toTypedArray()) }).toTypedArray(),
+        ))
+        val jamColor = Expression.match(Expression.get("jam"), Expression.color(colors.traffic.moderate),
+            Expression.stop("HEAVY", Expression.color(colors.traffic.heavy)), Expression.stop("STOPPED", Expression.color(colors.traffic.severe)))
+        addBelowSymbols(LineLayer("wp-route-head-jam", SRC_HEAD).withFilter(Expression.has("jam")).withProperties(
+            lineColor(jamColor), wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
         addBelowSymbols(LineLayer("wp-route-jam", SRC_ROUTES).withFilter(Expression.has("jam")).withProperties(
-            lineColor(Expression.match(Expression.get("jam"), Expression.color(colors.traffic.moderate),
-                Expression.stop("HEAVY", Expression.color(colors.traffic.heavy)), Expression.stop("STOPPED", Expression.color(colors.traffic.severe)))),
+            lineColor(jamColor),
             wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ))
         val isHead = Expression.has("bearing")
@@ -306,6 +320,19 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         callouts.setGeoJson(FeatureCollection.fromFeatures(calloutFeatures))
     }
 
+    /** The short stretch from the arrow to where the route line begins, every frame. Drawn backwards, so dashes stand still. */
+    fun setRouteHead(points: List<GeoPoint>, jam: io.github.jeelnadaa.waypoint.core.model.JamLevel?) {
+        if (points.size < 2) {
+            if (headShown) head.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            headShown = false
+            return
+        }
+        headShown = true
+        head.setGeoJson(Feature.fromGeometry(LineString.fromLngLats(points.asReversed().map { Point.fromLngLat(it.lon, it.lat) })).apply {
+            jam?.let { addStringProperty("jam", it.name) }
+        })
+    }
+
     /** The next turn as an arrow painted on the road; empty = none. */
     fun setTurnArrow(points: List<GeoPoint>) {
         if (points.size < 2) {
@@ -400,6 +427,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         private const val SRC_EXPLORED = "wp-explored"
         private const val SRC_TRAFFIC = "wp-traffic"
         private const val SRC_INCIDENTS = "wp-incidents"
+        private const val SRC_HEAD = "wp-head"
         private const val SRC_TURN = "wp-turn"
         internal const val LYR_INCIDENTS = "wp-incidents"
         private const val IMG_TURN = "wp-turn-head"
