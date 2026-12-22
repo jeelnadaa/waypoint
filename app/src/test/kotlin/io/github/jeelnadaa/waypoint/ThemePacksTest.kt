@@ -72,6 +72,20 @@ class ThemePacksTest {
         }
     }
 
+    /** The map engine draws a pattern with fewer than two lengths as a plain line and only says so in its log. */
+    @Test fun dashedLinesHaveADashAndAGap() {
+        packs.forEach { dir ->
+            dir.listFiles { f -> f.name.startsWith("style") && f.extension == "json" }.orEmpty().forEach { f ->
+                val dashes = Json.parseToJsonElement(f.readText()).jsonObject["layers"]!!.jsonArray
+                    .mapNotNull { it.jsonObject["paint"]?.jsonObject?.get("line-dasharray")?.jsonArray }
+                assertWithMessage("${dir.name}/${f.name}").that(dashes).isNotEmpty()
+                dashes.forEach { d -> assertWithMessage("${dir.name}/${f.name} $d").that(d.count { it.jsonPrimitive.content.toDouble() > 0 }).isAtLeast(2) }
+            }
+            val map = Json.parseToJsonElement(File(dir, "theme.json").readText()).jsonObject["map"]!!.jsonObject
+            map["routeDash"]?.jsonArray?.let { assertWithMessage(dir.name).that(it.size).isAtLeast(2) }
+        }
+    }
+
     @Test fun displayFontsAreBundledWithTheirLicence() {
         packs.forEach { dir ->
             val fonts = File(dir, "fonts")

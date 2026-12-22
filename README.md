@@ -61,7 +61,7 @@ On Windows, run Gradle from PowerShell. The first build downloads the Satoshi fo
 
 CI builds every push. Pushes to `main` publish a release that installed apps update to. To see the app on the emulator before a release, run **Android CI** by hand on a branch and open its `emulator-screenshots` artifact.
 
-To run the search tests against a real places file, set `WAYPOINT_PLACES_DB` to its path.
+To run the search tests against a real places file, set `WAYPOINT_PLACES_DB` to its path (Delhi), or `WAYPOINT_TOWN_DB` and `WAYPOINT_PLACES_CASES` for any other town (see `RealPlacesTest`).
 
 ## Voices
 ```powershell

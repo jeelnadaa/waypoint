@@ -59,7 +59,8 @@ object RouteLines {
         alternatives.forEachIndexed { i, alt ->
             val delta = deltas.getOrElse(i) { alt.durationSeconds - route.durationSeconds }
             // Only the way still ahead: the road already driven is behind on every route.
-            val ahead = progress?.takeIf { alt.points.size >= 2 }?.let { p -> RoadLine(alt.points).let { it.slice(it.match(p.snapped).progress.distanceAlong, it.length) } }
+            val here = if (road != null && lead != null) road.pointAt(lead) else progress?.snapped
+            val ahead = here?.takeIf { alt.points.size >= 2 }?.let { p -> RoadLine(alt.points).let { it.slice(it.match(p).progress.distanceAlong, it.length) } }
             if (ahead != null && ahead.size < 2) return@forEachIndexed
             add(MapRoute(
                 points = ahead ?: alt.points, primary = false, index = i + 1, callout = RouteAlternatives.deltaLabel(delta),
