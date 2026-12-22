@@ -3,6 +3,8 @@ package io.github.jeelnadaa.waypoint.core.themes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** theme.json, schema 1 (SPEC.md §5). */
 @Serializable
@@ -15,6 +17,8 @@ data class ThemeManifest(
     val style: String = "style.json",
     /** Optional day/night map style files relative to the pack folder (SPEC.md §5). */
     val variants: ThemeVariants? = null,
+    /** Colours of the variants that differ from [map]; the generator and the route line use them. */
+    val mapVariants: Map<String, Map<String, JsonElement>> = emptyMap(),
     val fonts: ThemeFonts,
     val displayScale: Float = 1f,
     val ui: UiTokens,
@@ -27,6 +31,13 @@ data class ThemeManifest(
         const val SUPPORTED_SCHEMA = 1
         private val json = Json { ignoreUnknownKeys = true }
         fun parse(text: String): ThemeManifest = json.decodeFromString(serializer(), text)
+    }
+
+    /** The map colours by day or by night: the variant's own colours over the base ones. */
+    fun mapFor(night: Boolean): MapTokens {
+        val changes = mapVariants[if (night) "night" else "day"] ?: return map
+        val base = json.encodeToJsonElement(MapTokens.serializer(), map).jsonObject
+        return runCatching { json.decodeFromJsonElement(MapTokens.serializer(), JsonObject(base + changes)) }.getOrDefault(map)
     }
 }
 
@@ -49,7 +60,14 @@ data class UiTokens(
     val border: String,
     val borderWidth: Float = 1f,
     val radius: Float = 8f,
-)
+    /** Corner style of every panel and button: one of [CORNERS]. */
+    val corners: String = "round",
+) {
+    companion object {
+        /** round; cut (angled); pixel (stair steps); notch (scooped, like an old ticket). */
+        val CORNERS = setOf("round", "cut", "pixel", "notch")
+    }
+}
 
 @Serializable
 data class MapTokens(
@@ -70,9 +88,20 @@ data class MapTokens(
     val playerStroke: String,
     val minorDash: List<Float>? = null,
     val routeDash: List<Float>? = null,
+    /** Shape of place badges and pins: one of [POI_SHAPES]. */
+    val poiShape: String = "circle",
+    /** Shape of the player arrow: one of [ARROWS]. */
+    val arrow: String = "dart",
+    /** The route line glows (neon signs, magic). */
+    val routeGlow: Boolean = false,
     /** Optional theme-matched traffic flow colors (free / moderate / heavy / severe). */
     val traffic: TrafficTokens? = null,
-)
+) {
+    companion object {
+        val POI_SHAPES = setOf("circle", "square", "pixel", "hex", "diamond")
+        val ARROWS = setOf("dart", "chevron", "needle", "pixel", "blade")
+    }
+}
 
 @Serializable
 data class TrafficTokens(

@@ -12,12 +12,12 @@
     "dark": true,
     "surface": "#2E2418", "surface2": "#45362A", "onSurface": "#FFF6E0", "onSurfaceDim": "#D8C6A0",
     "accent": "#7BD84A", "onAccent": "#10240A", "line": "#5A4733", "border": "#120C06",
-    "borderWidth": 3, "radius": 0
+    "borderWidth": 3, "radius": 0, "corners": "pixel"
   },
   "map": {
     "land": "#5FA342", "water": "#3D74E0", "park": "#3B7A28", "building": "#9E9B92",
     "roadMinor": "#C9A86A", "roadMajor": "#AE8A4E", "highway": "#8C8C8C", "highwayCasing": "#4A4A4A",
-    "label": "#13240C", "labelHalo": "#DCEFC9",
+    "label": "#13240C", "labelHalo": "#DCEFC9", "poiShape": "pixel", "arrow": "pixel",
     "route": "#FFE14D", "routeCasing": "#2A2205", "routeAlt": "#E8E2C8",
     "player": "#FFFFFF", "playerStroke": "#13240C",
     "traffic": { "free": "#5CE65C", "moderate": "#FFE14D", "heavy": "#FF8C24", "severe": "#E53935" }

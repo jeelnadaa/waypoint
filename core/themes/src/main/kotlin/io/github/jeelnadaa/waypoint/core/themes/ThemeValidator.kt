@@ -15,6 +15,10 @@ object ThemeValidator {
         if (manifest.displayScale !in 0.3f..2f) errors += "displayScale ${manifest.displayScale} out of range"
         if (manifest.ui.radius !in 0f..40f) errors += "ui.radius out of range"
 
+        if (manifest.ui.corners !in UiTokens.CORNERS) errors += "ui.corners '${manifest.ui.corners}' is not one of ${UiTokens.CORNERS}"
+        if (manifest.map.poiShape !in MapTokens.POI_SHAPES) errors += "map.poiShape '${manifest.map.poiShape}' is not one of ${MapTokens.POI_SHAPES}"
+        if (manifest.map.arrow !in MapTokens.ARROWS) errors += "map.arrow '${manifest.map.arrow}' is not one of ${MapTokens.ARROWS}"
+
         val colors = with(manifest.ui) {
             mapOf("surface" to surface, "surface2" to surface2, "onSurface" to onSurface, "onSurfaceDim" to onSurfaceDim,
                 "accent" to accent, "onAccent" to onAccent, "line" to line, "border" to border)

@@ -12,15 +12,15 @@
     "dark": true,
     "surface": "#1C1728", "surface2": "#2C2542", "onSurface": "#F5E9C8", "onSurfaceDim": "#C4B48F",
     "accent": "#E2B857", "onAccent": "#2A1C05", "line": "#3C3256", "border": "#8C7340",
-    "borderWidth": 1, "radius": 12
+    "borderWidth": 1, "radius": 12, "corners": "notch"
   },
   "map": {
     "land": "#E9DCBC", "water": "#7AA3C7", "park": "#8FA867", "building": "#D8C6A0",
     "roadMinor": "#C6AE80", "roadMajor": "#8B6A42", "highway": "#5E3E20", "highwayCasing": "#3A2510",
-    "label": "#3B2A18", "labelHalo": "#F4EAD0",
+    "label": "#3B2A18", "labelHalo": "#F4EAD0", "poiShape": "hex", "arrow": "blade", "routeGlow": true,
     "route": "#6E3AA8", "routeCasing": "#F4EAD0", "routeAlt": "#9C8A68",
     "player": "#6E3AA8", "playerStroke": "#F4EAD0",
-    "minorDash": [2, 2],
+    
     "traffic": { "free": "#4F9A65", "moderate": "#D4A13E", "heavy": "#B85A34", "severe": "#8E243B" }
   },
   "mapVariants": {
@@ -29,8 +29,7 @@
       "roadMinor": "#443A59", "roadMajor": "#7D6442", "highway": "#D6AC4E", "highwayCasing": "#140F1C",
       "label": "#EFE2BC", "labelHalo": "#1A1526",
       "route": "#B67CFF", "routeCasing": "#1B0930", "routeAlt": "#8D7F9E",
-      "player": "#B67CFF", "playerStroke": "#1A1526",
-      "minorDash": [2, 2]
+      "player": "#B67CFF", "playerStroke": "#1A1526"
     }
   },
   "lexicon": {

@@ -1,10 +1,10 @@
-"""Generate MapLibre style.json files (plus optional day/night variants) for every theme pack from its theme.json.
+"""Generate every world's MapLibre styles (day/night) and sprite sheets from its theme.json (SPEC.md §5).
 
-Usage:  python tools/themegen/generate.py            (writes app/src/main/assets/themes/*/style*.json)
-        python tools/themegen/generate.py --check    (fails if any generated style file is out of date)
+Usage:  python tools/themegen/generate.py            writes style*.json and sprites (needs: pip install resvg-py pillow)
+        python tools/themegen/generate.py --check    fails if a generated file is out of date (no extra packages)
 
-Styles target the OpenMapTiles schema served by OpenFreeMap. No sprites are required: POIs, shields and
-boundaries use crisp vector/symbol primitives. The route line and player arrow are drawn at runtime by the app.
+Styles target the OpenMapTiles schema served by OpenFreeMap. The route line, traffic, downloaded places and the player
+arrow are drawn at runtime by the app (core/map MapOverlays).
 """
 from __future__ import annotations
 
@@ -12,425 +12,373 @@ import json
 import pathlib
 import sys
 
+import categories as cat
+import sprites
+from sprites import is_dark, mix
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-THEMES_DIRS = [
-    ROOT / "app" / "src" / "main" / "assets" / "themes",
-    ROOT / "packs" / "themes",
-]
-TILES = "https://tiles.openfreemap.org/planet"
+BUILT_IN = ROOT / "app" / "src" / "main" / "assets" / "themes"
+PACKS = ROOT / "packs" / "themes"
+# Tiles by fixed address. The TileJSON names a new weekly address every time, which would orphan downloaded areas and the
+# tile cache; the server answers any version name with the current map.
+TILES = {"type": "vector", "tiles": ["https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf"], "minzoom": 0, "maxzoom": 14,
+         "attribution": '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> '
+                        'Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}
+# What "download this area" fetches: the map engine's downloader only reads styles over HTTPS, not from inside the app.
+OFFLINE = pathlib.Path(__file__).resolve().parent / "offline-style.json"
 GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
-FONT_REGULAR = ["Noto Sans Regular"]
-FONT_BOLD = ["Noto Sans Bold"]
+# Mapzen terrain tiles, AWS Open Data (free, no key): hill shading.
+TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+TERRAIN_SOURCE = {"type": "raster-dem", "tiles": [TERRAIN], "encoding": "terrarium", "tileSize": 256, "maxzoom": 11,
+                  "attribution": "Terrain: Mapzen, AWS Open Data"}
+REGULAR, BOLD, ITALIC = ["Noto Sans Regular"], ["Noto Sans Bold"], ["Noto Sans Italic"]
 
-NAME_EXPR = ["coalesce", ["get", "name:en"], ["get", "name"]]
-HAS_NAME = ["any", ["has", "name:en"], ["has", "name"]]
-
-
-def _hex_to_rgb(c: str) -> tuple[int, int, int]:
-    s = c.lstrip("#")
-    if len(s) == 8:
-        s = s[2:]
-    return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+NAME = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]
+HAS_NAME = ["any", ["has", "name:en"], ["has", "name:latin"], ["has", "name"]]
+Z = ["zoom"]
 
 
-def mix(a: str, b: str, t: float) -> str:
-    """Linearly interpolate between two #RRGGBB colors."""
-    ra, ga, ba = _hex_to_rgb(a)
-    rb, gb, bb = _hex_to_rgb(b)
-    r = round(ra + (rb - ra) * t)
-    g = round(ga + (gb - ga) * t)
-    bl = round(ba + (bb - ba) * t)
-    return f"#{r:02X}{g:02X}{bl:02X}"
+def zoom(*stops, base=1.0):
+    curve = ["linear"] if base == 1.0 else ["exponential", base]
+    return ["interpolate", curve, Z, *[v for s in stops for v in s]]
 
 
-def width(stops):
-    return ["interpolate", ["exponential", 1.5], ["zoom"], *[v for s in stops for v in s]]
+def is_in(prop, *values):
+    return ["match", ["get", prop], list(values), True, False]
 
 
-def line(id_, filter_, color, stops, minzoom=0, dash=None, cap="round", opacity=None, source_layer="transportation"):
-    layer = {
-        "id": id_, "type": "line", "source": "openmaptiles", "source-layer": source_layer,
-        "minzoom": minzoom, "filter": filter_,
-        "layout": {"line-cap": cap, "line-join": "round"},
-        "paint": {"line-color": color, "line-width": width(stops)},
-    }
-    if dash:
-        layer["paint"]["line-dasharray"] = dash
-        layer["layout"]["line-cap"] = "butt"
-    if opacity is not None:
-        layer["paint"]["line-opacity"] = opacity
-    return layer
-
-
-def style(theme: dict, m: dict | None = None, variant: str | None = None) -> dict:
+def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite: str | None = None) -> dict:
     m = m or theme["map"]
-    land = m["land"]
-    park = m["park"]
-    water = m["water"]
-    building = m["building"]
-    minor_c = m["roadMinor"]
-    major_c = m["roadMajor"]
-    high_c = m["highway"]
-    casing_c = m["highwayCasing"]
-    lbl_c = m["label"]
-    halo_c = m["labelHalo"]
+    dark = is_dark(m)
+    land, park, water, building = m["land"], m["park"], m["water"], m["building"]
+    minor, major, high, high_casing = m["roadMinor"], m["roadMajor"], m["highway"], m["highwayCasing"]
+    ink, halo = m["label"], m["labelHalo"]
+    # Shades move away from the land: darker by day, lighter by night.
+    away = "#FFFFFF" if dark else "#000000"
+    shade = "#000000"
+    contour = mix(land, shade, 0.42 if dark else 0.16)
 
-    # Subtle derived tints so every world and its day/night variant stay cohesive with no hardcoded theme ids.
-    landuse_res = mix(land, building, 0.35)
-    landuse_comm = mix(land, major_c, 0.16)
-    landuse_ind = mix(land, casing_c, 0.12)
-    landuse_civic = mix(land, park, 0.38)
-    building_line = mix(building, casing_c, 0.28)
-    aeroway_fill = mix(land, major_c, 0.24)
-    aeroway_runway = mix(land, high_c, 0.45)
-    water_lbl = mix(lbl_c, water, 0.28)
-    poi_lbl = mix(lbl_c, land, 0.12)
-    poi_dot = mix(m["route"], lbl_c, 0.55)
-    minor_lbl = mix(lbl_c, land, 0.18)
-    state_lbl = mix(lbl_c, land, 0.24)
-    boundary_country = mix(lbl_c, land, 0.32)
-    boundary_state = mix(lbl_c, land, 0.52)
-    rail_c = mix(major_c, land, 0.25)
+    primary = mix(high, major, 0.55)
+    tertiary = mix(major, minor, 0.5)
+    service = mix(minor, land, 0.35)
+    fam = {f: sprites.family_color(f, m) for f in cat.FAMILIES}
+    text = {f: mix(c, ink, 0.34) for f, c in fam.items()}
+    water_ink = mix(mix(water, away, 0.55), ink, 0.35)
 
-    is_tunnel = ["==", ["get", "brunnel"], "tunnel"]
-    not_tunnel = ["!=", ["get", "brunnel"], "tunnel"]
-    is_bridge = ["==", ["get", "brunnel"], "bridge"]
-    cls_minor = ["match", ["get", "class"], ["minor", "service", "track"], True, False]
-    cls_major = ["match", ["get", "class"], ["primary", "secondary", "tertiary"], True, False]
-    cls_secondary = ["match", ["get", "class"], ["secondary", "tertiary"], True, False]
-    cls_primary = ["match", ["get", "class"], ["primary"], True, False]
-    cls_high = ["match", ["get", "class"], ["motorway", "trunk"], True, False]
-    cls_path = ["match", ["get", "class"], ["path"], True, False]
-    cls_rail = ["match", ["get", "class"], ["rail"], True, False]
-    cls_transit = ["match", ["get", "class"], ["transit"], True, False]
-    cls_ferry = ["match", ["get", "class"], ["ferry"], True, False]
+    halo_paint = {"text-halo-color": halo, "text-halo-width": 1.5, "text-halo-blur": 0.3}
 
-    base_halo = {"text-halo-color": halo_c, "text-halo-width": 1.4, "text-halo-blur": 0.4}
-    label = {"text-color": lbl_c, **base_halo}
+    def fill(id_, layer, color, flt=None, minz=0, opacity=1.0, **paint):
+        d = {"id": id_, "type": "fill", "source": "omt", "source-layer": layer, "minzoom": minz,
+             "paint": {"fill-color": color, "fill-opacity": opacity, **paint}}
+        if flt:
+            d["filter"] = flt
+        return d
 
-    layers = [
-        # --- Base land, landuse, parks, water ---
-        {"id": "background", "type": "background", "paint": {"background-color": land}},
-        {"id": "landcover-farmland", "type": "fill", "source": "openmaptiles", "source-layer": "landcover",
-         "minzoom": 8, "filter": ["match", ["get", "class"], ["farmland", "sand"], True, False],
-         "paint": {"fill-color": mix(land, park, 0.22), "fill-opacity": 0.6}},
-        {"id": "landuse-residential", "type": "fill", "source": "openmaptiles", "source-layer": "landuse",
-         "minzoom": 10, "filter": ["match", ["get", "class"], ["residential", "suburb", "neighbourhood"], True, False],
-         "paint": {"fill-color": landuse_res, "fill-opacity": 0.5}},
-        {"id": "landuse-commercial", "type": "fill", "source": "openmaptiles", "source-layer": "landuse",
-         "minzoom": 11, "filter": ["match", ["get", "class"], ["commercial", "retail"], True, False],
-         "paint": {"fill-color": landuse_comm, "fill-opacity": 0.45}},
-        {"id": "landuse-industrial", "type": "fill", "source": "openmaptiles", "source-layer": "landuse",
-         "minzoom": 11, "filter": ["match", ["get", "class"], ["industrial", "railway", "quarry", "military"], True, False],
-         "paint": {"fill-color": landuse_ind, "fill-opacity": 0.5}},
-        {"id": "landuse-civic", "type": "fill", "source": "openmaptiles", "source-layer": "landuse",
-         "minzoom": 11,
-         "filter": ["match", ["get", "class"], ["hospital", "school", "university", "college", "stadium", "pitch", "playground", "cemetery", "theme_park", "zoo"], True, False],
-         "paint": {"fill-color": landuse_civic, "fill-opacity": 0.55}},
-        {"id": "park", "type": "fill", "source": "openmaptiles", "source-layer": "park",
-         "paint": {"fill-color": park, "fill-opacity": 0.85}},
-        {"id": "landcover-wood", "type": "fill", "source": "openmaptiles", "source-layer": "landcover",
-         "filter": ["match", ["get", "class"], ["wood", "grass", "wetland"], True, False],
-         "paint": {"fill-color": park, "fill-opacity": 0.65}},
-        {"id": "aeroway-area", "type": "fill", "source": "openmaptiles", "source-layer": "aeroway",
-         "minzoom": 10, "filter": ["match", ["get", "class"], ["apron", "aerodrome"], True, False],
-         "paint": {"fill-color": aeroway_fill, "fill-opacity": 0.7}},
-        {"id": "water", "type": "fill", "source": "openmaptiles", "source-layer": "water",
-         "filter": not_tunnel, "paint": {"fill-color": water}},
-        {"id": "waterway", "type": "line", "source": "openmaptiles", "source-layer": "waterway",
-         "minzoom": 7, "filter": not_tunnel,
-         "paint": {"line-color": water, "line-width": width([[7, 0.5], [12, 1.4], [16, 4.5]])}},
-        {"id": "aeroway-runway", "type": "line", "source": "openmaptiles", "source-layer": "aeroway",
-         "minzoom": 10, "filter": ["==", ["get", "class"], "runway"],
-         "layout": {"line-cap": "butt"},
-         "paint": {"line-color": aeroway_runway, "line-width": width([[10, 2], [14, 12], [17, 28]])}},
-        {"id": "aeroway-taxiway", "type": "line", "source": "openmaptiles", "source-layer": "aeroway",
-         "minzoom": 12, "filter": ["==", ["get", "class"], "taxiway"],
-         "paint": {"line-color": aeroway_runway, "line-width": width([[12, 0.8], [15, 4]]), "line-opacity": 0.75}},
+    def line(id_, flt, color, width, minz=0, layer="transportation", cap="round", dash=None, opacity=None, gap=None, offset=None):
+        d = {"id": id_, "type": "line", "source": "omt", "source-layer": layer, "minzoom": minz, "filter": flt,
+             "layout": {"line-cap": "butt" if dash else cap, "line-join": "round"},
+             "paint": {"line-color": color, "line-width": zoom(*width, base=1.5)}}
+        for key, v in (("line-dasharray", dash), ("line-opacity", opacity), ("line-gap-width", gap), ("line-offset", offset)):
+            if v is not None:
+                d["paint"][key] = v
+        return d
 
-        # --- Buildings ---
-        {"id": "building", "type": "fill", "source": "openmaptiles", "source-layer": "building",
-         "minzoom": 13, "paint": {"fill-color": building, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.45, 14.5, 0.92]}},
-        {"id": "building-outline", "type": "line", "source": "openmaptiles", "source-layer": "building",
-         "minzoom": 15, "paint": {"line-color": building_line, "line-width": 0.7}},
+    def label(id_, layer, flt, size, color, font=REGULAR, minz=0, maxz=24, sort=None, paint=None, **layout):
+        d = {"id": id_, "type": "symbol", "source": "omt", "source-layer": layer, "minzoom": minz, "maxzoom": maxz,
+             "filter": ["all", HAS_NAME, flt] if flt else HAS_NAME,
+             "layout": {"text-field": NAME, "text-font": font, "text-size": size, "text-max-width": 8, "text-padding": 3, **layout},
+             "paint": {"text-color": color, **halo_paint, **(paint or {})}}
+        if sort is not None:
+            d["layout"]["symbol-sort-key"] = sort
+        return d
 
-        # --- Administrative boundaries ---
-        {"id": "boundary-state", "type": "line", "source": "openmaptiles", "source-layer": "boundary",
-         "minzoom": 4, "filter": ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
-         "paint": {"line-color": boundary_state, "line-width": width([[4, 0.7], [10, 1.5]]), "line-dasharray": [3, 2]}},
-        {"id": "boundary-country", "type": "line", "source": "openmaptiles", "source-layer": "boundary",
-         "minzoom": 1, "filter": ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
-         "paint": {"line-color": boundary_country, "line-width": width([[1, 0.8], [6, 1.8], [10, 2.5]])}},
+    rank = ["coalesce", ["get", "rank"], 99]
+    layers: list[dict] = [{"id": "background", "type": "background", "paint": {"background-color": land}}]
 
-        # --- Transportation (tunnels, ferry, rail, roads, bridges) ---
-        line("road-tunnel", ["all", is_tunnel, ["match", ["get", "class"], ["minor", "primary", "secondary", "tertiary", "trunk", "motorway"], True, False]],
-             minor_c, [[11, 1], [15, 6], [18, 16]], minzoom=11, dash=[2, 2], opacity=0.45),
-        line("ferry", cls_ferry, mix(water, lbl_c, 0.4), [[6, 0.7], [12, 1.4]], minzoom=6, dash=[3, 3], opacity=0.7),
-        line("road-path", ["all", cls_path, not_tunnel], minor_c, [[13, 0.6], [18, 2.2]], minzoom=13, dash=[2, 2]),
-        line("railway-casing", cls_rail, casing_c, [[9, 1.2], [14, 3.0]], minzoom=9, opacity=0.5),
-        line("railway-dash", cls_rail, rail_c, [[9, 0.8], [14, 1.8]], minzoom=9, dash=[3, 3], opacity=0.8),
-        line("transit-rail", cls_transit, rail_c, [[11, 0.9], [15, 2.4]], minzoom=11, dash=[2, 2], opacity=0.75),
-
-        line("road-minor-casing", ["all", cls_minor, not_tunnel], casing_c, [[13, 2.2], [15, 6.5], [18, 17]], minzoom=13, opacity=0.55),
-        line("road-minor", ["all", cls_minor, not_tunnel], minor_c, [[12, 0.7], [14, 2.8], [18, 14]], minzoom=12, dash=m.get("minorDash")),
-        line("road-major-casing", ["all", cls_major, not_tunnel], casing_c, [[8, 1.2], [14, 6.5], [18, 26]], minzoom=8),
-        line("road-major", ["all", cls_major, not_tunnel], major_c, [[8, 0.8], [14, 4.8], [18, 22]], minzoom=8),
-        line("road-highway-casing", ["all", cls_high, not_tunnel], casing_c, [[5, 1.5], [14, 8.5], [18, 32]], minzoom=5),
-        line("road-highway", ["all", cls_high, not_tunnel], high_c, [[5, 1.0], [14, 6.2], [18, 28]], minzoom=5),
-        line("road-bridge-casing", ["all", is_bridge, ["match", ["get", "class"], ["minor", "primary", "secondary", "tertiary", "trunk", "motorway"], True, False]],
-             casing_c, [[11, 2.0], [14, 8.8], [18, 33]], minzoom=11),
-        line("road-bridge-surface", ["all", is_bridge, ["match", ["get", "class"], ["primary", "secondary", "tertiary"], True, False]],
-             major_c, [[11, 1.3], [14, 4.8], [18, 22]], minzoom=11),
-        line("road-bridge-highway", ["all", is_bridge, cls_high],
-             high_c, [[11, 1.8], [14, 6.2], [18, 28]], minzoom=11),
-
-        # --- Surrounding water, parks, peaks, airports, POIs ---
-        {"id": "water-name-line", "type": "symbol", "source": "openmaptiles", "source-layer": "water_name",
-         "minzoom": 10, "filter": ["all", HAS_NAME, ["==", ["geometry-type"], "LineString"]],
-         "layout": {"symbol-placement": "line", "symbol-spacing": 320, "text-field": NAME_EXPR,
-                    "text-font": FONT_REGULAR, "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10, 15, 13],
-                    "text-letter-spacing": 0.16, "text-max-angle": 35},
-         "paint": {**base_halo, "text-color": water_lbl}},
-        {"id": "water-name-point", "type": "symbol", "source": "openmaptiles", "source-layer": "water_name",
-         "minzoom": 0, "filter": ["all", HAS_NAME, ["==", ["geometry-type"], "Point"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 8, 13, 14, 15],
-                    "text-letter-spacing": 0.18, "text-max-width": 7, "symbol-sort-key": ["coalesce", ["get", "rank"], 10]},
-         "paint": {**base_halo, "text-color": water_lbl}},
-        {"id": "park-name", "type": "symbol", "source": "openmaptiles", "source-layer": "park",
-         "minzoom": 11, "filter": HAS_NAME,
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10, 16, 13],
-                    "text-max-width": 8, "text-letter-spacing": 0.05, "text-padding": 4,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 20]},
-         "paint": {**base_halo, "text-color": mix(lbl_c, park, 0.25)}},
-        {"id": "mountain-peak", "type": "symbol", "source": "openmaptiles", "source-layer": "mountain_peak",
-         "minzoom": 11, "filter": HAS_NAME,
-         "layout": {"text-field": ["case", ["has", "ele"],
-                                   ["concat", "▲ ", NAME_EXPR, "\n", ["to-string", ["get", "ele"]], " m"],
-                                   ["concat", "▲ ", NAME_EXPR]],
-                    "text-font": FONT_REGULAR, "text-size": 10.5, "text-max-width": 8, "text-padding": 3,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 30]},
-         "paint": {**base_halo, "text-color": minor_lbl}},
-        {"id": "aerodrome-label", "type": "symbol", "source": "openmaptiles", "source-layer": "aerodrome_label",
-         "minzoom": 8, "filter": HAS_NAME,
-         "layout": {"text-field": ["case", ["has", "iata"],
-                                   ["concat", NAME_EXPR, " (", ["get", "iata"], ")"],
-                                   NAME_EXPR],
-                    "text-font": FONT_BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 8, 10, 14, 13],
-                    "text-max-width": 9, "text-padding": 3, "symbol-sort-key": ["coalesce", ["get", "rank"], 10]},
-         "paint": label},
-
-        # --- Road shields & names (zoom-tiered) ---
-        {"id": "road-name-minor", "type": "symbol", "source": "openmaptiles", "source-layer": "transportation_name",
-         "minzoom": 13, "filter": ["all", HAS_NAME, ["match", ["get", "class"], ["minor", "service", "track", "path"], True, False]],
-         "layout": {"symbol-placement": "line", "symbol-spacing": 240, "text-rotation-alignment": "map",
-                    "text-max-angle": 35, "text-padding": 2, "text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10, 18, 13.5], "text-letter-spacing": 0.04},
-         "paint": {**base_halo, "text-color": minor_lbl}},
-        {"id": "road-name-major", "type": "symbol", "source": "openmaptiles", "source-layer": "transportation_name",
-         "minzoom": 11, "filter": ["all", HAS_NAME, ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary"], True, False]],
-         "layout": {"symbol-placement": "line", "symbol-spacing": 260, "text-rotation-alignment": "map",
-                    "text-max-angle": 35, "text-padding": 2, "text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10.5, 16, 13.5, 18, 15], "text-letter-spacing": 0.05},
-         "paint": label},
-        {"id": "road-ref-shield", "type": "symbol", "source": "openmaptiles", "source-layer": "transportation_name",
-         "minzoom": 6, "filter": ["all", ["has", "ref"], ["match", ["get", "class"], ["motorway", "trunk", "primary"], True, False]],
-         "layout": {"symbol-placement": "line", "symbol-spacing": 320, "text-rotation-alignment": "viewport",
-                    "text-field": ["get", "ref"], "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 6, 9, 14, 11.5], "text-padding": 6},
-         "paint": {"text-color": m["route"], "text-halo-color": halo_c, "text-halo-width": 2.2}},
-
-        # --- Points of interest (no sprites needed: subtle dot + haloed label ordered by rank) ---
-        {"id": "poi-dot-major", "type": "circle", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 12, "filter": ["all", HAS_NAME, ["<=", ["coalesce", ["get", "rank"], 99], 10]],
-         "paint": {"circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 2.2, 16, 3.6], "circle-color": poi_dot,
-                   "circle-stroke-color": halo_c, "circle-stroke-width": 1}},
-        {"id": "poi-dot-mid", "type": "circle", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 14, "filter": ["all", HAS_NAME, [">", ["coalesce", ["get", "rank"], 99], 10], ["<=", ["coalesce", ["get", "rank"], 99], 25]],
-         "paint": {"circle-radius": 2.4, "circle-color": poi_dot, "circle-opacity": 0.85,
-                   "circle-stroke-color": halo_c, "circle-stroke-width": 0.8}},
-        {"id": "poi-shop-dot", "type": "circle", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 15,
-         "filter": ["all", HAS_NAME, [">", ["coalesce", ["get", "rank"], 99], 25],
-                    ["match", ["get", "class"],
-                     ["shop", "grocery", "cafe", "restaurant", "fast_food", "bakery", "pharmacy", "fuel", "atm", "bank",
-                      "bar", "pub", "ice_cream", "hospital", "clinic", "dentist", "doctor", "veterinary", "school",
-                      "college", "library", "post_office", "parking", "laundry", "hairdresser", "clothing_store", "lodging"],
-                     True, False]],
-         "paint": {"circle-radius": ["interpolate", ["linear"], ["zoom"], 15, 2.0, 18, 3.0],
-                   "circle-color": poi_dot, "circle-opacity": 0.8,
-                   "circle-stroke-color": halo_c, "circle-stroke-width": 0.7}},
-        {"id": "poi-major", "type": "symbol", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 12, "filter": ["all", HAS_NAME, ["<=", ["coalesce", ["get", "rank"], 99], 10]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 12],
-                    "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.55,
-                    "text-max-width": 8, "text-padding": 3, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": {**base_halo, "text-color": lbl_c}},
-        {"id": "poi-mid", "type": "symbol", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 14, "filter": ["all", HAS_NAME, [">", ["coalesce", ["get", "rank"], 99], 10], ["<=", ["coalesce", ["get", "rank"], 99], 25]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 14, 9.8, 17, 11.5],
-                    "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.5,
-                    "text-max-width": 8, "text-padding": 2, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": {**base_halo, "text-color": poi_lbl}},
-        # Minimal shop, cafe, restaurant and service labels at street zoom (disjoint from poi-major/mid/minor).
-        {"id": "poi-shop", "type": "symbol", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 15,
-         "filter": ["all", HAS_NAME, [">", ["coalesce", ["get", "rank"], 99], 25],
-                    ["match", ["get", "class"],
-                     ["shop", "grocery", "cafe", "restaurant", "fast_food", "bakery", "pharmacy", "fuel", "atm", "bank",
-                      "bar", "pub", "ice_cream", "hospital", "clinic", "dentist", "doctor", "veterinary", "school",
-                      "college", "library", "post_office", "parking", "laundry", "hairdresser", "clothing_store", "lodging"],
-                     True, False]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 15, 9.2, 18, 11.0],
-                    "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.42,
-                    "text-max-width": 7, "text-padding": 1, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": {**base_halo, "text-color": poi_lbl, "text-halo-width": 1.2}},
-        {"id": "poi-minor", "type": "symbol", "source": "openmaptiles", "source-layer": "poi",
-         "minzoom": 14.5,
-         "filter": ["all", HAS_NAME, [">", ["coalesce", ["get", "rank"], 99], 25],
-                    ["!", ["match", ["get", "class"],
-                           ["shop", "grocery", "cafe", "restaurant", "fast_food", "bakery", "pharmacy", "fuel", "atm", "bank",
-                            "bar", "pub", "ice_cream", "hospital", "clinic", "dentist", "doctor", "veterinary", "school",
-                            "college", "library", "post_office", "parking", "laundry", "hairdresser", "clothing_store", "lodging"],
-                           True, False]]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 14.5, 9.2, 18, 10.8],
-                    "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.42,
-                    "text-max-width": 7, "text-padding": 1, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": {**base_halo, "text-color": minor_lbl, "text-halo-width": 1.2}},
-        {"id": "housenumber", "type": "symbol", "source": "openmaptiles", "source-layer": "housenumber",
-         "minzoom": 16, "filter": ["has", "housenumber"],
-         "layout": {"text-field": ["get", "housenumber"], "text-font": FONT_REGULAR, "text-size": 9.5, "text-padding": 2},
-         "paint": {**base_halo, "text-color": minor_lbl}},
-
-        # --- Place hierarchy (continent -> country -> state -> city -> town -> suburb -> village -> neighbourhood) ---
-        {"id": "place-neighbourhood", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 12, "maxzoom": 19,
-         "filter": ["all", HAS_NAME, ["match", ["get", "class"], ["neighbourhood", "hamlet", "locality", "isolated_dwelling"], True, False]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 12.5],
-                    "text-transform": "uppercase", "text-letter-spacing": 0.09, "text-max-width": 8,
-                    "text-padding": 2, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": {**base_halo, "text-color": minor_lbl}},
-        {"id": "place-village", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 10, "maxzoom": 17,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "village"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10.5, 14, 13],
-                    "text-max-width": 8, "text-padding": 3, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-suburb", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 10, "maxzoom": 17,
-         "filter": ["all", HAS_NAME, ["match", ["get", "class"], ["suburb", "quarter"], True, False]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 10, 10.5, 13, 12.5, 16, 14],
-                    "text-transform": "uppercase", "text-letter-spacing": 0.12, "text-max-width": 8,
-                    "text-padding": 3, "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-island", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 9, "filter": ["all", HAS_NAME, ["==", ["get", "class"], "island"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 9, 10.5, 14, 13],
-                    "text-letter-spacing": 0.08, "text-max-width": 7, "symbol-sort-key": ["coalesce", ["get", "rank"], 50]},
-         "paint": {**base_halo, "text-color": water_lbl}},
-        {"id": "place-town", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 7, "maxzoom": 16,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "town"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 7, 10, 12, 14, 15, 16],
-                    "text-letter-spacing": 0.04, "text-max-width": 8, "text-padding": 3,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-city-top", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 3, "maxzoom": 6,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "city"], ["<=", ["coalesce", ["get", "rank"], 99], 4]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10, 6, 13.5],
-                    "text-letter-spacing": 0.05, "text-max-width": 8, "text-padding": 4,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-city-mid", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 5, "maxzoom": 6,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "city"], [">", ["coalesce", ["get", "rank"], 99], 4], ["<=", ["coalesce", ["get", "rank"], 99], 8]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 5, 10.5, 6, 12.5],
-                    "text-letter-spacing": 0.05, "text-max-width": 8, "text-padding": 3,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-city", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 6, "maxzoom": 15,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "city"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 6, 12.5, 10, 16.5, 14, 21],
-                    "text-letter-spacing": 0.06, "text-max-width": 8, "text-padding": 4,
-                    "symbol-sort-key": ["coalesce", ["get", "rank"], 99]},
-         "paint": label},
-        {"id": "place-state", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 4, "maxzoom": 10,
-         "filter": ["all", HAS_NAME, ["match", ["get", "class"], ["state", "province"], True, False]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_REGULAR,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 4, 9.5, 8, 12.5],
-                    "text-transform": "uppercase", "text-letter-spacing": 0.14, "text-max-width": 8,
-                    "text-padding": 5, "symbol-sort-key": ["coalesce", ["get", "rank"], 50]},
-         "paint": {**base_halo, "text-color": state_lbl}},
-        {"id": "place-country", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 1, "maxzoom": 9,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "country"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD,
-                    "text-size": ["interpolate", ["linear"], ["zoom"], 1, 9.5, 4, 13, 8, 16],
-                    "text-transform": "uppercase", "text-letter-spacing": 0.16, "text-max-width": 8,
-                    "text-padding": 6, "symbol-sort-key": ["coalesce", ["get", "rank"], 50]},
-         "paint": label},
-        {"id": "place-continent", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
-         "minzoom": 0, "maxzoom": 3,
-         "filter": ["all", HAS_NAME, ["==", ["get", "class"], "continent"]],
-         "layout": {"text-field": NAME_EXPR, "text-font": FONT_BOLD, "text-size": 13,
-                    "text-transform": "uppercase", "text-letter-spacing": 0.22, "text-max-width": 7},
-         "paint": {**base_halo, "text-color": state_lbl}},
+    # --- Ground: what covers the land -------------------------------------------------------------------------------
+    built = mix(land, building, 0.45)
+    layers += [
+        fill("land-residential", "landuse", built, is_in("class", "residential", "suburb", "neighbourhood", "quarter"), 6,
+             zoom((6, 0.35), (11, 0.7), (15, 0.35))),
+        fill("land-farm", "landcover", mix(land, park, 0.28), is_in("class", "farmland"), 7, 0.55),
+        fill("land-sand", "landcover", mix(land, "#E8C77A", 0.35 if not dark else 0.14), is_in("class", "sand", "rock"), 7, 0.8),
+        fill("land-ice", "landcover", mix(land, "#FFFFFF", 0.75 if not dark else 0.25), is_in("class", "ice"), 0, 0.9),
+        fill("land-grass", "landcover", mix(land, park, 0.72), is_in("class", "grass", "wetland"), 7, 0.85),
+        fill("land-wood", "landcover", mix(park, shade, 0.05), is_in("class", "wood"), 5, zoom((5, 0.45), (12, 0.85))),
+        fill("land-commercial", "landuse", mix(land, fam["food"], 0.05 if dark else 0.09), is_in("class", "commercial", "retail"), 12, 0.7),
+        fill("land-industrial", "landuse", mix(land, fam["service"], 0.10), is_in("class", "industrial", "railway", "quarry", "garages"), 10, 0.8),
+        fill("land-military", "landuse", mix(land, fam["health"], 0.08), is_in("class", "military"), 10, 0.8),
+        fill("land-education", "landuse", mix(land, fam["edu"], 0.13), is_in("class", "school", "university", "college", "kindergarten", "library"), 12, 0.8),
+        fill("land-hospital", "landuse", mix(land, fam["health"], 0.13), is_in("class", "hospital"), 12, 0.85),
+        fill("land-cemetery", "landuse", mix(land, park, 0.55), is_in("class", "cemetery"), 11, 0.9),
+        fill("park", "park", park, None, 6, 0.8),
+        fill("land-park", "landcover", park, is_in("subclass", "park", "garden", "golf_course", "recreation_ground", "village_green"), 9, 0.95),
+        line("park-edge", ["has", "class"], mix(park, shade if not dark else away, 0.14), [(12, 0.5), (17, 1.4)], 12, "park", opacity=0.7),
+        fill("land-pitch", "landuse", mix(park, away if dark else "#FFFFFF", 0.12), is_in("class", "pitch", "playground", "stadium", "track", "theme_park", "zoo"), 14, 0.9),
+        {"id": "hills", "type": "hillshade", "source": "terrain", "maxzoom": 16,
+         "paint": {"hillshade-exaggeration": zoom((4, 0.5), (10, 0.38), (14, 0.22), (16, 0.0)),
+                   "hillshade-shadow-color": mix(land, "#000000", 0.6), "hillshade-accent-color": mix(land, "#000000", 0.35),
+                   "hillshade-highlight-color": mix(land, "#FFFFFF", 0.35 if dark else 0.8)}},
+        fill("water", "water", water, ["!=", ["get", "brunnel"], "tunnel"]),
+        line("water-edge", ["!=", ["get", "brunnel"], "tunnel"], mix(water, shade if not dark else away, 0.16), [(8, 0.4), (16, 1.6)], 8, "water"),
+        line("waterway", ["all", ["!=", ["get", "brunnel"], "tunnel"], is_in("class", "river", "canal")], water, [(6, 0.6), (12, 2.2), (17, 14)], 6, "waterway"),
+        line("waterway-small", ["all", ["!=", ["get", "brunnel"], "tunnel"], is_in("class", "stream", "drain", "ditch")], water, [(12, 0.5), (17, 3.5)], 12, "waterway"),
+        fill("aeroway", "aeroway", mix(land, fam["transit"], 0.10), is_in("class", "aerodrome", "apron", "heliport"), 10, 0.9),
+        line("runway", is_in("class", "runway"), mix(land, away, 0.30 if dark else 0.0) if dark else "#FFFFFF", [(10, 1.6), (14, 14), (17, 46)], 10, "aeroway", "butt"),
+        line("taxiway", is_in("class", "taxiway"), mix(land, away, 0.2) if dark else "#FFFFFF", [(12, 0.8), (15, 5), (18, 16)], 12, "aeroway"),
     ]
 
-    meta = {"generated-by": "tools/themegen/generate.py", "theme": theme["id"]}
+    # --- Buildings: flat when zoomed out, solid blocks at street level -----------------------------------------------
+    roof = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 0, building, 60, mix(building, away, 0.10), 200, mix(building, away, 0.22)]
+    flat = fill("building", "building", building, None, 13, zoom((13, 0.0), (14, 0.75), (15.2, 1.0)))
+    flat["paint"]["fill-outline-color"] = mix(building, shade if not dark else away, 0.13)
+    layers.append(flat)
+
+    # --- Roads -------------------------------------------------------------------------------------------------------
+    tunnel, bridge = ["==", ["get", "brunnel"], "tunnel"], ["==", ["get", "brunnel"], "bridge"]
+    ground = ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!=", ["get", "brunnel"], "bridge"]]
+    ramp = ["==", ["get", "ramp"], 1]
+    # id, filter, colour, casing, width stops, first zoom
+    dash = m.get("minorDash")
+    kinds = [
+        ("service", is_in("class", "service", "track"), service, mix(service, contour, 0.5), [(14, 0.8), (16, 3.2), (18, 8.5), (20, 20)], 14.2),
+        ("minor", is_in("class", "minor", "busway"), minor, mix(minor, contour, 0.62), [(12, 0.5), (13.5, 1.5), (15, 4.4), (16, 7.6), (18, 21), (20, 48)], 12),
+        ("ramp", ["all", is_in("class", "motorway", "trunk", "primary", "secondary", "tertiary"), ramp], primary, mix(primary, high_casing, 0.55),
+         [(11, 0.6), (13, 1.8), (15, 4.6), (16, 7.6), (18, 20), (20, 44)], 11.5),
+        ("tertiary", ["all", is_in("class", "tertiary"), ["!", ramp]], tertiary, mix(tertiary, contour, 0.68), [(10, 0.5), (12, 1.5), (14, 4.4), (16, 11), (18, 28), (20, 62)], 10.5),
+        ("secondary", ["all", is_in("class", "secondary"), ["!", ramp]], major, mix(major, contour, 0.7), [(8.5, 0.5), (11, 1.6), (14, 5.6), (16, 13), (18, 31), (20, 68)], 8.5),
+        ("primary", ["all", is_in("class", "primary"), ["!", ramp]], primary, mix(primary, high_casing, 0.6), [(7, 0.6), (11, 2.0), (14, 6.4), (16, 14.5), (18, 34), (20, 74)], 7),
+        ("highway", ["all", is_in("class", "motorway", "trunk"), ["!", ramp], ["any", [">=", Z, 6], ["==", ["get", "class"], "motorway"]]],
+         high, high_casing, [(5, 0.5), (7, 0.9), (9, 2.0), (12, 3.6), (14, 7.6), (16, 16.5), (18, 37), (20, 80)], 5),
+    ]
+
+    def cased(width):
+        return [(z, w + (0.7 if w < 1.6 else 1.6 if w < 9 else 2.2)) for z, w in width]
+
+    drivable = is_in("class", "minor", "busway", "service", "tertiary", "secondary", "primary", "trunk", "motorway")
+    layers += [
+        line("tunnel-casing", ["all", tunnel, drivable], mix(land, contour, 0.8), [(12, 1.6), (15, 7), (18, 24)], 12, dash=[1.2, 0.8]),
+        line("tunnel", ["all", tunnel, drivable], mix(land, minor, 0.45), [(12, 1.0), (15, 5.6), (18, 21)], 12, cap="butt"),
+        line("ferry", is_in("class", "ferry"), mix(water, away, 0.4), [(6, 0.7), (14, 1.4)], 6, dash=[4, 3]),
+        fill("pedestrian", "transportation", mix(minor, land, 0.45), ["all", ["==", ["geometry-type"], "Polygon"], is_in("class", "path", "minor", "service")], 14, 0.8),
+        line("path-casing", ["all", is_in("class", "path"), ["==", ["geometry-type"], "LineString"], ["!=", ["get", "brunnel"], "tunnel"]], land, [(15, 1.6), (18, 5)], 15.2, opacity=0.7),
+        line("path", ["all", is_in("class", "path"), ["==", ["geometry-type"], "LineString"], ["!=", ["get", "brunnel"], "tunnel"]],
+             mix(minor, contour, 0.75) if not dark else mix(minor, away, 0.12), [(14.5, 0.6), (18, 2.4)], 14.8, dash=[2, 1.4]),
+    ]
+    for id_, flt, _, casing, width, minz in kinds:
+        layers.append(line(f"road-{id_}-casing", ["all", ground, flt], casing, cased(width), max(minz, 6), cap="butt" if id_ == "service" else "round"))
+    for id_, flt, color, _, width, minz in kinds:
+        layers.append(line(f"road-{id_}", ["all", ground, flt], color, width, minz, dash=dash if id_ == "minor" else None))
+    rail = mix(ink, land, 0.52)
+    main_track = ["all", is_in("class", "rail"), ["!", ["has", "service"]], ["!=", ["get", "brunnel"], "tunnel"]]
+    metro = ["all", is_in("class", "transit"), ["!", ["has", "service"]]]
+    layers += [
+        line("rail-yard", ["all", is_in("class", "rail", "transit"), ["has", "service"], ["!=", ["get", "brunnel"], "tunnel"]], rail, [(14.5, 0.4), (18, 1.4)], 14.8, opacity=0.4),
+        line("rail", main_track, rail, [(8, 0.6), (13, 0.7), (16, 1.6), (18, 2.6)], 8, opacity=0.7),
+        line("rail-ties", main_track, rail, [(15.4, 3), (17, 6), (19, 10)], 15.4, dash=[0.16, 1.8], opacity=0.55),
+        line("metro-tunnel", ["all", metro, tunnel], fam["transit"], [(11, 0.9), (16, 2.4)], 11, dash=[3, 2], opacity=0.45),
+        line("metro", ["all", metro, ["!=", ["get", "brunnel"], "tunnel"]], fam["transit"], [(11, 1.0), (16, 2.8)], 11, opacity=0.7),
+    ]
+    for id_, flt, color, casing, width, minz in kinds:
+        z = max(minz, 11)
+        layers.append(line(f"bridge-{id_}-casing", ["all", bridge, flt], mix(casing, shade, 0.22), [(a, b + 1.2) for a, b in cased(width)], z, cap="butt"))
+        layers.append(line(f"bridge-{id_}", ["all", bridge, flt], color, width, z))
+    layers.append({"id": "oneway", "type": "symbol", "source": "omt", "source-layer": "transportation", "minzoom": 16,
+                   "filter": ["all", is_in("oneway", 1, -1), drivable],
+                   "layout": {"symbol-placement": "line", "symbol-spacing": 130, "icon-image": "oneway", "icon-size": zoom((16, 0.7), (18, 1.1)),
+                              "icon-rotate": ["case", ["==", ["get", "oneway"], -1], 180, 0], "icon-rotation-alignment": "map", "icon-padding": 2,
+                              "icon-allow-overlap": True, "icon-ignore-placement": True},
+                   "paint": {"icon-opacity": 0.75}})
+
+    # --- Borders ----------------------------------------------------------------------------------------------------
+    def border(id_, level, color, width, minz, dash_):
+        return line(id_, ["all", ["==", ["get", "admin_level"], level], ["!=", ["get", "maritime"], 1]], color, width, minz, "boundary", dash=dash_)
+
+    layers += [
+        border("border-state", 4, mix(ink, land, 0.55), [(4, 0.6), (10, 1.4)], 4, [3, 2]),
+        border("border-country", 2, mix(ink, land, 0.32), [(1, 0.8), (6, 1.6), (10, 2.6)], 1, None),
+        {"id": "building-3d", "type": "fill-extrusion", "source": "omt", "source-layer": "building", "minzoom": 15,
+         "filter": ["!", ["has", "hide_3d"]],
+         "paint": {"fill-extrusion-color": roof, "fill-extrusion-opacity": zoom((15, 0.0), (15.8, 0.82 if not dark else 0.88)),
+                   "fill-extrusion-height": zoom((15, 0), (16, ["coalesce", ["get", "render_height"], 5])),
+                   "fill-extrusion-base": zoom((15, 0), (16, ["coalesce", ["get", "render_min_height"], 0])),
+                   "fill-extrusion-vertical-gradient": True}},
+    ]
+
+    # --- Labels. Later layers win when two labels collide, so the least important come first. -------------------------
+    icon = cat.match_icon("")
+    fam_text = cat.match_by_icon({i: text[cat.family(i)] for i in cat.ICONS}, ink)
+    shown = ["all", HAS_NAME, ["!=", icon, ""], ["!", is_in("class", *cat.HIDDEN_CLASSES)]]
+    # Each icon has its own first zoom; crowded places (high rank) wait longer.
+    first = ["match", icon, *cat.match_by_icon({i: d["z"] for i, d in cat.ICONS.items()}, 17)]
+
+    def poi(id_, minz, extra, size, icon_size, font=REGULAR, pad=2):
+        return {"id": id_, "type": "symbol", "source": "omt", "source-layer": "poi", "minzoom": minz, "filter": [*shown, *extra],
+                "layout": {"icon-image": icon, "icon-size": icon_size, "text-field": NAME, "text-font": font, "text-size": size,
+                           "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.12, "text-justify": "auto",
+                           "text-max-width": 8.5, "text-line-height": 1.1, "text-optional": True, "icon-padding": pad, "text-padding": pad,
+                           "symbol-sort-key": ["+", rank, ["*", first, 6]]},
+                "paint": {"text-color": ["match", icon, *fam_text], **halo_paint}}
+
+    # Filled by the app: places from the downloaded database (below the base map's own), and search results (above all).
+    by_icon = ["match", ["get", "icon"], *cat.match_by_icon({i: text[cat.family(i)] for i in cat.all_icons()}, ink)]
+
+    def app_places(id_, source, size, icon_size, font, pad, **layout):
+        d = poi(id_, 14, [], size, icon_size, font, pad)
+        del d["source-layer"], d["filter"]
+        d.update(source=source, minzoom=0)
+        d["layout"].update({"icon-image": ["get", "icon"], "text-field": ["get", "name"], "symbol-sort-key": ["-", 0, ["get", "rank"]], **layout})
+        d["paint"]["text-color"] = by_icon
+        return d
+
+    major_poi = [i for i, d in cat.ICONS.items() if d["z"] <= 14.5]
+    big = ["match", icon, major_poi, True, False]
+    layers += [
+        {"id": "housenumber", "type": "symbol", "source": "omt", "source-layer": "housenumber", "minzoom": 17.4,
+         "layout": {"text-field": ["get", "housenumber"], "text-font": REGULAR, "text-size": 10, "text-padding": 4},
+         "paint": {"text-color": mix(ink, building, 0.4), "text-halo-color": building, "text-halo-width": 1}},
+        app_places("poi-places", "places", zoom((15, 10.5), (18, 11.5)), zoom((15, 0.64), (17, 0.76), (19, 1.0)), REGULAR, 2),
+        # Everything, street level.
+        poi("poi-all", 17, [["!", big]], 11.5, zoom((17, 0.78), (19, 1.0)), pad=1),
+        # One step out: only what has earned its zoom, thinned by local rank.
+        poi("poi-street", 15, [["!", big], ["<=", first, 16.5], ["<=", rank, ["step", Z, 30, 16, 150]]], 11, zoom((15, 0.68), (17, 0.78)), pad=4),
+        label("road-name-small", "transportation_name", is_in("class", "minor", "service", "track", "path"), zoom((15, 10.5), (18, 12.5)), mix(ink, land, 0.12),
+              minz=15, **{"symbol-placement": "line", "symbol-spacing": 260, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("water-name-line", "water_name", ["==", ["geometry-type"], "LineString"], zoom((10, 11), (16, 14)), water_ink, ITALIC, 10,
+              **{"symbol-placement": "line", "symbol-spacing": 340, "text-letter-spacing": 0.12, "text-max-width": 99}),
+        label("waterway-name", "waterway", is_in("class", "river", "canal"), zoom((12, 11), (17, 13.5)), water_ink, ITALIC, 12,
+              **{"symbol-placement": "line", "symbol-spacing": 360, "text-letter-spacing": 0.1, "text-max-width": 99}),
+        label("park-name", "park", None, zoom((11, 10.5), (16, 12.5)), text["outdoor"], minz=11.5, sort=rank),
+        label("peak", "mountain_peak", ["<=", rank, 4], 11, mix(ink, land, 0.2), minz=10, sort=rank,
+              **{"text-field": ["concat", "▲\n", NAME, ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""]]}),
+        label("road-name", "transportation_name", is_in("class", "tertiary", "secondary"), zoom((13, 10.5), (17, 13)), ink, minz=13,
+              **{"symbol-placement": "line", "symbol-spacing": 300, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name-major", "transportation_name", is_in("class", "primary", "trunk", "motorway"), zoom((12, 11), (17, 14)), ink, minz=12.2,
+              **{"symbol-placement": "line", "symbol-spacing": 320, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        poi("poi-landmark", 12, [big, [">=", ["zoom"], 12], ["<=", rank, 60]], zoom((12, 10.5), (16, 12.5)), zoom((12, 0.7), (16, 0.95)), pad=6),
+    ]
+    # Landmarks also wait for their own zoom (stations first, then malls, fuel, parks...).
+    landmark = layers.pop()
+    for step in sorted({d["z"] for d in cat.ICONS.values() if d["z"] <= 14.5}):
+        icons = [i for i, d in cat.ICONS.items() if d["z"] == step and i != "airport"]
+        if not icons:
+            continue
+        piece = json.loads(json.dumps(landmark))
+        piece["id"] = f"poi-landmark-{str(step).replace('.', '_')}"
+        piece["minzoom"] = step
+        piece["filter"] = [*shown, ["match", icon, icons, True, False], ["<=", rank, 45 if step >= 14 else 25]]
+        layers.append(piece)
+
+    def shields(id_, image, flt, color, minz):
+        return {"id": id_, "type": "symbol", "source": "omt", "source-layer": "transportation_name", "minzoom": minz,
+                "filter": ["all", ["has", "ref"], ["<=", ["length", ["get", "ref"]], 8], flt],
+                "layout": {"symbol-placement": "line", "symbol-spacing": 420, "icon-image": image, "icon-text-fit": "both",
+                           "icon-text-fit-padding": [1.5, 3.5, 1.5, 3.5], "icon-rotation-alignment": "viewport", "text-rotation-alignment": "viewport",
+                           "text-field": ["get", "ref"], "text-font": BOLD, "text-size": zoom((6, 9), (14, 10.5)), "text-padding": 12, "icon-padding": 12},
+                "paint": {"text-color": color}}
+
+    ref2 = ["slice", ["get", "ref"], 0, 2]
+    national = ["match", ref2, ["NH", "NE", "AH"], True, False]
+    state = ["match", ref2, ["SH"], True, False]
+    layers += [
+        shields("shield-road", "shield-road", ["all", ["!", national], ["!", state], is_in("class", "motorway", "trunk", "primary")], ink, 9),
+        shields("shield-state", "shield-state", state, "#2B2205", 8),
+        shields("shield-national", "shield-national", national, "#FFFFFF", 6),
+        {"id": "airport", "type": "symbol", "source": "omt", "source-layer": "aerodrome_label", "minzoom": 8.5,
+         "filter": ["all", HAS_NAME, ["any", ["has", "iata"], [">=", ["zoom"], 12]]],
+         "layout": {"icon-image": "airport", "icon-size": 0.9, "text-field": ["case", ["has", "iata"], ["concat", NAME, "\n", ["get", "iata"]], NAME],
+                    "text-font": BOLD, "text-size": zoom((9, 10.5), (14, 13)), "text-anchor": "top", "text-offset": [0, 1.0], "text-max-width": 9, "text-optional": True},
+         "paint": {"text-color": text["transit"], **halo_paint}},
+    ]
+    caps = {"text-transform": "uppercase"}
+    soft = mix(ink, land, 0.22)
+    layers += [
+        label("place-small", "place", is_in("class", "neighbourhood", "hamlet", "isolated_dwelling", "locality"), zoom((13, 10.5), (16, 12.5)), soft,
+              minz=13, maxz=17.5, sort=rank, **{**caps, "text-letter-spacing": 0.08}),
+        label("place-village", "place", is_in("class", "village"), zoom((10, 10.5), (15, 14)), ink, minz=10, maxz=17, sort=rank),
+        label("place-suburb", "place", is_in("class", "suburb", "quarter"), zoom((11, 10.5), (15, 14)), soft, BOLD, 11, 16.5, sort=rank,
+              **{**caps, "text-letter-spacing": 0.1}),
+        label("place-island", "place", is_in("class", "island"), zoom((9, 10.5), (14, 13)), soft, ITALIC, 8.5),
+        label("place-town", "place", is_in("class", "town"), zoom((7, 10.5), (12, 14), (15, 18)), ink, minz=7.5, maxz=15.5, sort=rank),
+        label("place-state", "place", is_in("class", "state", "province"), zoom((4, 10), (8, 14)), mix(ink, land, 0.36), minz=4, maxz=8.5, sort=rank,
+              **{**caps, "text-letter-spacing": 0.16}),
+        label("place-city", "place", ["all", is_in("class", "city"), [">", rank, 6]], zoom((6, 11), (10, 15), (14, 22)), ink, BOLD, 5.5, 14.5, sort=rank),
+        label("place-city-large", "place", ["all", is_in("class", "city"), ["<=", rank, 6]], zoom((3, 11), (6, 14), (10, 19), (14, 26)), ink, BOLD, 3, 14, sort=rank),
+        label("place-country", "place", is_in("class", "country"), zoom((1, 10), (4, 14), (7, 18)), ink, BOLD, 1, 7, sort=rank, **{**caps, "text-letter-spacing": 0.14}),
+        label("place-continent", "place", is_in("class", "continent"), 13, soft, BOLD, 0, 2, **{**caps, "text-letter-spacing": 0.2}),
+    ]
+    layers.append(label("water-name", "water_name", ["==", ["geometry-type"], "Point"], zoom((1, 11), (8, 14), (15, 15)), water_ink, ITALIC,
+                        **{"text-letter-spacing": 0.12, "text-max-width": 7}))
+
+    layers.append(app_places("poi-results", "results", 12.5, 1.25, BOLD, 1, **{"icon-allow-overlap": True}))
+
+    meta = {"generated-by": "tools/themegen/generate.py", "theme": theme["id"], "sprite": sprites.fingerprint(m)}
     if variant:
         meta["variant"] = variant
     return {
-        "version": 8,
-        "name": f"Waypoint {theme['name']}" + (f" ({variant})" if variant else ""),
-        "metadata": meta,
-        "sources": {"openmaptiles": {"type": "vector", "url": TILES}},
-        "glyphs": GLYPHS,
-        "layers": layers,
+        "version": 8, "name": f"Waypoint {theme['name']}" + (f" ({variant})" if variant else ""), "metadata": meta,
+        "sources": {
+            "omt": TILES,
+            "terrain": TERRAIN_SOURCE,
+            "places": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "attribution": "Overture Maps Foundation"},
+            "results": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
+        },
+        "light": {"anchor": "viewport", "color": "#FFFFFF", "intensity": 0.22 if dark else 0.16, "position": [1.2, 210, 40]},
+        "sprite": sprite, "glyphs": GLYPHS, "layers": layers,
     }
 
 
-def outputs_for(theme: dict, folder: pathlib.Path) -> list[tuple[pathlib.Path, dict]]:
-    out = [(folder / theme.get("style", "style.json"), style(theme))]
-    variants = theme.get("variants") or {}
-    map_variants = theme.get("mapVariants") or {}
-    for name in ("day", "night"):
-        filename = variants.get(name)
-        if filename:
-            out.append((folder / filename, style(theme, map_variants.get(name), variant=name)))
-    return out
+def dumps(doc: dict) -> str:
+    """One layer per line: small files, readable diffs."""
+    head = {k: v for k, v in doc.items() if k != "layers"}
+    body = ",\n".join("  " + json.dumps(layer, separators=(",", ":"), ensure_ascii=False) for layer in doc["layers"])
+    return json.dumps(head, indent=1, ensure_ascii=False)[:-2] + ',\n "layers": [\n' + body + "\n ]\n}\n"
+
+
+def outputs_for(theme: dict, folder: pathlib.Path) -> list[tuple[pathlib.Path, dict, dict, str]]:
+    """(style file, style, colours, sprite base name). Built-in sprites are assets; packs get their folder at install."""
+    prefix = f"asset://themes/{theme['id']}/" if folder.parent == BUILT_IN else "wp-pack://"
+    out = [(folder / theme.get("style", "style.json"), None, theme["map"], "sprite")]
+    for name, filename in (theme.get("variants") or {}).items():
+        tokens = (theme.get("mapVariants") or {}).get(name)
+        # A variant without its own colours is the base look: share its sprite sheet.
+        out.append((folder / filename, name, {**theme["map"], **(tokens or {})}, f"sprite-{name}" if tokens else "sprite"))
+    return [(path, style(theme, m, variant, prefix + sprite), m, sprite) for path, variant, m, sprite in out]
+
+
+def offline_style() -> dict:
+    """The shared tiles and every font the worlds use, with no pictures or colours: those are in the app already."""
+    fonts = [{"id": f"font-{i}", "type": "symbol", "source": "omt", "source-layer": "place", "layout": {"text-field": ["get", "name"], "text-font": font}}
+             for i, font in enumerate((REGULAR, BOLD, ITALIC))]
+    return {"version": 8, "name": "Waypoint offline download", "sources": {"omt": TILES, "terrain": TERRAIN_SOURCE}, "glyphs": GLYPHS,
+            "layers": [{"id": "hills", "type": "hillshade", "source": "terrain"}, *fonts]}
 
 
 def main() -> None:
     check = "--check" in sys.argv
     stale = []
-    manifests = [m for d in THEMES_DIRS if d.is_dir() for m in sorted(d.glob("*/theme.json"))]
-    for manifest in manifests:
+    for manifest in [f for d in (BUILT_IN, PACKS) if d.is_dir() for f in sorted(d.glob("*/theme.json"))]:
         theme = json.loads(manifest.read_text(encoding="utf-8"))
-        for out, doc in outputs_for(theme, manifest.parent):
-            text = json.dumps(doc, indent=1) + "\n"
+        drawn = set()
+        for path, doc, m, sprite in outputs_for(theme, manifest.parent):
+            text, sheet = dumps(doc), manifest.parent / sprite
+            files = [pathlib.Path(f"{sheet}{s}{e}") for s in sprites.SCALES for e in (".png", ".json")]
+            old = path.read_text(encoding="utf-8") if path.exists() else ""
+            current = f'"sprite": "{doc["metadata"]["sprite"]}"' in old and all(f.exists() for f in files)
             if check:
-                if not out.exists() or out.read_text(encoding="utf-8") != text:
-                    stale.append(str(out))
-            else:
-                out.write_text(text, encoding="utf-8", newline="\n")
-                print("wrote", out.relative_to(ROOT))
+                if old != text or not current:
+                    stale.append(str(path))
+                continue
+            if sprite not in drawn and not current:
+                sprites.write(m, sheet)
+            drawn.add(sprite)
+            path.write_text(text, encoding="utf-8", newline="\n")
+            print("wrote", path.relative_to(ROOT), f"{len(text) // 1024} KB")
+    text = dumps(offline_style())
+    if not check:
+        OFFLINE.write_text(text, encoding="utf-8", newline="\n")
+    elif not OFFLINE.exists() or OFFLINE.read_text(encoding="utf-8") != text:
+        stale.append(str(OFFLINE))
     if stale:
         print("Out of date (run tools/themegen/generate.py):", *stale, sep="\n  ")
         sys.exit(1)
