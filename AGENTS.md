@@ -17,7 +17,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 - **SPEC.md** is changed only on purpose (owner request or an agreed decision), in its own commit, and logged in PROGRESS.md.
 
 ## 3. Builds, versions and releases
-- Every push to **any branch** triggers `.github/workflows/android.yml`: lint, unit tests, debug + release APKs.
+- Every push to **any branch** triggers `.github/workflows/android.yml`: lint, unit tests, debug + release APKs. Only a push that changes nothing but `site/` does not.
 - Every push to **`main`** also runs emulator tests and **publishes a GitHub Release that installed phones auto-update to**. Treat `main` as production:
   - run `./gradlew lint testDebugUnitTest` locally (or confirm a green CI run on a branch) before pushing to `main`,
   - never push a known-broken build to `main`.
