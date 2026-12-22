@@ -140,6 +140,8 @@ fun SearchScreen(
                     }
                 }
             } else {
+                // Without the region's places a home area or a chowk is often not found: say what would find it.
+                item { PlacesOffer(state, near, vm) }
                 if (found.onlineFailed || !state.online) item {
                     Text(
                         stringResource(if (state.searchAreas.installed.isNotEmpty()) R.string.search_offline_index_hint else R.string.search_offline_hint),

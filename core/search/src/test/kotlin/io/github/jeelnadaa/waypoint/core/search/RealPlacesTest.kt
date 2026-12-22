@@ -12,6 +12,27 @@ import kotlin.system.measureNanoTime
 class RealPlacesTest {
     private val file = System.getenv("WAYPOINT_PLACES_DB")?.let(::File)
 
+    /**
+     * Any other town: WAYPOINT_PLACES_CASES is a text file with "lat,lon" on the first line, then "what people type = the name that
+     * must come first" per line.
+     */
+    @Test fun findsWhatPeopleTypeInATownOfYourChoice() {
+        val cases = System.getenv("WAYPOINT_PLACES_CASES")?.let(::File)
+        val db = System.getenv("WAYPOINT_TOWN_DB")?.let(::File)
+        assumeTrue("no WAYPOINT_PLACES_CASES and WAYPOINT_TOWN_DB", cases?.isFile == true && db?.isFile == true)
+        val lines = cases!!.readLines().filter { it.isNotBlank() }
+        val here = lines.first().split(',').let { (lat, lon) -> GeoPoint(lat.trim().toDouble(), lon.trim().toDouble()) }
+        PlacesDb(db!!).use { d ->
+            val wrong = lines.drop(1).map { it.split('=').map(String::trim) }.mapNotNull { (query, name) ->
+                var found = emptyList<RankedPlace>()
+                val ms = measureNanoTime { found = d.search(query, here, 5) } / 1e6
+                println("%-20s %6.1f ms  %s".format(query, ms, found.joinToString(" | ") { "${it.place.name} [${it.place.category}] ${(Geo.distance(here, it.place.point) / 100).toInt() / 10.0} km" }))
+                query.takeIf { found.firstOrNull()?.place?.name?.contains(name, ignoreCase = true) != true }
+            }
+            assertWithMessage("searches that went wrong").that(wrong).isEmpty()
+        }
+    }
+
     @Test fun findsWhatPeopleTypeInDelhi() {
         assumeTrue("no WAYPOINT_PLACES_DB", file?.isFile == true)
         val cp = GeoPoint(28.6315, 77.2167)

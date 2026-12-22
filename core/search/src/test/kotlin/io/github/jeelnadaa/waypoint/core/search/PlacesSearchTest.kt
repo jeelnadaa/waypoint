@@ -37,7 +37,7 @@ class PlacesSearchTest {
     /** The same layout tools/places/build_places.py writes. */
     private fun database(vararg rows: Row): File {
         val f = File(tmp.newFolder(), "p.db")
-        val icons = listOf("cafe", "fuel", "restaurant", "monument", "locality", "road")
+        val icons = listOf("cafe", "fuel", "restaurant", "monument", "locality", "road", "junction", "building")
         BundledSQLiteDriver().open(f.absolutePath).use { db ->
             db.execSQL("create table meta(key text primary key, value text)")
             db.execSQL("create table label(id integer primary key, text text)")
@@ -89,6 +89,35 @@ class PlacesSearchTest {
     @Test fun hindiNamesAreFound() {
         val db = database(Row("Rajiv Chowk", "locality", 70, at(0.001, 0.001), extra = PlacesDb.normalize("राजीव चौक")))
         PlacesDb(db).use { for (q in listOf("राजीव चौक", "राजी", "चौक")) assertThat(it.search(q, cp).map { p -> p.place.name }).containsExactly("Rajiv Chowk") }
+    }
+
+    private val town = arrayOf(
+        Row("Yogi Chowk", "junction", 58, at(0.004, 0.004)), Row("Palanpur Jakatnaka", "locality", 74, at(0.01, 0.0), extra = "indore gujarat"),
+        Row("Khajrana", "locality", 57, at(0.02, 0.0), extra = "new delhi"), Row("Vraj Chowk", "junction", 58, at(0.0, 0.01)), Row("Laxmi Society", "building", 40, at(0.0, 0.012)),
+        *Array(40) { Row("Hospital $it", "restaurant", 57, at(0.003 + it * 0.0001, 0.003), extra = "yogi chowk khajrana new delhi") },
+    )
+
+    @Test fun areasAndChowksComeBeforeTheShopsInThem() {
+        PlacesDb(database(*town)).use { db ->
+            for (q in listOf("yogi chowk", "yogichowk", "Yogi Chouk", "yogi chok")) assertThat(db.search(q, cp).first().place.name).isEqualTo("Yogi Chowk")
+            assertThat(db.search("khajrana new delhi", cp).first().place.name).isEqualTo("Khajrana")
+        }
+    }
+
+    @Test fun spellingSpacesAndExtraWordsAreForgiven() {
+        PlacesDb(database(*town)).use { db ->
+            for ((typed, name) in listOf(
+                "palanpur jakat naka" to "Palanpur Jakatnaka", "palnpur" to "Palanpur Jakatnaka", "palanpur main gate" to "Palanpur Jakatnaka", "khajrna" to "Khajrana",
+                "lakshmi soc" to "Laxmi Society", "near vraj chowk" to "Vraj Chowk", "vraj chowk circle" to "Vraj Chowk",
+            )) assertThat("$typed -> ${db.search(typed, cp).firstOrNull()?.place?.name}").isEqualTo("$typed -> $name")
+            assertThat(db.search("qwertyuiop", cp)).isEmpty()
+        }
+    }
+
+    @Test fun theMapShowsAreasOnlyTheDatabaseKnows() {
+        PlacesDb(database(Row("Khajrana", "locality", 57, cp), Row("Rajiv Chowk", "locality", 60, cp, osm = 5), Row("MG Road", "road", 40, cp))).use { db ->
+            assertThat(db.inView(GeoBox(cp.lat - 0.01, cp.lon - 0.01, cp.lat + 0.01, cp.lon + 0.01), 15.0).map { it.place.name }).containsExactly("Khajrana")
+        }
     }
 
     @Test fun apostrophesDoNotMatter() {

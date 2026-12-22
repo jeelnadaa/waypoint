@@ -25,7 +25,8 @@ fun placeIcon(badge: String): ImageVector = when (badge) {
     "park", "garden", "playground", "golf", "pitch", "campsite", "beach" -> WpIcons.Tree
     "museum", "attraction", "monument", "historic", "theatre", "cinema", "art-gallery", "stadium", "zoo", "viewpoint", "amusement-park" -> WpIcons.Camera
     "toilet" -> WpIcons.Toilet
-    "city", "town", "village", "locality" -> WpIcons.Map
+    "city", "town", "village", "locality", "junction" -> WpIcons.Map
+    "building" -> WpIcons.Home
     "road" -> WpIcons.Route
     "briefcase", "industry", "suitcase" -> WpIcons.Work
     else -> WpIcons.Pin

@@ -348,12 +348,15 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
 
     private var hasPlaces = false
 
+    /** Parts of town have a name on the map but no badge. */
+    private val TEXT_ONLY = setOf("locality", "junction")
+
     /** Places from the downloaded database, and search results. The world's style owns how they look. */
     fun setPlaces(places: List<MapPlace>, results: List<MapPlace>) {
         fun put(source: String, list: List<MapPlace>) = style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(list.map { p ->
             Feature.fromGeometry(Point.fromLngLat(p.point.lon, p.point.lat)).apply {
                 addStringProperty("name", p.name)
-                addStringProperty("icon", p.icon.ifEmpty { "star" })
+                addStringProperty("icon", if (source == "places" && p.icon in TEXT_ONLY) "" else p.icon.ifEmpty { "star" })
                 addNumberProperty("rank", p.rank)
                 addStringProperty("wpId", p.id)
             }

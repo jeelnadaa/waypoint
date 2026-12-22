@@ -44,19 +44,42 @@ class PlacesDb(file: File) : AutoCloseable {
 
     /** Best matches for what the user typed: any words of the name in any order, category words, or an area. */
     fun search(query: String, near: GeoPoint?, limit: Int = 12): List<RankedPlace> {
-        val words = words(query)
+        val words = Spelling.important(words(query))
         if (words.isEmpty() || words.joinToString("").length < 2) return emptyList()
-        // "karims" also means "Karim's", which the index holds as the word "karim".
-        val match = words.joinToString(" AND ") { w -> if (w.length >= 4 && w.endsWith("s")) "(\"$w\"* OR \"${w.dropLast(1)}\")" else "\"$w\"*" }
+        val match = Spelling.match(words)
         val found = LinkedHashMap<Long, RankedPlace>()
         // Well-known places first, from the whole country: the Taj Mahal is not lost behind a tea stall next door.
         db.prepare("select $COLUMNS from (select rowid id from top where top match ? order by rowid limit 400) h join prominent t on t.id = h.id join place p on p.id = t.place $JOINS").use { s ->
             s.bindText(1, match)
             while (s.step()) found[s.getLong(0)] = read(s)
         }
-        val famous = found.size
-        val sql = "select $COLUMNS from (select rowid id from search where search match ? and rowid between ? and ? limit ?) h " +
-            "join place p on p.id = h.id $JOINS"
+        // Then what is called that, before what merely stands in it: "yogi chowk" is the chowk, not its 800 shops.
+        val enough = limit * 3
+        collect("name : ($match)", near, enough, found)
+        collect(match, near, enough, found)
+        // Little or nothing: a typo, or one word too many ("palanpur main chowk").
+        if (found.size < 3) {
+            val some = LinkedHashMap<Long, RankedPlace>()
+            Spelling.loose(words)?.let { loose ->
+                val all = LinkedHashMap<Long, RankedPlace>()
+                collect("name : ($loose)", near, 1, all, perRange = 20_000)
+                all.forEach { (id, p) -> if (Spelling.likeness(words, normalize("${p.place.name} ${p.place.subtitle}")) >= 0.7) some[id] = p }
+            }
+            // Still nothing: leave out one word, then all but one.
+            if (found.isEmpty() && some.isEmpty() && words.size > 1) {
+                collect(words.indices.joinToString(" OR ") { i -> "(${Spelling.match(words.filterIndexed { j, _ -> j != i })})" }, near, enough, some)
+                if (some.isEmpty()) collect("name : (${words.filter { it.length >= 4 }.ifEmpty { words }.joinToString(" OR ") { "(${Spelling.match(listOf(it))})" }})", near, enough, some)
+            }
+            some.forEach { (id, p) -> found.putIfAbsent(id, p) }
+        }
+        val q = words.joinToString(" ")
+        return found.values.sortedByDescending { score(it, q, near) }.take(limit)
+    }
+
+    /** Adds what [match] finds to [found], in rings around [near] that widen until there are [enough] new ones. */
+    private fun collect(match: String, near: GeoPoint?, enough: Int, found: MutableMap<Long, RankedPlace>, perRange: Int = 0) {
+        val before = found.size
+        val sql = "select $COLUMNS from (select rowid id from search where search match ? and rowid between ? and ? limit ?) h join place p on p.id = h.id $JOINS"
         for (zoom in if (near != null) intArrayOf(13, 11, 9, 6, 0) else intArrayOf(0)) {
             db.prepare(sql).use { s ->
                 for (r in rangesAround(near, zoom)) {
@@ -64,14 +87,12 @@ class PlacesDb(file: File) : AutoCloseable {
                     s.bindText(1, match)
                     s.bindLong(2, r.first)
                     s.bindLong(3, r.last)
-                    s.bindLong(4, if (zoom >= 9) 300 else 1500)
-                    while (s.step()) found[s.getLong(0)] = read(s)
+                    s.bindLong(4, if (perRange > 0) perRange.toLong() else if (zoom >= 9) 300 else 1500)
+                    while (s.step()) found.getOrPut(s.getLong(0)) { read(s) }
                 }
             }
-            if (found.size - famous >= limit * 3) break
+            if (found.size - before >= enough || (perRange > 0 && zoom <= 11)) break
         }
-        val q = words.joinToString(" ")
-        return found.values.sortedByDescending { score(it, q, near) }.take(limit)
     }
 
     /** Nearest places with one of these [badges] ("fuel", "charging-station"): widening rings around [near]. */
@@ -111,7 +132,7 @@ class PlacesDb(file: File) : AutoCloseable {
             zoom < 18 -> 12
             else -> 0
         }
-        val hidden = AREAS.map { icons.indexOf(it) }.joinToString(",")
+        val hidden = DRAWN_BY_BASE_MAP.map { icons.indexOf(it) }.joinToString(",")
         // Rows of a tile are stored most important first, so LIMIT alone picks the right ones.
         val sql = "select $COLUMNS from place p $JOINS where p.id between ? and ? and p.rank >= $minRank and p.osm is null " +
             "and p.icon not in ($hidden) order by p.id limit $perTile"
@@ -187,7 +208,10 @@ class PlacesDb(file: File) : AutoCloseable {
         private const val JOINS = "left join label l on l.id = p.label left join area a on a.id = p.area"
 
         /** Badges that stand for areas and streets, which the base map already labels. */
-        val AREAS = setOf("city", "town", "village", "locality", "road")
+        val AREAS = setOf("city", "town", "village", "locality", "road", "junction")
+
+        /** Never drawn from the database. Localities and chowks are, as plain text, when only the database has them. */
+        private val DRAWN_BY_BASE_MAP = setOf("city", "town", "village", "road")
 
         private val NON_WORD = Regex("[^\\p{L}\\p{N}\\p{Mc}]+")
         private val MARKS = Regex("\\p{Mn}+")
@@ -201,12 +225,17 @@ class PlacesDb(file: File) : AutoCloseable {
         /** How good [p] is for the typed [query] (normalised): the right name first, then prominent, then near. */
         fun score(p: RankedPlace, query: String, near: GeoPoint?): Double {
             val n = normalize(p.place.name)
+            val typed = query.split(' ')
+            val key = Spelling.key(n)
+            val typedKey = Spelling.key(query)
             val text = when {
-                n == query -> 60.0
+                n == query || key == typedKey -> 60.0
+                // "khajrana indore", "vijay nagar indore": the name, then where it is.
+                query.startsWith("$n ") && Spelling.likeness(typed, "$n ${normalize(p.place.subtitle)}") > 0.99 -> 54.0
                 n.startsWith("$query ") -> 42.0
                 n.startsWith(query) -> 32.0
                 " $n".contains(" $query") -> 20.0
-                else -> 0.0
+                else -> 14 * Spelling.likeness(typed, n)
             }
             val km = near?.let { Geo.distance(it, p.place.point) / 1000 } ?: 0.0
             // The better known, the less the distance matters: a city or a famous sight is worth finding from far away.
