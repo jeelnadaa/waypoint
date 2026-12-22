@@ -96,8 +96,9 @@ fun WaypointMap(
             // A new size (small window and back, a car's screen) comes with an empty surface, and a map at rest draws nothing.
             // The engine also asks only once how large its surface is, sometimes before Android has made it larger:
             // the map would stay small and be stretched over the screen. So it is told again when the window has settled.
+            // Not when the map first appears (a car's screen): its size is right then, and being told again blanks it.
             addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
-                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) redrawAtFullSize() }, wait)
+                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) redrawAtFullSize(resized = or > ol && ob > ot) }, wait)
             }
         }
     }
@@ -352,9 +353,9 @@ fun WaypointMap(
     }
 }
 
-private fun MapView.redrawAtFullSize() {
+private fun MapView.redrawAtFullSize(resized: Boolean) {
     val surface = (0 until childCount).map(::getChildAt).filterIsInstance<SurfaceView>().firstOrNull()
-    if (surface is SurfaceHolder.Callback && surface.width > 0 && surface.holder.surface.isValid) surface.surfaceChanged(surface.holder, PixelFormat.RGBA_8888, surface.width, surface.height)
+    if (resized && surface is SurfaceHolder.Callback && surface.width > 0 && surface.holder.surface.isValid) surface.surfaceChanged(surface.holder, PixelFormat.RGBA_8888, surface.width, surface.height)
     getMapAsync { it.triggerRepaint() }
 }
 

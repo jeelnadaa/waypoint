@@ -217,7 +217,7 @@ class TourTest {
             picture("tour_15_car_$name", reader)
             if (name == "720p") {
                 instrumentation.runOnMainSync { map.zoomBy(-2.5) }
-                picture("tour_16_car_zoomed_out", reader)
+                picture("tour_16_car_zoomed_out", reader, moved = true)
                 instrumentation.runOnMainSync { map.recenter(headingUp = true) }
             }
             instrumentation.runOnMainSync { screen.release() }
@@ -227,16 +227,22 @@ class TourTest {
     }
 
     /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
-    private fun picture(name: String, reader: ImageReader) {
-        var full = 0
+    private fun picture(name: String, reader: ImageReader, moved: Boolean = false) {
+        val seen = mutableListOf<Int>()
         repeat(40) {
             run(3_000)
             val now = Shots.save(name, reader)
+            val full = seen.maxOrNull() ?: 0
+            if (now != null) seen += now
+            // A map that was there and is gone would be a black screen in the car. (Zoomed out, the streets first have to load.)
+            check(moved || now == null || full < 30 || now >= full / 2) { "the car's map went empty: $name $seen" }
             // Streets arrive after houses, and slowly here: only a picture that has stopped growing is the whole map.
-            if (full >= 30 && now <= full + 2) return
-            full = maxOf(full, now)
+            if (full >= 30 && (now == null || now in full / 2..full + 2)) {
+                android.util.Log.i("Tour", "$name $seen")
+                return
+            }
         }
-        check(full >= 30) { "the car's map stays empty: $name ($full%)" }
+        check(false) { "the car's map stays empty: $name $seen" }
     }
 
     /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
