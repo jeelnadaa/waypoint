@@ -156,12 +156,14 @@ private fun SavedCard(saved: SavedPlace, player: PlayerState?, units: Units, onC
 fun displayName(saved: SavedPlace): String = when (saved.kind) {
     SavedPlaceKind.HOME -> Wp.lex("home", 1)
     SavedPlaceKind.WORK -> Wp.lex("work", 1)
+    SavedPlaceKind.PARKED -> stringResource(R.string.parked_car)
     SavedPlaceKind.CUSTOM -> saved.name
 }
 
 fun iconFor(kind: SavedPlaceKind): ImageVector = when (kind) {
     SavedPlaceKind.HOME -> WpIcons.Home
     SavedPlaceKind.WORK -> WpIcons.Work
+    SavedPlaceKind.PARKED -> WpIcons.Car
     SavedPlaceKind.CUSTOM -> WpIcons.Pin
 }
 

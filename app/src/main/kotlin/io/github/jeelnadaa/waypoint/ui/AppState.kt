@@ -44,7 +44,16 @@ sealed interface MapMode {
         val places: List<Place> = emptyList(),
         val loading: Boolean = false,
         val failed: Boolean = false,
-    ) : MapMode
+        /** The area that was asked for: "ATMs in Palasia". */
+        val area: Place? = null,
+        /** Opening hours by place id, where known. */
+        val hours: Map<String, io.github.jeelnadaa.waypoint.core.search.OpeningHours> = emptyMap(),
+        val openOnly: Boolean = false,
+    ) : MapMode {
+        /** What the list and the map show. */
+        fun shown(now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Place> =
+            if (openOnly) places.filter { hours[it.id]?.isOpen(now) == true } else places
+    }
     data class Planning(
         val stops: List<PlanStop>,
         val mode: TravelMode,

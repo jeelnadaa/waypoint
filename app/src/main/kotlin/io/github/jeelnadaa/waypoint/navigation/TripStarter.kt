@@ -4,8 +4,10 @@ import android.app.Application
 import android.util.Log
 import io.github.jeelnadaa.waypoint.AppGraph
 import io.github.jeelnadaa.waypoint.core.data.Settings
+import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
+import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
 import io.github.jeelnadaa.waypoint.core.voice.VoiceDirector
@@ -28,6 +30,8 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
     suspend fun start(route: Route, stops: List<RouteStop>, mode: TravelMode, alternatives: List<Route> = emptyList()) {
         val settings = graph.settings.settings.first()
         val theme = graph.themes.byId(settings.themeId)
+        // Driving off: the car is no longer where it was parked.
+        if (mode == TravelMode.DRIVE) graph.places.deleteKind(SavedPlaceKind.PARKED)
         graph.navigation.start(route, stops, mode, settings.units, director(settings, theme), alternatives)
         followSettings()
         try {
@@ -57,9 +61,19 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
     }
 
     fun end() {
+        rememberParking()
         settingsJob?.cancel()
         graph.navigation.stop()
         NavigationService.stop(app)
+    }
+
+    /** A drive that reached its end leaves the car here. */
+    private fun rememberParking() {
+        val nav = graph.navigation.state.value ?: return
+        if (nav.mode != TravelMode.DRIVE || nav.guidance?.arrived != true) return
+        val here = graph.navigation.lastPoint ?: nav.route.points.lastOrNull() ?: return
+        val by = nav.remainingStops.lastOrNull()?.name.orEmpty()
+        graph.appScope.launch { graph.places.save("", Place("parked", "", here, by), SavedPlaceKind.PARKED) }
     }
 
     /** The world's own voice when "voice follows world" is on, else the chosen one (null = phone TTS). */

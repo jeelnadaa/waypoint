@@ -23,7 +23,13 @@ fun placeIcon(badge: String): ImageVector = when (badge) {
     "shop", "shopping-mall", "clothing-store", "jewelry-store", "mobile-phone", "furniture", "hardware", "optician", "florist", "gift" -> WpIcons.Bag
     "school", "college", "library" -> WpIcons.Book
     "park", "garden", "playground", "golf", "pitch", "campsite", "beach" -> WpIcons.Tree
-    "museum", "attraction", "monument", "historic", "theatre", "cinema", "art-gallery", "stadium", "zoo", "viewpoint", "amusement-park" -> WpIcons.Camera
+    "hinduism", "religious-muslim", "sikhism", "religious-christian", "religious-buddhist", "religious-jewish", "place-of-worship" -> WpIcons.Temple
+    "police" -> WpIcons.Shield
+    "gym" -> WpIcons.Dumbbell
+    "beauty-salon" -> WpIcons.Scissors
+    "cinema" -> WpIcons.Film
+    "post" -> WpIcons.Mail
+    "museum", "attraction", "monument", "historic", "theatre", "art-gallery", "stadium", "zoo", "viewpoint", "amusement-park" -> WpIcons.Camera
     "toilet" -> WpIcons.Toilet
     "city", "town", "village", "locality", "junction" -> WpIcons.Map
     "building" -> WpIcons.Home
@@ -50,6 +56,13 @@ fun PlaceCategory.label(): Int = when (this) {
     PlaceCategory.PARK -> R.string.cat_park
     PlaceCategory.SIGHTS -> R.string.cat_sights
     PlaceCategory.TOILET -> R.string.cat_toilet
+    PlaceCategory.WORSHIP -> R.string.cat_worship
+    PlaceCategory.POLICE -> R.string.cat_police
+    PlaceCategory.SCHOOL -> R.string.cat_school
+    PlaceCategory.CINEMA -> R.string.cat_cinema
+    PlaceCategory.GYM -> R.string.cat_gym
+    PlaceCategory.SALON -> R.string.cat_salon
+    PlaceCategory.POST -> R.string.cat_post
 }
 
 fun PlaceCategory.icon(): ImageVector = if (this == PlaceCategory.GARAGE) WpIcons.Wrench else placeIcon(badges.first())

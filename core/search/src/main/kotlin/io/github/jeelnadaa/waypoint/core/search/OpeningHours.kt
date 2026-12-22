@@ -25,6 +25,8 @@ class OpeningHours private constructor(private val week: Map<DayOfWeek, List<Spa
 
     fun on(day: DayOfWeek): List<Span> = week[day].orEmpty()
 
+    fun isOpen(now: LocalDateTime): Boolean = status(now) !is Status.Closed
+
     fun status(now: LocalDateTime): Status {
         if (always) return Status.AlwaysOpen
         val minute = now.hour * 60 + now.minute

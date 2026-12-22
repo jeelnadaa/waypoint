@@ -3,6 +3,7 @@ package io.github.jeelnadaa.waypoint.core.search
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,12 @@ data class SearchResults(
     val onlineFailed: Boolean = false,
     /** Set when the query named a kind of place ("petrol pump") instead of a place. */
     val category: PlaceCategory? = null,
+    /** The area named with it: "atm in adajan". */
+    val area: Place? = null,
 )
+
+/** A place on the way: [ahead] metres along the route from the player, [off] metres away from it. */
+data class PlaceAhead(val place: Place, val ahead: Double, val off: Double)
 
 /**
  * One search over everything: the downloaded places database answers instantly (and offline); Photon adds addresses,
@@ -37,10 +43,18 @@ class HybridSearch(
     val hasDatabase: Boolean get() = installed().isNotEmpty()
 
     fun search(query: String, near: GeoPoint?, onlineAllowed: Boolean, limit: Int = 20): Flow<SearchResults> = flow {
-        val category = PlaceCategory.fromQuery(query)
-        if (category != null && near != null) {
-            emit(nearby(category, near, onlineAllowed).copy(category = category))
-            return@flow
+        // "India Gate Park" is a park's name, not parks at India Gate.
+        val asked = PlaceCategory.parse(query)?.takeIf { a ->
+            val key = Spelling.key(PlacesDb.normalize(query))
+            a.certain || databases(near) { it.search(query, near, 3) }.none { Spelling.key(PlacesDb.normalize(it.place.name)) == key }
+        }
+        if (asked != null) {
+            val area = asked.area?.let { areaNamed(it, near, onlineAllowed && asked.certain) }
+            val center = if (asked.area == null) near else area?.point
+            if (center != null) {
+                emit(nearby(asked.category, center, onlineAllowed).copy(category = asked.category, area = area))
+                return@flow
+            }
         }
         val local = databases(near) { it.search(query, near, limit) }
         emit(SearchResults(local.map { it.place }.distinctPlaces(), complete = !onlineAllowed))
@@ -62,6 +76,42 @@ class HybridSearch(
             remote.orEmpty().sortedBy { Geo.distance(near, it.point) }.distinctPlaces().map { if (it.icon.isBlank()) it.copy(icon = badge) else it },
             complete = true, onlineFailed = remote == null,
         )
+    }
+
+    private suspend fun areaNamed(name: String, near: GeoPoint?, onlineAllowed: Boolean): Place? {
+        databases(near) { listOfNotNull(it.area(name, near)) }.firstOrNull()?.let { return it.place }
+        if (!onlineAllowed) return null
+        return attempt { online.search(name, near, 5) }.orEmpty().let { found -> found.firstOrNull { it.icon in PlacesDb.AREAS && it.icon != "road" } ?: found.firstOrNull() }
+    }
+
+    /** Where [name] is ("9QHG+PR Indore" needs Indore). */
+    suspend fun locate(name: String, near: GeoPoint?, onlineAllowed: Boolean): GeoPoint? = areaNamed(name, near, onlineAllowed)?.point
+
+    /**
+     * Places of a kind that lie on the way, in driving order. [from] is how far along [road] the player is. A long way is
+     * looked at in pieces with the best few of each, so the list reaches the far end instead of ending in the first town.
+     */
+    suspend fun along(category: PlaceCategory, road: RoadLine, from: Double, onlineAllowed: Boolean, maxOff: Double = 1_000.0): List<PlaceAhead> {
+        val end = minOf(road.length, from + 300_000)
+        val path = generateSequence(from.coerceAtLeast(0.0)) { it + 400 }.takeWhile { it < end }.map(road::pointAt).toList() + road.pointAt(end)
+        val found = databases(road.pointAt(from), coveringOnly = true) { it.along(category.badges, path) }.ifEmpty {
+            if (!onlineAllowed) return emptyList()
+            val spots = 6
+            (0 until spots).flatMap { i -> attempt { online.nearby(road.pointAt(from + (end - from) * (i + 0.5) / spots), category.osmTags, 15, 5) }.orEmpty() }
+                .distinctBy { it.id }.map { RankedPlace(if (it.icon.isBlank()) it.copy(icon = category.badges.first()) else it, onlineRank(it)) }
+        }
+        return withContext(io) {
+            val ahead = RoadLine(road.slice(from, end).takeIf { it.size >= 2 } ?: return@withContext emptyList())
+            val near = found.mapNotNull { r ->
+                val m = ahead.match(r.place.point).progress
+                if (m.offRouteDistance > maxOff || m.distanceAlong < 1) null else r.rank to PlaceAhead(r.place, m.distanceAlong, m.offRouteDistance)
+            }
+            val pieces = 10
+            val size = (ahead.length / pieces).coerceAtLeast(1.0)
+            near.groupBy { (it.second.ahead / size).toInt() }.values
+                .flatMap { g -> g.sortedBy { (rank, p) -> p.off - rank * 5 }.take(if (near.size <= 40) 40 else 4) }
+                .map { it.second }.sortedBy { it.ahead }
+        }
     }
 
     /** Extra places the map draws in [box]. */

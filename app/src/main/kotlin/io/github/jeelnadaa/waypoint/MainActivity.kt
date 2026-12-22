@@ -30,8 +30,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_VIEW) {
-            viewModel.handleGeoIntent(intent.dataString)
+        when (intent?.action) {
+            Intent.ACTION_VIEW -> viewModel.handleGeoIntent(intent.dataString)
+            Intent.ACTION_SEND -> viewModel.openShared(intent.getStringExtra(Intent.EXTRA_TEXT))
         }
     }
 }

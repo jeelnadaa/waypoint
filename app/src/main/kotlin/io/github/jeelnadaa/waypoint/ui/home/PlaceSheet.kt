@@ -114,7 +114,8 @@ fun PlaceSheet(state: AppUiState, player: PlayerState?, mode: MapMode.PlaceSelec
                     if (mode.savedId == null) Action(WpIcons.Save, stringResource(R.string.save_place), Modifier.weight(1f)) { saving = true }
                     Action(WpIcons.Share, stringResource(R.string.share), Modifier.weight(1f)) {
                         val at = "%.6f,%.6f".format(java.util.Locale.ROOT, place.point.lat, place.point.lon)
-                        val text = "$title\nhttps://www.openstreetmap.org/?mlat=${at.substringBefore(',')}&mlon=${at.substringAfter(',')}#map=18/${at.replace(',', '/')}\ngeo:$at?q=$at(${title})"
+                        // A link that opens on every phone, whatever map app the other person uses.
+                        val text = "$title\nhttps://maps.google.com/?q=$at"
                         context.open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                     }
                 }
@@ -187,12 +188,11 @@ private fun Fact(icon: ImageVector, text: String, onClick: (() -> Unit)? = null)
 private fun clock(time: LocalTime): String =
     time.format(DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm a", LocalLocale.current.platformLocale))
 
-/** "Open · closes 9:00 pm" / "Closed · opens 10:00 am Monday". */
+/** Whether it is open, and "Open · closes 9:00 pm" / "Closed · opens 10:00 am Monday". */
 @Composable
-private fun OpenLine(hours: OpeningHours) {
-    val t = Wp.tokens
+internal fun openStatus(hours: OpeningHours): Pair<Boolean, String> {
     val status = remember(hours) { hours.status(LocalDateTime.now()) }
-    val (open, text) = when (status) {
+    return when (status) {
         OpeningHours.Status.AlwaysOpen -> true to stringResource(R.string.open_always)
         is OpeningHours.Status.Open -> true to stringResource(R.string.open_until, clock(status.until))
         is OpeningHours.Status.Closed -> false to when {
@@ -201,6 +201,12 @@ private fun OpenLine(hours: OpeningHours) {
             else -> stringResource(R.string.closed_opens, clock(status.opens!!) + " " + status.day!!.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale))
         }
     }
+}
+
+@Composable
+private fun OpenLine(hours: OpeningHours) {
+    val t = Wp.tokens
+    val (open, text) = openStatus(hours)
     val color = if (open) (if (t.dark) Color(0xFF7BD88F) else Color(0xFF1E7A3C)) else (if (t.dark) Color(0xFFFF8A80) else Color(0xFFB3261E))
     Text(text, style = WpType.label, color = color)
 }
@@ -246,6 +252,7 @@ fun SaveDialog(defaultName: String, onDismiss: () -> Unit, onSave: (String, Save
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = { onSave(name, SavedPlaceKind.HOME) }) { Text(stringResource(R.string.save_as_home, Wp.lex("home", 1)), color = t.accent) }
                 TextButton(onClick = { onSave(name, SavedPlaceKind.WORK) }) { Text(stringResource(R.string.save_as_work, Wp.lex("work", 1)), color = t.accent) }
+                TextButton(onClick = { onSave(name, SavedPlaceKind.PARKED) }) { Text(stringResource(R.string.save_as_parked), color = t.accent) }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(name, SavedPlaceKind.CUSTOM) }) { Text(stringResource(R.string.save_place), color = t.accent) } },

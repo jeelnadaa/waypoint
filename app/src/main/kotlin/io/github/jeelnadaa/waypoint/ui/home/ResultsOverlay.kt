@@ -40,6 +40,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSheet
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
@@ -60,7 +61,8 @@ import io.github.jeelnadaa.waypoint.ui.placeIcon
 @Composable
 fun ResultsOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Results, vm: MainViewModel) {
     val t = Wp.tokens
-    val title = mode.category?.let { stringResource(it.label()) } ?: mode.query
+    val title = mode.category?.let { c -> listOfNotNull(stringResource(c.label()), mode.area?.name).joinToString(" · ") } ?: mode.query
+    val places = mode.shown()
     val units = state.settings?.units ?: Units.METRIC
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -92,8 +94,14 @@ fun ResultsOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Result
                         stringResource(if (mode.failed) R.string.results_failed else R.string.results_none),
                         style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp),
                     )
-                    else -> LazyColumn(Modifier.heightIn(max = 270.dp)) {
-                        items(mode.places, key = { it.id }) { p -> PlaceRow(p, player?.fix?.point ?: mode.near, units) { vm.selectPlace(p) } }
+                    else -> {
+                        if (mode.hours.isNotEmpty()) WpSwitchRow(stringResource(R.string.open_now_only), mode.openOnly, vm::setOpenOnly)
+                        if (places.isEmpty()) Text(stringResource(R.string.open_now_none), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp))
+                        LazyColumn(Modifier.heightIn(max = if (mode.hours.isNotEmpty()) 220.dp else 270.dp)) {
+                            items(places, key = { it.id }) { p ->
+                                PlaceRow(p, player?.fix?.point ?: mode.near, units, note = mode.hours[p.id]?.let { openStatus(it).second }, onDirections = { vm.planTo(p) }) { vm.selectPlace(p) }
+                            }
+                        }
                     }
                 }
             }
@@ -103,12 +111,15 @@ fun ResultsOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Result
 
 /** One place in a list: its badge, name, kind and address, and how far it is. */
 @Composable
-fun PlaceRow(p: Place, near: GeoPoint?, units: Units, onClick: () -> Unit) {
+fun PlaceRow(p: Place, near: GeoPoint?, units: Units, note: String? = null, onDirections: (() -> Unit)? = null, onClick: () -> Unit) {
     WpListRow(
         title = p.name,
-        subtitle = listOf(p.category, p.subtitle).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { null },
+        subtitle = listOf(note.orEmpty(), p.category, p.subtitle).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { null },
         leading = { WpIconTile(placeIcon(p.icon), filled = false, size = 40.dp) },
-        trailing = near?.let { from -> { Text(Format.distance(Geo.distance(from, p.point), units), style = WpType.mono(), color = Wp.tokens.onSurface) } },
+        trailing = {
+            if (near != null) Text(Format.distance(Geo.distance(near, p.point), units), style = WpType.mono(), color = Wp.tokens.onSurface)
+            if (onDirections != null) WpIconButton(WpIcons.Route, stringResource(R.string.directions_to, p.name), onDirections, size = 44.dp, tint = Wp.tokens.accent)
+        },
         onClick = onClick,
     )
 }

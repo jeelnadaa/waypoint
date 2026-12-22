@@ -188,6 +188,79 @@ class PlacesSearchTest {
         assertThat(request.queryParameter("osm_tag")).isEqualTo("amenity:fuel")
     }
 
+    @Test fun everydayWordsMeanAKindOfPlace() {
+        val all = mapOf(
+            "fuel station" to PlaceCategory.FUEL, "Fuel stations near me" to PlaceCategory.FUEL, "nearest petrol bunk" to PlaceCategory.FUEL, "show me petrol pumps" to PlaceCategory.FUEL,
+            "cng" to PlaceCategory.FUEL, "find a coffee shop nearby" to PlaceCategory.CAFE, "ATMs" to PlaceCategory.ATM, "medical stores open now" to PlaceCategory.PHARMACY, "pharmacies" to PlaceCategory.PHARMACY,
+            "puncture shop" to PlaceCategory.GARAGE, "police station" to PlaceCategory.POLICE, "mandir" to PlaceCategory.WORSHIP, "gym near me" to PlaceCategory.GYM, "movie theatre" to PlaceCategory.CINEMA,
+            "places to eat" to PlaceCategory.FOOD, "ev charging station" to PlaceCategory.CHARGING, "bus stops" to PlaceCategory.TRANSIT, "where is the nearest hospital" to PlaceCategory.HOSPITAL,
+        )
+        all.forEach { (typed, kind) -> assertThat(PlaceCategory.parse(typed)).isEqualTo(Asked(kind, null, certain = true)) }
+        assertThat(PlaceCategory.parse("atm in hauz khas")).isEqualTo(Asked(PlaceCategory.ATM, "hauz khas", certain = true))
+        assertThat(PlaceCategory.parse("hauz khas petrol pump")).isEqualTo(Asked(PlaceCategory.FUEL, "hauz khas", certain = false))
+        for (name in listOf("indian oil", "india gate", "sagar ratna", "near")) assertThat(PlaceCategory.parse(name)).isNull()
+    }
+
+    @Test fun aKindInAnAreaIsLookedForThere() = runTest {
+        val db = database(*delhi, Row("Green Park Pump", "fuel", 30, at(-0.081, -0.011)), Row("Bank of Baroda", "building", 40, at(0.0, 0.002)))
+        val search = hybrid(db)
+        for (typed in listOf("petrol pump in hauz khas", "petrol pumps near hauz khas", "hauz khas fuel station", "fuel station hauz khaas")) {
+            val r = search.search(typed, cp, onlineAllowed = false).toList().single()
+            assertThat(r.category).isEqualTo(PlaceCategory.FUEL)
+            assertThat(r.area!!.name).isEqualTo("Hauz Khas")
+            assertThat(r.places.first().name).isEqualTo("Green Park Pump")
+        }
+        // A name that starts with a kind of place stays a name.
+        val bank = search.search("bank of baroda", cp, onlineAllowed = false).toList().single()
+        assertThat(bank.category).isNull()
+        assertThat(bank.places.first().name).isEqualTo("Bank of Baroda")
+    }
+
+    @Test fun placesOnTheWayComeInDrivingOrderWithoutThePassedAndFarOnes() = runTest {
+        fun north(km: Double, eastM: Double = 0.0) = GeoPoint(cp.lat + km * 0.0089932, cp.lon + eastM / 97_800)
+        val db = database(
+            Row("Passed", "fuel", 50, north(1.0)), Row("Second", "fuel", 30, north(9.0, 300.0)), Row("First", "fuel", 30, north(4.0, -20.0)),
+            Row("Far off", "fuel", 90, north(6.0, 3_000.0)), Row("Cafe", "cafe", 50, north(5.0)), Row("Beyond", "fuel", 50, north(14.0)),
+        )
+        val road = io.github.jeelnadaa.waypoint.core.model.RoadLine(listOf(north(0.0), north(6.0), north(12.0)))
+        val way = hybrid(db).along(PlaceCategory.FUEL, road, 2_000.0, onlineAllowed = false)
+        assertThat(way.map { it.place.name }).containsExactly("First", "Second").inOrder()
+        assertThat(way[0].ahead).isWithin(30.0).of(2_000.0)
+        assertThat(way[1].off).isWithin(10.0).of(300.0)
+        assertThat(hybrid(null).along(PlaceCategory.FUEL, road, 0.0, onlineAllowed = false)).isEmpty()
+    }
+
+    @Test fun aLongWayIsCoveredToItsEnd() = runTest {
+        fun north(km: Double) = GeoPoint(cp.lat + km * 0.0089932, cp.lon)
+        val rows = (1..80).map { Row("Town $it", "fuel", 50, north(it * 0.05)) } + Row("Highway", "fuel", 20, north(150.0)) + Row("Last", "fuel", 20, north(199.0))
+        val road = io.github.jeelnadaa.waypoint.core.model.RoadLine(listOf(north(0.0), north(200.0)))
+        val start = System.nanoTime()
+        val way = hybrid(database(*rows.toTypedArray())).along(PlaceCategory.FUEL, road, 0.0, onlineAllowed = false)
+        assertThat((System.nanoTime() - start) / 1e6).isLessThan(2_000.0)
+        assertThat(way.map { it.place.name }).containsAtLeast("Highway", "Last")
+        assertThat(way.size).isLessThan(12)
+    }
+
+    @Test fun shortLinksAreFollowedToTheirPlace() = runTest {
+        val resolver = LinkResolver(http)
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/maps/place/India+Gate/@28.6,77.2,17z/data=!3d28.612912!4d77.2295097").build())
+        server.enqueue(MockResponse.Builder().body("<html>").build())
+        val found = resolver.resolve(io.github.jeelnadaa.waypoint.core.model.SharedPlace.Link(server.url("/x").toString()))
+        assertThat(found).isEqualTo(io.github.jeelnadaa.waypoint.core.model.SharedPlace.At(GeoPoint(28.612912, 77.2295097), "India Gate"))
+        server.enqueue(MockResponse.Builder().code(404).build())
+        assertThat(resolver.resolve(io.github.jeelnadaa.waypoint.core.model.SharedPlace.Link(server.url("/y").toString()))).isNull()
+    }
+
+    @Test fun openingHoursOfAWholeListInOneRequest() = runTest {
+        server.enqueue(MockResponse.Builder().body(
+            """[{"osm_type":"node","osm_id":12,"extratags":{"opening_hours":"24/7"}},{"osm_type":"way","osm_id":5,"extratags":{"opening_hours":"by appointment"}},
+                {"osm_type":"way","osm_id":6,"extratags":null}]""").build())
+        val hours = PlaceDetailsClient(server.url("").toString().trimEnd('/'), http).hours(listOf(121, 52, 62, 0))
+        assertThat(server.takeRequest().url.queryParameter("osm_ids")).isEqualTo("N12,W5,W6")
+        assertThat(hours.keys).containsExactly(121L)
+        assertThat(hours[121L]!!.isOpen(LocalDateTime.of(2026, 12, 22, 3, 0))).isTrue()
+    }
+
     @Test fun answersAtOnceThenAddsOnlineResultsWithoutDuplicates() = runTest {
         server.enqueue(MockResponse.Builder().body(
             """{"features":[

@@ -33,6 +33,33 @@ class RealPlacesTest {
         }
     }
 
+    @Test fun kindsAreaNamesAndTheWayAheadInDelhi() = kotlinx.coroutines.test.runTest {
+        assumeTrue("no WAYPOINT_PLACES_DB", file?.isFile == true)
+        val cp = GeoPoint(28.6315, 77.2167)
+        val area = SearchArea("delhi", "Delhi", listOf(76.0, 28.0, 78.0, 29.0), 1, PlacesDb.FORMAT, 8, 1, "", emptyList())
+        val offline = PhotonClient("http://localhost:1", okhttp3.OkHttpClient())
+        val search = HybridSearch(offline, kotlinx.coroutines.Dispatchers.Unconfined) { listOf(InstalledSearchArea(area, file!!.absolutePath)) }
+        // What must be a kind of place somewhere, and what must stay a name (null).
+        val wanted = mapOf(
+            "fuel station" to "", "atm in lajpat nagar" to "Lajpat Nagar", "petrol pump near hauz khas" to "Hauz Khas", "karol bagh hotels" to "Karol Bagh", "gym in saket" to "Saket",
+            "pharmacy dwarka" to "Dwarka", "apollo hospital" to null, "cafe coffee day" to null, "bank of baroda" to null, "delhi public school" to null, "max hospital" to null,
+            "park hotel" to null, "state bank of india" to null, "modern school" to null, "food court" to null, "ganga ram hospital" to null, "taj hotel" to null, "lotus temple" to null, "birla mandir" to null,
+            "delhi police" to null, "lodhi garden" to null, "national museum" to null, "pvr cinema" to null, "garden of five senses" to null,
+        )
+        val wrong = wanted.mapNotNull { (typed, where) ->
+            val r = ArrayList<SearchResults>().also { l -> search.search(typed, cp, onlineAllowed = false).collect { l += it } }.last()
+            println("%-28s %-9s %-14s %s".format(typed, r.category, r.area?.name, r.places.take(3).joinToString(" | ") { it.name }))
+            typed.takeIf { (r.category != null) != (where != null) || (!where.isNullOrEmpty() && r.area?.name?.contains(where) != true) || r.places.isEmpty() }
+        }
+        val road = io.github.jeelnadaa.waypoint.core.model.RoadLine(listOf(cp, GeoPoint(28.5921, 77.2290), GeoPoint(28.5494, 77.2001), GeoPoint(28.4595, 77.0266)))
+        for (c in listOf(PlaceCategory.FUEL, PlaceCategory.ATM, PlaceCategory.TOILET)) {
+            var way = emptyList<PlaceAhead>()
+            println("$c on the way %.0f ms ".format(measureNanoTime { way = search.along(c, road, 0.0, onlineAllowed = false) } / 1e6) + way.joinToString(" | ") { "${it.place.name} ${(it.ahead / 1000).toInt()}km +${it.off.toInt()}m" })
+            assertWithMessage("$c on the way").that(way).isNotEmpty()
+        }
+        assertWithMessage("searches that went wrong").that(wrong).isEmpty()
+    }
+
     @Test fun findsWhatPeopleTypeInDelhi() {
         assumeTrue("no WAYPOINT_PLACES_DB", file?.isFile == true)
         val cp = GeoPoint(28.6315, 77.2167)

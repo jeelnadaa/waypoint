@@ -47,7 +47,29 @@ class PlaceDetailsClient(private val baseUrl: String, private val http: OkHttpCl
         }
     }
 
+    /** Opening hours of up to 50 places in one request, by their id; places without (understandable) hours are missing. */
+    suspend fun hours(osm: List<Long>): Map<Long, OpeningHours> {
+        val ids = osm.filter { it % 10 in 1..3 }.distinct().take(50)
+        if (ids.isEmpty()) return emptyMap()
+        val url = "$baseUrl/lookup".toHttpUrl().newBuilder()
+            .addQueryParameter("osm_ids", ids.joinToString(",") { "${" NWR"[(it % 10).toInt()]}${it / 10}" })
+            .addQueryParameter("format", "jsonv2").addQueryParameter("extratags", "1").addQueryParameter("addressdetails", "0")
+            .build()
+        return http.newCall(Request.Builder().url(url).build()).await().use { r ->
+            if (!r.isSuccessful) throw HttpStatusException(r.code, "details HTTP ${r.code}")
+            parseHours(r.body.string())
+        }
+    }
+
     companion object {
+        internal fun parseHours(body: String): Map<Long, OpeningHours> = Json.parseToJsonElement(body).jsonArray.mapNotNull { e ->
+            val o = e.jsonObject
+            val type = when (o["osm_type"]?.jsonPrimitive?.contentOrNull) { "node" -> 1; "way" -> 2; "relation" -> 3; else -> return@mapNotNull null }
+            val id = o["osm_id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@mapNotNull null
+            val hours = (o["extratags"] as? JsonObject)?.get("opening_hours")?.jsonPrimitive?.contentOrNull?.let(OpeningHours::parse) ?: return@mapNotNull null
+            id * 10 + type to hours
+        }.toMap()
+
         fun parse(body: String): PlaceDetails? {
             val o = Json.parseToJsonElement(body).jsonArray.firstOrNull()?.jsonObject ?: return null
             val tags = o["extratags"] as? JsonObject ?: JsonObject(emptyMap())

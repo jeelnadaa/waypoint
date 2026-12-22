@@ -92,6 +92,16 @@ class TourTest {
         vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         shot("2_search")
+        // Everyday words: every fuel station around, on the map, directions in one tap.
+        compose.onNode(hasSetTextAction()).performTextInput("fuel station near me")
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Show all on the map").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Show all on the map").performClick()
+        until("fuel stations on the map") { (state.mapMode as? MapMode.Results)?.places.orEmpty().size > 1 }
+        run(3_000) // opening hours arrive
+        shot("2b_fuel")
+        vm.back()
+        vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasSetTextAction()).performTextInput("india gate")
         compose.waitUntil(30_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
         shot("3_results")
@@ -123,6 +133,11 @@ class TourTest {
         until("guidance") { state.nav?.guidance?.next != null }
         shot("6_drive")
         check(state.nav!!.guidance!!.distanceRemaining < planned.distanceMeters - 150) { "no progress: ${state.nav!!.guidance!!.distanceRemaining}" }
+
+        vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.STOP, "atm"))
+        run(8_000) // what lies on the way; the online service may have little there
+        shot("6b_on_the_way")
+        vm.open(Screen.Map)
 
         compose.onNodeWithContentDescription("World, voice and map").performClick()
         until("the quick sheet") { state.quickOpen }

@@ -19,7 +19,11 @@ data class Place(
 )
 
 @Serializable
-enum class SavedPlaceKind { HOME, WORK, CUSTOM }
+enum class SavedPlaceKind {
+    /** Where the car was left. One at a time, set by itself after a drive. Stored by name, so the order only sorts lists. */
+    PARKED,
+    HOME, WORK, CUSTOM,
+}
 
 /** A place the owner saved. [name] is the owner's own words and is never renamed by themes. */
 @Serializable

@@ -11,4 +11,5 @@
     <string name="car_via">via %1$s</string>
     <string name="car_route_summary">%1$s · %2$s</string>
     <string name="car_traffic_delay">%1$s of traffic</string>
+    <string name="car_parked">Parked car</string>
 </resources>

@@ -67,6 +67,9 @@ class AppGraph(
     /** Opening hours, phone and address of a place (place page). */
     val details by lazy { io.github.jeelnadaa.waypoint.core.search.PlaceDetailsClient(detailsUrl, http) }
 
+    /** Short map links people share (maps.app.goo.gl). */
+    val links by lazy { io.github.jeelnadaa.waypoint.core.search.LinkResolver(http) }
+
     /** Settings that requests read without suspending; kept current by [appScope]. */
     @Volatile var latestSettings: io.github.jeelnadaa.waypoint.core.data.Settings? = null
         private set

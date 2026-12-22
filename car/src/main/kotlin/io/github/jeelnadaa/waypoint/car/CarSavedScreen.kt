@@ -25,12 +25,13 @@ class CarSavedScreen(carContext: CarContext, private val host: CarHost, private 
                 val title = when (s.kind) {
                     SavedPlaceKind.HOME -> lex.one("home")
                     SavedPlaceKind.WORK -> lex.one("work")
+                    SavedPlaceKind.PARKED -> carContext.getString(R.string.car_parked)
                     SavedPlaceKind.CUSTOM -> s.name
                 }
                 val icon = when (s.kind) {
                     SavedPlaceKind.HOME -> R.drawable.ic_car_home
                     SavedPlaceKind.WORK -> R.drawable.ic_car_work
-                    SavedPlaceKind.CUSTOM -> R.drawable.ic_car_place
+                    SavedPlaceKind.CUSTOM, SavedPlaceKind.PARKED -> R.drawable.ic_car_place
                 }
                 addItem(
                     Row.Builder().setTitle(title).setImage(CarTemplates.icon(carContext, icon)).apply {

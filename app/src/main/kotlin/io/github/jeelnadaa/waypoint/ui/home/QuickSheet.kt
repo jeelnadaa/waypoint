@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.ui.home
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -45,17 +47,25 @@ import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.data.MapAppearance
 import io.github.jeelnadaa.waypoint.core.data.Settings
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
+import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSegmented
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSheet
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
+import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
+import io.github.jeelnadaa.waypoint.navigation.NavState
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * World, voice and map layers in one tap, while browsing and in the middle of a trip. Guidance never stops: the map,
@@ -69,6 +79,7 @@ fun QuickSheet(state: AppUiState, vm: MainViewModel) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(remember { MutableInteractionSource() }, indication = null) { vm.showQuick(false) }) {
         WpSheet(Modifier.align(Alignment.BottomCenter).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars)) {
+                if (state.nav != null && state.nav.guidance?.arrived != true) ShareArrival(state, state.nav, vm)
                 WpSectionHeader(stringResource(R.string.world))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.themes.forEach { WorldTile(it, it.id == state.theme?.id, state) { vm.selectWorld(it.id, finish = false) } }
@@ -95,6 +106,24 @@ fun QuickSheet(state: AppUiState, vm: MainViewModel) {
             }
         }
     }
+}
+
+/** Tells someone when you arrive, and where you are now, through any app that sends text. */
+@Composable
+private fun ShareArrival(state: AppUiState, nav: NavState, vm: MainViewModel) {
+    val context = LocalContext.current
+    val hereText = stringResource(R.string.share_trip_here)
+    val seconds = nav.guidance?.secondsRemaining ?: nav.route.durationSeconds
+    val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (seconds * 1000).toLong()))
+    val name = nav.remainingStops.lastOrNull()?.name.orEmpty().ifBlank { Wp.lex("destination", 1) }
+    val left = Format.distance(nav.guidance?.distanceRemaining ?: nav.route.distanceMeters, state.settings?.units ?: Units.METRIC)
+    val text = stringResource(R.string.share_trip_text, name, at, left)
+    WpListRow(stringResource(R.string.share_trip), subtitle = stringResource(R.string.share_trip_sub, name, at), leading = { WpIconTile(WpIcons.Share, size = 40.dp) }, onClick = {
+        // Where the phone is at this moment, not when the sheet opened.
+        val here = vm.player.value?.fix?.point?.let { hereText.format("https://maps.google.com/?q=%.5f,%.5f".format(Locale.ROOT, it.lat, it.lon)) }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, listOfNotNull(text, here).joinToString("\n"))
+        context.startActivity(Intent.createChooser(send, null))
+    })
 }
 
 /** One bar in the world's traffic colours, from free to jammed. */

@@ -1,6 +1,11 @@
 package io.github.jeelnadaa.waypoint.ui.search
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,16 +53,21 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
+import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.SharedPlace
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.search.PlaceAhead
 import io.github.jeelnadaa.waypoint.core.search.PlaceCategory
 import io.github.jeelnadaa.waypoint.core.search.SearchResults
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
+import io.github.jeelnadaa.waypoint.ui.MapMode
 import io.github.jeelnadaa.waypoint.ui.Screen
 import io.github.jeelnadaa.waypoint.ui.SearchTarget
 import io.github.jeelnadaa.waypoint.ui.home.PlaceRow
+import io.github.jeelnadaa.waypoint.ui.home.displayName
 import io.github.jeelnadaa.waypoint.ui.icon
 import io.github.jeelnadaa.waypoint.ui.label
 import kotlinx.coroutines.FlowPreview
@@ -75,33 +85,78 @@ fun SearchScreen(
     vm: MainViewModel,
     target: SearchTarget,
     initialQuery: String = "",
+    /** Places of a kind on the way of the trip or plan. */
+    onTheWay: suspend (PlaceCategory) -> List<PlaceAhead>? = vm::placesAhead,
 ) {
     val t = Wp.tokens
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var found by remember { mutableStateOf(SearchResults(emptyList(), complete = true)) }
+    var ahead by remember { mutableStateOf<Map<String, PlaceAhead>>(emptyMap()) }
     val focus = remember { FocusRequester() }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
+    }
     val units = state.settings?.units ?: Units.METRIC
     val near = player?.fix?.point ?: state.visibleArea?.center
 
-    LaunchedEffect(Unit) { if (initialQuery.isBlank()) focus.requestFocus() }
+    // While driving the big buttons matter, not the keyboard.
+    LaunchedEffect(Unit) { if (initialQuery.isBlank() && state.mapMode !is MapMode.Trip) focus.requestFocus() }
     // 150 ms debounce; collectLatest cancels the previous request when the owner keeps typing.
     LaunchedEffect(state.online) {
         snapshotFlow { query }.debounce(150).distinctUntilChanged().collectLatest { q ->
+            ahead = emptyMap()
             if (q.isBlank()) {
                 found = SearchResults(emptyList(), complete = true)
                 return@collectLatest
             }
-            val own = vm.placesRepo.searchLocal(vm.placesRepo.state.first(), q)
+            // A pasted map link, coordinates or a Plus Code.
+            var text = q
+            SharedPlace.parse(q)?.let { shared ->
+                found = SearchResults(emptyList(), complete = false)
+                when (val f = vm.placeFrom(shared)) {
+                    is MainViewModel.Found.At -> {
+                        found = SearchResults(listOf(f.place), complete = true)
+                        return@collectLatest
+                    }
+                    is MainViewModel.Found.Words -> text = f.query
+                    null -> {
+                        found = SearchResults(emptyList(), complete = true)
+                        return@collectLatest
+                    }
+                }
+            }
+            // A stop of a kind ("petrol pump"): what lies on the way, in driving order.
+            if (target == SearchTarget.STOP) PlaceCategory.parse(text)?.takeIf { it.area == null }?.let { asked ->
+                found = SearchResults(emptyList(), complete = false)
+                val way = onTheWay(asked.category).orEmpty()
+                if (way.isNotEmpty()) {
+                    ahead = way.associateBy { it.place.id }
+                    found = SearchResults(way.map { it.place }, complete = true, category = asked.category)
+                    return@collectLatest
+                }
+            }
+            val own = vm.placesRepo.searchLocal(vm.placesRepo.state.first(), text)
             found = SearchResults(own, complete = false)
             // The phone's own places answer first; online results join them a moment later.
-            vm.hybridSearch.search(q, near, onlineAllowed = state.online).collect { r ->
+            vm.hybridSearch.search(text, near, onlineAllowed = state.online).collect { r ->
                 found = r.copy(places = if (r.category != null) r.places else (own + r.places).distinctBy { it.id })
             }
         }
     }
 
     fun pick(place: Place) {
-        if (target == SearchTarget.STOP) vm.addStop(place) else vm.selectPlace(place)
+        if (target == SearchTarget.STOP) vm.addStop(place, onTheWay = place.id in ahead) else vm.selectPlace(place)
+    }
+
+    /** "Fuel station" and enter: all of them on the map, like the row in the list. */
+    fun showAll() {
+        if (target != SearchTarget.DESTINATION) return
+        val c = found.category
+        when {
+            c != null -> vm.showCategory(c, found.area)
+            found.places.size > 1 -> vm.showResults(query, found.places)
+            found.places.size == 1 -> pick(found.places.first())
+        }
     }
 
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().imePadding()) {
@@ -113,7 +168,15 @@ fun SearchScreen(
                 placeholder = if (target == SearchTarget.STOP) stringResource(R.string.add_stop, Wp.lex("stop", 1)) else Wp.lex("search_hint"),
                 focusRequester = focus,
                 modifier = Modifier.weight(1f),
+                onSearch = ::showAll,
             )
+            if (query.isEmpty()) WpIconButton(WpIcons.Mic, stringResource(R.string.speak_to_search), {
+                try {
+                    speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+                } catch (_: ActivityNotFoundException) {
+                    focus.requestFocus() // no speech service on this phone: the keyboard has its own microphone
+                }
+            }, size = 52.dp)
         }
         LazyColumn(Modifier.weight(1f)) {
             if (query.isBlank()) {
@@ -127,9 +190,9 @@ fun SearchScreen(
                     item { WpSectionHeader(Wp.lex("saved_places")) }
                     items(saved, key = { "s" + it.id }) { s ->
                         WpListRow(
-                            title = s.name, subtitle = s.address,
+                            title = displayName(s), subtitle = s.address,
                             leading = { WpIconTile(io.github.jeelnadaa.waypoint.ui.home.iconFor(s.kind), size = 40.dp) },
-                            onClick = { pick(Place("saved:${s.id}", s.name, s.point, s.address)) },
+                            onClick = { if (target == SearchTarget.DESTINATION) vm.selectSaved(s) else pick(Place("saved:${s.id}", s.name, s.point, s.address)) },
                         )
                     }
                 }
@@ -142,7 +205,7 @@ fun SearchScreen(
             } else {
                 // Without the region's places a home area or a chowk is often not found: say what would find it.
                 item { PlacesOffer(state, near, vm) }
-                if (found.onlineFailed || !state.online) item {
+                if (ahead.isEmpty() && (found.onlineFailed || !state.online)) item {
                     Text(
                         stringResource(if (state.searchAreas.installed.isNotEmpty()) R.string.search_offline_index_hint else R.string.search_offline_hint),
                         style = WpType.small, color = t.accent, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -155,10 +218,15 @@ fun SearchScreen(
                     WpListRow(
                         title = stringResource(R.string.show_on_map),
                         leading = { WpIconTile(WpIcons.Map, size = 40.dp) },
-                        onClick = { found.category?.let(vm::showCategory) ?: vm.showResults(query, found.places) },
+                        onClick = ::showAll,
                     )
                 }
-                items(found.places, key = { it.id }) { p -> PlaceRow(p, near, units) { pick(p) } }
+                if (ahead.isNotEmpty()) item { WpSectionHeader(stringResource(R.string.on_your_way)) }
+                items(found.places, key = { it.id }) { p ->
+                    val a = ahead[p.id]
+                    val note = a?.let { stringResource(if (it.off < 60) R.string.ahead_on else R.string.ahead_off, Format.distance(it.ahead, units), Format.distance(it.off, units)) }
+                    PlaceRow(p, near.takeIf { a == null }, units, note = note) { pick(p) }
+                }
             }
         }
         Text(stringResource(R.string.search_attribution), style = WpType.small, color = t.onSurfaceDim, modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(20.dp))
@@ -169,8 +237,9 @@ fun SearchScreen(
 @Composable
 private fun CategoryGrid(onPick: (PlaceCategory, String) -> Unit) {
     val t = Wp.tokens
+    var all by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PlaceCategory.entries.chunked(4).forEach { row ->
+        PlaceCategory.entries.take(if (all) PlaceCategory.entries.size else 12).chunked(4).forEach { row ->
             Row {
                 row.forEach { c ->
                     val label = stringResource(c.label())
@@ -185,6 +254,7 @@ private fun CategoryGrid(onPick: (PlaceCategory, String) -> Unit) {
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        if (!all) WpListRow(stringResource(R.string.more_kinds), leading = { Icon(WpIcons.Plus, null, tint = t.accent) }, onClick = { all = true })
     }
 }
 

@@ -62,7 +62,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
         }
     }
     val results = remember(state.mapMode) {
-        (state.mapMode as? MapMode.Results ?: (state.mapMode as? MapMode.PlaceSelected)?.from)?.places.orEmpty().map { it.toMapPlace() }
+        (state.mapMode as? MapMode.Results ?: (state.mapMode as? MapMode.PlaceSelected)?.from)?.shown().orEmpty().map { it.toMapPlace() }
     }
     val turnArrow = remember(trip, nav?.route, nav?.guidance) { if (trip && nav != null) RouteLines.turnArrow(nav.route, nav.guidance) else emptyList() }
     Box(Modifier.fillMaxSize()) {

@@ -2,6 +2,10 @@ package io.github.jeelnadaa.waypoint.core.model
 
 /** The shortest way round the stops between a fixed start and a fixed end, measured in a straight line. */
 object StopOrder {
+    /** Where in [points] (start … end) a new stop [p] costs the least extra way: an index between the two ends. */
+    fun insertAt(points: List<GeoPoint>, p: GeoPoint): Int =
+        (1..points.lastIndex).minByOrNull { i -> Geo.distance(points[i - 1], p) + Geo.distance(p, points[i]) - Geo.distance(points[i - 1], points[i]) } ?: points.size
+
     /** Indices of [points] in the best order; the first and the last stay where they are. Exact for the at most 8 stops of a trip. */
     fun best(points: List<GeoPoint>): List<Int> {
         if (points.size < 4) return points.indices.toList()

@@ -65,6 +65,8 @@ class PlacesRepository(private val store: DataStore<PlacesState>, private val cl
 
     suspend fun delete(id: String) = store.updateData { s -> s.copy(saved = s.saved.filterNot { it.id == id }) }
 
+    suspend fun deleteKind(kind: SavedPlaceKind) = store.updateData { s -> if (s.saved.any { it.kind == kind }) s.copy(saved = s.saved.filterNot { it.kind == kind }) else s }
+
     suspend fun addRecent(place: Place) = store.updateData { s ->
         s.copy(recents = (listOf(place) + s.recents.filterNot { it.id == place.id }).take(MAX_RECENTS))
     }

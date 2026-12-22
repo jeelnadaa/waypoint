@@ -506,6 +506,8 @@ class ScreensTest {
         compose.onNodeWithContentDescription("World, voice and map").performClick()
         waitFor { vm.state.value.quickOpen }
         compose.onNodeWithText("Live traffic").assertExists()
+        compose.onNodeWithText("Share arrival time").assertIsDisplayed()
+        compose.onNodeWithText("Saloon at ", substring = true).assertIsDisplayed()
         compose.onRoot().captureRoboImage("src/test/screenshots/quick_trip_tactical.png")
         compose.onNodeWithText("Frontier").performClick()
         waitFor { vm.state.value.theme?.id == "frontier" }
@@ -584,6 +586,99 @@ class ScreensTest {
         assertThat((vm.state.value.mapMode as MapMode.PlaceSelected).place.id).isEqualTo("b")
         vm.back()
         assertThat((vm.state.value.mapMode as MapMode.Results).places).hasSize(2)
+    }
+
+    private val pumps = listOf(
+        Place("a", "Indian Oil", GeoPoint(28.632, 77.221), "Janpath", "Fuel", "fuel", osm = 11),
+        Place("b", "Bharat Petroleum", GeoPoint(28.64, 77.23), "Barakhamba Road", "Fuel", "fuel", osm = 21),
+        Place("c", "HP Petrol Pump", GeoPoint(28.65, 77.24), "Ring Road", "Fuel", "fuel"),
+    )
+
+    @Test fun resultsSayWhatIsOpenAndGiveDirectionsInOneTap() {
+        val vm = viewModel("street")
+        val always = io.github.jeelnadaa.waypoint.core.search.OpeningHours.parse("24/7")!!
+        val never = io.github.jeelnadaa.waypoint.core.search.OpeningHours.parse("Mo-Su off")
+        val mode = MapMode.Results(
+            category = io.github.jeelnadaa.waypoint.core.search.PlaceCategory.FUEL, near = GeoPoint(28.63, 77.22), places = pumps,
+            area = Place("x", "Connaught Place", GeoPoint(28.63, 77.22)), hours = mapOf("a" to always) + (never?.let { mapOf("b" to it) } ?: emptyMap()),
+        )
+        assertThat(mode.shown()).hasSize(3)
+        assertThat(mode.copy(openOnly = true).shown().map { it.id }).containsExactly("a") // unknown is never called open
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.ResultsOverlay(it, null, mode, vm) }
+        compose.onNodeWithText("Open 24 hours · Fuel · Janpath").assertIsDisplayed()
+        compose.onNodeWithText("Open now").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/results_open_street.png")
+        compose.onNodeWithContentDescription("Directions to Indian Oil").performClick()
+        assertThat((vm.state.value.mapMode as MapMode.Planning).destination!!.id).isEqualTo("a")
+    }
+
+    @Test fun aStopOfAKindIsLookedForOnTheWay() {
+        val vm = viewModel("tactical")
+        val trip = startTrip(vm)
+        val way = listOf(
+            io.github.jeelnadaa.waypoint.core.search.PlaceAhead(pumps[1], 2_400.0, 20.0),
+            io.github.jeelnadaa.waypoint.core.search.PlaceAhead(pumps[0], 7_100.0, 350.0),
+        )
+        show(vm) { SearchScreen(it.copy(mapMode = trip), null, vm, SearchTarget.STOP, "fuel station", onTheWay = { way }) }
+        compose.waitUntil(5_000) { ShadowLooper.idleMainLooper(); compose.onAllNodes(androidx.compose.ui.test.hasText("Bharat Petroleum")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("ON YOUR WAY").assertIsDisplayed()
+        compose.onNodeWithText("in 2.4 km · on the route", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("in 7.1 km · 350 m off the route", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/search_on_the_way_tactical.png")
+        vm.endTrip()
+    }
+
+    @Test fun sharedTextOpensThePlaceOrASearch() {
+        val vm = viewModel("tactical")
+        vm.openShared("India Gate\nhttps://maps.google.com/?q=28.6129,77.2295")
+        waitFor { vm.state.value.mapMode is MapMode.PlaceSelected }
+        (vm.state.value.mapMode as MapMode.PlaceSelected).place.let {
+            assertThat(it.name).isEqualTo("India Gate")
+            assertThat(it.point).isEqualTo(GeoPoint(28.6129, 77.2295))
+        }
+        vm.openShared("28.5355, 77.3910")
+        waitFor { (vm.state.value.mapMode as? MapMode.PlaceSelected)?.place?.name == "Shared location" }
+        vm.handleGeoIntent("https://maps.google.com/?q=India+Gate")
+        waitFor { vm.state.value.screen == Screen.Search(SearchTarget.DESTINATION, "India Gate") }
+        vm.openShared("https://example.com/hello")
+        waitFor { vm.state.value.message == "No place found in that link." }
+    }
+
+    @Test fun theCarIsRememberedAfterADriveAndForgottenWhenItLeaves() {
+        val vm = viewModel("tactical")
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        startTrip(vm)
+        vm.endTrip() // given up on the way: the car is still moving
+        assertThat(vm.state.value.saved.none { it.kind == SavedPlaceKind.PARKED }).isTrue()
+        startTrip(vm)
+        val end = app.graph.navigation.state.value!!.route.points.last()
+        app.graph.navigation.onFix(io.github.jeelnadaa.waypoint.core.location.LocationFix(end, 5f, 270.0, 3.0, 0.0, 60_000))
+        waitFor { vm.state.value.nav?.guidance?.arrived == true }
+        vm.endTrip()
+        waitFor { vm.state.value.saved.any { it.kind == SavedPlaceKind.PARKED } }
+        val car = vm.state.value.saved.first()
+        assertThat(car.point).isEqualTo(end)
+        vm.selectSaved(car)
+        val place = (vm.state.value.mapMode as MapMode.PlaceSelected).place
+        assertThat(place.name).isEqualTo("Parked car")
+        vm.planTo(place)
+        assertThat((vm.state.value.mapMode as MapMode.Planning).mode).isEqualTo(io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK)
+        show(vm) { SavedPlacesScreen(it, vm) }
+        compose.onNodeWithText("Parked car").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/saved_parked_tactical.png")
+        kotlinx.coroutines.runBlocking { app.graph.places.deleteKind(SavedPlaceKind.PARKED) }
+        waitFor { vm.state.value.saved.isEmpty() }
+    }
+
+    @Test fun moreKindsOfPlacesUnfoldOnRequest() {
+        val vm = viewModel("street")
+        show(vm) { SearchScreen(it, null, vm, SearchTarget.DESTINATION) }
+        compose.onNodeWithText("Temples").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Speak to search").assertIsDisplayed()
+        compose.onNodeWithText("More kinds of places").performClick()
+        compose.onNodeWithText("Temples").assertExists()
+        compose.onNodeWithText("Post offices").assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/search_kinds_street.png")
     }
 
     @Test fun plannerOffersTheBestOrderOnlyWhenItHelps() {

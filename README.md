@@ -14,7 +14,10 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 
 **Search**
 - Download a region (India) and every shop, street and locality is searchable instantly, also offline, in English or Hindi. Online search adds the rest of the world.
-- Search by kind ("petrol pump", "medical store") or tap a category; results appear as pins with "Search this area".
+- Search by kind the way you say it ("fuel station near me", "atm in Palasia", "puncture shop") or tap a category. Results appear as pins and a list with distance, open or closed, and one-tap directions; filter by "Open now".
+- Add a stop by kind and see only what lies ahead on your route, in driving order.
+- Share a place from WhatsApp or Google Maps to Waypoint, or paste a map link, coordinates or a Plus Code. To open map links directly, allow them under Android's app info → Open by default.
+- Speak instead of typing. Your parked car is remembered after a drive.
 
 **Navigation**
 - Driving, walking and cycling, up to 8 stops (drag to reorder), avoid tolls, highways or ferries.

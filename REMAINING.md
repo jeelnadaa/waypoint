@@ -12,6 +12,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] The seven new voices, through the phone and the car speakers
    - [ ] India search and routing in airplane mode
    - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first)
+   - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
 4. **Optional: Oracle instance access.** Only useful for an online routing server of our own.

@@ -15,6 +15,14 @@ class StopOrderTest {
         assertThat(StopOrder.best(listOf(p(0.0), p(9.0), p(1.0)))).containsExactly(0, 1, 2).inOrder()
     }
 
+    @Test fun aNewStopGoesWhereItCostsTheLeast() {
+        val way = listOf(p(0.0), p(4.0), p(8.0))
+        assertThat(StopOrder.insertAt(way, p(2.0))).isEqualTo(1)
+        assertThat(StopOrder.insertAt(way, p(6.0))).isEqualTo(2)
+        assertThat(StopOrder.insertAt(way, p(12.0))).isEqualTo(2) // never after the destination
+        assertThat(StopOrder.insertAt(way, p(-3.0))).isEqualTo(1) // never before the start
+    }
+
     @Test fun eightStopsAreQuick() {
         val points = listOf(p(0.0)) + listOf(5, 2, 8, 1, 7, 3, 6, 4).map { p(it.toDouble()) } + p(9.0)
         val start = System.nanoTime()

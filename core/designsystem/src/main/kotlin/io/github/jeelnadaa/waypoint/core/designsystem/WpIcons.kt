@@ -72,6 +72,13 @@ object WpIcons {
     val RoundaboutLeftHand by lazy { icon("roundabout-left-hand", "M12 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM12 16v6M6 10H2M4 7.5L1.5 10 4 12.5") }
     val Ferry by lazy { icon("ferry", "M4 16l1.5-5h13L20 16M8 11V6h8v5M3 20c2 0 2.5-1.5 4.5-1.5S10 20 12 20s2.5-1.5 4.5-1.5S19 20 21 20") }
     val Phone by lazy { icon("phone", "M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2") }
+    val Mic by lazy { icon("mic", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6") }
+    val Temple by lazy { icon("temple", "M12 2v3M12 5l6 7H6zM5 12h14v3H5zM7 15v6M17 15v6M3 21h18M10 21v-4h4v4") }
+    val Shield by lazy { icon("shield", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4") }
+    val Dumbbell by lazy { icon("dumbbell", "M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10") }
+    val Scissors by lazy { icon("scissors", "M6 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM6 15a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 8l12 10M8 16L20 6") }
+    val Film by lazy { icon("film", "M3 5h18v14H3zM8 5v14M16 5v14M3 10h5M3 14h5M16 10h5M16 14h5") }
+    val Mail by lazy { icon("mail", "M3 6h18v12H3zM3 7l9 7 9-7") }
     val Moon by lazy { icon("moon", "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z") }
     val Sun by lazy { icon("sun", "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4") }
     val Photo by lazy { icon("photo", "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4") }

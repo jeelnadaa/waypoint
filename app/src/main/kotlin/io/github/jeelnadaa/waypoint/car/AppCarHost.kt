@@ -80,6 +80,15 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         val local = graph.places.searchLocal(graph.places.state.first(), query)
         // The driver gets what is there after five seconds, even when the network is slow.
         var found = emptyList<Place>()
+        // On a trip "petrol pump" means the ones ahead, not the one just passed.
+        val nav = graph.navigation.state.value
+        val asked = io.github.jeelnadaa.waypoint.core.search.PlaceCategory.parse(query)?.takeIf { it.area == null }
+        if (nav != null && asked != null && nav.route.points.size >= 2) {
+            withTimeoutOrNull(5_000) {
+                found = graph.hybridSearch.along(asked.category, io.github.jeelnadaa.waypoint.core.model.RoadLine(nav.route.points), nav.guidance?.progress?.distanceAlong ?: 0.0, onlineAllowed = true).map { it.place }
+            }
+            if (found.isNotEmpty()) return found
+        }
         withTimeoutOrNull(5_000) { graph.hybridSearch.search(query, near, onlineAllowed = true).collect { found = it.places } }
         return (local + found).distinctBy { it.id }
     }

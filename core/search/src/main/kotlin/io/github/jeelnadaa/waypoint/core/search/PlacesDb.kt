@@ -117,6 +117,42 @@ class PlacesDb(file: File) : AutoCloseable {
         return hits.sortedBy { Geo.distance(near, it.place.point) - it.rank * 6 }.take(limit)
     }
 
+    /** Places with one of these [badges] within about a kilometre of [path] (points a few hundred metres apart at most). */
+    fun along(badges: Set<String>, path: List<GeoPoint>): List<RankedPlace> {
+        val numbers = badges.map { icons.indexOf(it) }.filter { it >= 0 }
+        if (numbers.isEmpty() || path.isEmpty()) return emptyList()
+        val zoom = 15 // tiles of about 1 km
+        val shift = 2 * (ID_ZOOM - zoom) + SEQ_BITS
+        val keys = path.flatMapTo(HashSet()) { p ->
+            val x = column(p.lon, zoom)
+            val y = row(p.lat, zoom)
+            (-1..1).flatMap { dy -> (-1..1).map { dx -> interleave(x + dx, y + dy, zoom) } }
+        }
+        return db.prepare("select $COLUMNS from place p $JOINS where p.id between ? and ? and p.icon in (${numbers.joinToString(",")})").use { s ->
+            buildList {
+                for (k in keys.sorted()) {
+                    s.reset()
+                    s.bindLong(1, k shl shift)
+                    s.bindLong(2, ((k + 1) shl shift) - 1)
+                    while (s.step()) add(read(s))
+                }
+            }
+        }
+    }
+
+    /** The area, town or village called [name], the likeliest first. */
+    fun area(name: String, near: GeoPoint?): RankedPlace? {
+        val asked = words(name)
+        if (asked.isEmpty()) return null
+        return search(name, near, 12).firstOrNull { p ->
+            p.place.icon in AREAS && p.place.icon != "road" && run {
+                val n = normalize(p.place.name)
+                Spelling.key(n) == Spelling.key(asked.joinToString(" ")) || normalize(name).startsWith("$n ") ||
+                    (Spelling.likeness(asked, n) > 0.8 && Spelling.likeness(words(n), asked.joinToString(" ")) > 0.8)
+            }
+        }
+    }
+
     /** What the map draws in [box] on top of the base map's own places, most important first. */
     fun inView(box: GeoBox, zoom: Double): List<RankedPlace> {
         if (zoom < MAP_ZOOM) return emptyList()

@@ -72,6 +72,9 @@ class NavigationSession(
     private var lastAltRefreshMs = Long.MIN_VALUE / 2
     private var lastFix: LocationFix? = null
 
+    /** The last position guidance saw. */
+    val lastPoint: io.github.jeelnadaa.waypoint.core.model.GeoPoint? get() = lastFix?.point
+
     val active: Boolean get() = _state.value != null
 
     fun start(
