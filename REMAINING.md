@@ -7,6 +7,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 1. **TomTom key** (free, no card): create one at <https://developer.tomtom.com>, paste it in Settings → Traffic and satellite key. Until then there is no live traffic and no satellite view.
 2. **Download on Wi-Fi:** Settings → Offline maps → Places (India) and Offline routing (India).
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
+   - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
    - [ ] The seven new voices, through the phone and the car speakers
    - [ ] India search and routing in airplane mode

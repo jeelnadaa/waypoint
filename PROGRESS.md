@@ -20,6 +20,10 @@ Keep this file current at the end of every task (see AGENTS.md §2).
   - **Car:** clockwise roundabouts with exit numbers, places on the car map, traffic delay per route.
   - **Offline maps, bug found by reading the engine's rules:** the map engine's downloader reads styles only over HTTPS, and tile addresses changed weekly, so downloads could hang or be orphaned. Now a hosted recipe and a fixed tile address.
   - **CI:** the unit tests of the plain Kotlin modules (navigation, search, model) had never run in CI; now they do. The emulator has internet through a proxy, draws every world and drives the real app; screenshots are kept.
+- 2026-12-22 — **Random rerouting and the snapping arrow** (owner report from driving):
+  - Rerouting: the off-route timer was never reset between 25 and 40 m from the line, so two GPS spikes seconds apart counted as "off for 5 s"; drift while standing and walking around after arrival also rerouted. New rules in SPEC.md §7.1, impossible fixes are filtered.
+  - Arrow: it slid to each fix in 0.9 s and waited for the next. Now it moves at driving speed along the route, camera and line with it (SPEC.md §4.1). GPS direction reached the arrow seconds late; fixed.
+  - Tests replay drives with noise, spikes, a service lane, a car park, a tunnel and corners. **Not yet checked on a real drive.**
 @@RESULT@@
 - 2026-12-22 — **Full-repo audit & parity fixes** (`feat/remaining-features-and-fixes`, pushed to GitHub):
   - **Disjoint POI layers + layer-ID regression guard** (`tools/themegen/generate.py`, all 21 `style*.json`, `TrafficConfig.TAPPABLE_LAYERS`, `WaypointMap`, `ThemePacksTest`): made `poi-shop`/`poi-shop-dot` (`rank > 25` shop/service classes) and `poi-minor` (excludes those classes) strictly disjoint so shops never render duplicate overlapping labels; moved `TAPPABLE_LAYERS` into `TrafficConfig` and added a test asserting every ID exists in every generated style.
