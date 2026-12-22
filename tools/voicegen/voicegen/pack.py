@@ -13,6 +13,12 @@ ASSETS = script.ROOT / "app" / "src" / "main" / "assets" / "voices"
 PACKS = script.ROOT / "packs" / "voices"
 
 
+def _pieces(line) -> list[tuple[str, str]]:
+    """What has to be recorded for a line: (words, style). Distances have no style, so every line shares them."""
+    parts = line.parts or (line.text,)
+    return [(text, "" if len(parts) > 1 and i == 0 else line.style) for i, text in enumerate(parts)]
+
+
 def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: pathlib.Path | None = None,
           units: str = "both", use_asr: bool = True, log=None, only: set[str] | None = None,
           batch_size: int = 1, adapter=None, checker=None, stats_out: dict | None = None) -> dict:
@@ -55,46 +61,56 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
         if not only or line.key in only:
             targets.append(line)
 
-    best_map: dict[str, tuple[adapters.Audio, qa.TakeReport]] = {}
-    pending = list(targets)
+    # Every recording is checked by itself and only the bad ones are made again; then lines are put together from them.
+    best: dict[tuple[str, str], tuple[adapters.Audio, qa.TakeReport]] = {}
+    pending = list(dict.fromkeys(piece for line in targets for piece in _pieces(line)))
+    wanted = len(pending)
     synth_seconds = 0.0
     for seed in range(takes):
         if not pending:
             break
         # Bucket by text length so short alerts aren't padded to long sentences in GPU batches.
-        ordered = sorted(pending, key=lambda l: len(l.text)) if batch_size > 1 else pending
-        next_pending = []
+        ordered = sorted(pending, key=lambda p: len(p[0])) if batch_size > 1 else pending
+        again = []
         step = max(1, batch_size)
         for i in range(0, len(ordered), step):
             chunk = ordered[i:i + step]
             t0 = time.time()
-            audios = adapter.synthesize_batch([(l.text, l.style) for l in chunk], voice, character.get("speed", 1.0), seed)
+            audios = adapter.synthesize_batch(chunk, voice, character.get("speed", 1.0), seed)
             synth_seconds += time.time() - t0
-            for line, raw in zip(chunk, audios):
-                audio = qa.normalize(qa.trim_silence(raw))
-                report = checker.check(line.text, audio)
-                prev = best_map.get(line.key)
+            for piece, raw in zip(chunk, audios):
+                audio = qa.normalize(qa.pace(qa.trim_silence(raw), float(character.get("tempo", 1.0))))
+                report = checker.check(piece[0], audio)
+                prev = best.get(piece)
                 if prev is None or (report.ok, report.score) > (prev[1].ok, prev[1].score):
-                    best_map[line.key] = (audio, report)
+                    best[piece] = (audio, report)
                 if not (report.ok and (report.transcript is not None or not use_asr)):
-                    next_pending.append(line)
-            done_now = len(targets) - len(next_pending) - (len(ordered) - min(i + step, len(ordered)))
-            if batch_size > 1 or (i + step) % 25 < step:
-                log(f"  [{character['id']}] take {seed + 1}/{takes}: {min(i + step, len(ordered))}/{len(ordered)} ({done_now}/{len(targets)} verified)")
-        pending = next_pending
+                    again.append(piece)
+        log(f"  [{character['id']}] take {seed + 1}/{takes}: {wanted - len(again)}/{wanted} recordings verified")
+        pending = again
+
+    best_map: dict[str, tuple[adapters.Audio, qa.TakeReport]] = {}
+    for line in targets:
+        takes_of = [best[piece] for piece in _pieces(line)]
+        audio = takes_of[0][0] if len(takes_of) == 1 else qa.normalize(qa.join([a for a, _ in takes_of]))
+        problems = [p for _, r in takes_of for p in r.problems]
+        if len(takes_of) > 1 and len(audio.samples) / audio.rate > checker.max_seconds:
+            problems.append(f"too long ({len(audio.samples) / audio.rate:.1f}s)")
+        best_map[line.key] = (audio, qa.TakeReport(not problems, min(r.score for _, r in takes_of), problems))
 
     rejected = 0
     rejected_lines = []
     total_audio_s = 0.0
     for line in targets:
-        best, best_report = best_map[line.key]
-        total_audio_s += len(best.samples) / best.rate
+        clip, best_report = best_map[line.key]
+        total_audio_s += len(clip.samples) / clip.rate
         if not best_report.ok:
             rejected += 1
             reason = f"{line.event}/{line.slot}#{line.variant}: {'; '.join(best_report.problems)}"
             rejected_lines.append(reason)
             log(f"  ! {reason} (kept best take)")
-        qa.encode_ogg(best, str(out / line.file), qa.THEME_FX.get(character.get("fx", ""), ""))
+        fx = character.get("fx", "")
+        qa.encode_ogg(qa.dress(clip, fx), str(out / line.file), qa.THEME_FX[fx])
 
     manifest = {
         "schema": 1,
@@ -116,7 +132,11 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
     )
     (out / "SOURCE.md").write_text(
         f"# {character['name']}\n\n"
-        + (f"Character voice performed by the ElevenLabs stock voice \"{voice.split('|')[1]}\" (`{adapters.ElevenLabsAdapter.MODEL}`), "
+        + (f"Original character voice, made up from a written description with ElevenLabs Voice Design and performed by "
+           f"`{getattr(adapter, 'MODEL', '')}` on the owner's paid plan. No recording of anyone was used: it is not cloned from any real person.\n\n"
+           f"Description: \"{character.get('design_prompt', '')}\"\n\n"
+           if adapter_name == "elevenlabs" and voice.endswith("|designed") else
+           f"Character voice performed by the ElevenLabs stock voice \"{voice.split('|')[1]}\" (`{getattr(adapter, 'MODEL', '')}`), "
            f"generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.\n\n"
            if adapter_name == "elevenlabs" else
            f"Original character voice. Generated with the `{adapter_name}` model "

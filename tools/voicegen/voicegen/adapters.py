@@ -226,8 +226,8 @@ class Qwen3CustomVoiceAdapter(Adapter):
 
 
 class ElevenLabsAdapter(Adapter):
-    """ElevenLabs API (paid: spends the owner's credits). Voices are ElevenLabs stock voices licensed for use, never
-    clones. The key comes from ELEVENLABS_API_KEY and is never written anywhere. Every answer is cached in
+    """ElevenLabs API (paid: spends the owner's credits). Voices are ElevenLabs stock voices licensed for use, or
+    made up from a written description with Voice Design ("...|designed"); never clones. The key comes from ELEVENLABS_API_KEY and is never written anywhere. Every answer is cached in
     tools/voicegen/cache, so re-running a build costs nothing for lines that have not changed.
 
     `voice` is "<voice_id>|<stock voice name>|<delivery>", where delivery is an audio tag such as "gruff, dry"."""
@@ -243,6 +243,7 @@ class ElevenLabsAdapter(Adapter):
         self.cache.mkdir(parents=True, exist_ok=True)
         self.credits = 0
         self.budget = int(os.environ.get("ELEVENLABS_MAX_CREDITS", "6000"))
+        self.MODEL = os.environ.get("ELEVENLABS_MODEL", self.MODEL)  # eleven_v4_turbo costs half
 
     def synthesize(self, text, voice, style="", speed=1.0, seed=0):
         import hashlib

@@ -1,86 +1,81 @@
 id: netrunner
 name: Netrunner
 theme: neon
-description: Neon Grid · calm, slightly glitchy AI
-personality: Cool, synthetic calm with razor-sharp precision and faint digital poise. Never flustered; treats traffic like network latency.
-fx: radio
-speed: 1.04
+description: "Neon Grid · an AI that has seen every camera in the city"
+personality: "A female artificial intelligence from a cyberpunk future. Cool, smooth, low female voice, hypnotic and detached, perfectly even synthetic delivery, breathy and close to the microphone, almost whispering, faint sarcasm. Neutral accent, very clear words."
+fx: synth
+speed: 1.05
 voices:
-  elevenlabs: "pFZP5JQG7iQjIQuC4Bku|Lily|cool, precise"
-  kokoro: af_heart
-  qwen3: voices/reference/netrunner_qwen3.wav
-  qwen3_custom: "serena|A cool, sleek, slightly detached female AI navigator with silky clarity, calm futuristic precision, and crisp articulation."
-design_prompt: "A cool, sleek, slightly detached female AI navigator voice with silky mid-range clarity, calm futuristic precision, minimal emotion, crisp articulation, and effortless poise."
-design_sample: "Grid link active. Optimal path compiled. Stay on the vector and keep your focus."
+  elevenlabs: "RJ1C1dRvkWEot79pJ0Zx|Waypoint Netrunner|cool, detached, intimate|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A female artificial intelligence from a cyberpunk future. Cool, smooth, low female voice, hypnotic and detached, perfectly even synthetic delivery, breathy and close to the microphone, almost whispering, faint sarcasm. Neutral accent, very clear words."
+design_sample: "Link established. Two hundred metres, turn left. I have already seen every camera on this street. You are exceeding the limit. They will notice. Connection established. Try not to leave a trace."
 licenses:
-  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
-  kokoro: Apache-2.0 (Kokoro-82M)
-  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
-  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-distance_words:
-  100m: one hundred metres
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
 lines:
   depart:
     style: calm
-    now: ["{lex:start_navigation}. Signal locked.", "Vector compiled. {lex:start_navigation}."]
+    now: ["{lex:start_navigation}. I'm in.", "Link stable. {lex:start_navigation}."]
   continue:
-    at: ["Hold vector for {dist}."]
+    at: ["{Dist}. | Hold this vector."]
   turn_left:
-    style: calm
-    at: ["{Dist}. Turn left.", "Left turn in {dist}."]
-    now: ["Turn left now.", "Left, now."]
-  turn_right:
-    style: calm
-    at: ["{Dist}. Turn right.", "Right turn in {dist}."]
-    now: ["Turn right now.", "Right, now."]
+    style: firm
+    at: ["{Dist}. | Turn left.", "{Dist}. | Next turn, left."]
+    now: ["Turn left, now.", "Left. Now."]
   slight_left:
-    at: ["{Dist}. Angle left."]
-    now: ["Angle left."]
-  slight_right:
-    at: ["{Dist}. Angle right."]
-    now: ["Angle right."]
+    at: ["{Dist}. | Drift left."]
+    now: ["Drift left."]
   sharp_left:
-    at: ["{Dist}. Sharp left."]
-    now: ["Hard left now."]
-  sharp_right:
-    at: ["{Dist}. Sharp right."]
-    now: ["Hard right now."]
-  uturn:
-    at: ["{Dist}. Make a U-turn."]
-    now: ["U-turn now."]
+    style: firm
+    at: ["{Dist}. | Sharp left. Don't clip the corner."]
+    now: ["Hard left, now."]
   keep_left:
-    at: ["{Dist}. Hold left lane."]
-    now: ["Hold left."]
-  keep_right:
-    at: ["{Dist}. Hold right lane."]
-    now: ["Hold right."]
+    at: ["{Dist}. | Stay in the left lane."]
+    now: ["Stay in the left lane."]
   exit_left:
-    at: ["{Dist}. Exit on the left."]
-    now: ["Exit left now."]
+    at: ["{Dist}. | Take the exit on the left."]
+    now: ["Take the exit on the left."]
+  turn_right:
+    style: firm
+    at: ["{Dist}. | Turn right.", "{Dist}. | Next turn, right."]
+    now: ["Turn right, now.", "Right. Now."]
+  slight_right:
+    at: ["{Dist}. | Drift right."]
+    now: ["Drift right."]
+  sharp_right:
+    style: firm
+    at: ["{Dist}. | Sharp right. Don't clip the corner."]
+    now: ["Hard right, now."]
+  keep_right:
+    at: ["{Dist}. | Stay in the right lane."]
+    now: ["Stay in the right lane."]
   exit_right:
-    at: ["{Dist}. Exit on the right."]
-    now: ["Exit right now."]
+    at: ["{Dist}. | Take the exit on the right."]
+    now: ["Take the exit on the right."]
+  uturn:
+    at: ["{Dist}. | Make a U-turn."]
+    now: ["Make a U-turn."]
   merge:
-    now: ["Merge into stream."]
+    now: ["Merge into the stream."]
   roundabout:
-    at: ["{Dist}. Roundabout ahead."]
+    at: ["{Dist}. | Roundabout. A loop in the code."]
     now: ["Enter the roundabout."]
   roundabout_exit:
     exits: ["Take the {nth} exit."]
   arrive_soon:
-    now: ["{lex:destination} within three hundred metres."]
+    now: ["{lex:destination} is almost in range."]
   arrive:
     style: calm
-    now: ["{lex:arrived}. Session complete.", "{lex:arrived}. Standing by."]
+    now: ["{lex:arrived}. Try not to leave a trace.", "{lex:arrived}. Going dark."]
   arrive_stop:
-    now: ["{lex:stop} synced. Ready when you are."]
+    now: ["{lex:stop} synced. I'll wait."]
   reroute:
-    now: ["Signal drift. {lex:rerouting}.", "Path severed. {lex:rerouting}."]
+    now: ["You ignored me. {lex:rerouting}.", "Path lost. {lex:rerouting}."]
   back_on_route:
-    now: ["Link restored."]
+    now: ["Signal restored."]
   speeding:
     style: firm
-    now: ["Velocity above threshold. Reduce speed.", "Over limit. Decelerate."]
+    now: ["You're exceeding the limit. They'll notice.", "Slow down. Too many cameras."]
   chatter:
     style: calm
-    now: ["Zero interference. Cruising.", "Grid clear ahead."]
+    now: ["No traces. No traffic. Beautiful.", "The city's asleep. We're not."]

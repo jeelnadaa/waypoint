@@ -41,7 +41,7 @@ def normalize(a: Audio, target_lufs: float = TARGET_LUFS) -> Audio:
         meter = pyln.Meter(a.rate)
         loud = meter.integrated_loudness(x) if len(x) > a.rate * 0.4 else None
         if loud is not None and np.isfinite(loud):
-            x = pyln.normalize.loudness(x, loud, target_lufs)
+            x = x * 10 ** ((target_lufs - loud) / 20)  # peaks are held below
     except ImportError:
         rms = np.sqrt(np.mean(x ** 2)) or 1e-9
         x = x * (10 ** ((target_lufs + 3) / 20) / rms)
@@ -60,7 +60,7 @@ _SPELLING = {"metres": "meters", "metre": "meter", "kilometres": "kilometers", "
              # Homophones Whisper cannot tell apart from the audio: the take said the right thing.
              "bare": "bear", "of": "off", "rite": "right", "write": "right", "root": "route", "rout": "route"}
 # Compounds Whisper splits into two words.
-_JOINS = {"round about": "roundabout", "u turn": "uturn", "you turn": "uturn", "way point": "waypoint",
+_JOINS = {"round about": "roundabout", "u turn": "uturn", "turn around": "turnaround", "you turn": "uturn", "way point": "waypoint",
           "re tasking": "retasking", "spin in": "spinnin"}
 
 
@@ -111,7 +111,7 @@ def word_error_rate(ref: str, hyp: str) -> float:
 class Checker:
     """Rejects takes that are clipped, too long, too short or (with Whisper installed) say the wrong words."""
 
-    def __init__(self, use_asr: bool = True, max_seconds: float = 4.5):
+    def __init__(self, use_asr: bool = True, max_seconds: float = 5.6):
         self.max_seconds = max_seconds
         self.asr = None
         if use_asr:
@@ -163,25 +163,75 @@ def encode_ogg(a: Audio, dest: str, fx: str = "") -> None:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         raise RuntimeError("ffmpeg not found on PATH")
-    tmp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-            tmp_path = f.name
-            sf.write(tmp_path, a.samples, a.rate)
-        af = ["aresample=48000"] + ([fx] if fx else [])
+    with tempfile.TemporaryDirectory() as tmp:
+        plain, dressed = os.path.join(tmp, "plain.wav"), os.path.join(tmp, "dressed.wav")
+        sf.write(plain, a.samples, a.rate)
+        if fx:
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", plain, "-af", "aresample=48000," + fx, "-ac", "1", "-c:a", "pcm_f32le", dressed], check=True)
+            samples, rate = sf.read(dressed, dtype="float32")
+            # An effect changes how loud a voice is; every world must be equally loud in the car.
+            done = normalize(Audio(samples, rate))
+            sf.write(plain, done.samples, done.rate)
         subprocess.run(
-            [ffmpeg, "-y", "-loglevel", "error", "-i", tmp_path, "-af", ",".join(af), "-ac", "1",
+            [ffmpeg, "-y", "-loglevel", "error", "-i", plain, "-af", "aresample=48000", "-ac", "1",
              "-c:a", "libopus", "-b:a", "32k", "-application", "voip", dest],
             check=True,
         )
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
 
 
+def pace(a: Audio, tempo: float) -> Audio:
+    """Speaks faster or slower at the same pitch, for a voice whose recordings are too slow (costs no new recording)."""
+    if abs(tempo - 1.0) < 0.01:
+        return a
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = os.path.join(tmp, "in.wav"), os.path.join(tmp, "out.wav")
+        sf.write(src, a.samples, a.rate, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", f"atempo={tempo}", "-c:a", "pcm_f32le", out], check=True)
+        samples, rate = sf.read(out, dtype="float32")
+    return Audio(samples, rate)
+
+
+def join(parts: list[Audio], gap_s: float = 0.09) -> Audio:
+    """Recordings one after the other, equally loud, with a breath between them."""
+    rate = parts[0].rate
+    pieces = []
+    for i, p in enumerate(parts):
+        if i:
+            pieces.append(np.zeros(int(gap_s * rate), np.float32))
+        x = normalize(trim_silence(p, pad_s=0.03)).samples.copy()
+        n = min(len(x) // 2, int(0.006 * rate))
+        ramp = np.linspace(0, 1, n, dtype=np.float32)
+        x[:n] *= ramp
+        x[len(x) - n:] *= ramp[::-1]
+        pieces.append(x)
+    return Audio(np.concatenate(pieces), rate)
+
+
+def dress(a: Audio, fx: str) -> Audio:
+    """Sounds around the voice that a filter cannot make: the click and hiss of a radio, the wind of the wasteland."""
+    if fx not in ("radio", "wasteland"):
+        return a
+    rng = np.random.default_rng(len(a.samples))
+    x, rate = a.samples, a.rate
+    if fx == "radio":
+        click = rng.normal(0, 1, int(0.07 * rate)) * np.linspace(1, 0.2, int(0.07 * rate)) * 0.10
+        tail = rng.normal(0, 1, int(0.11 * rate)) * np.linspace(1, 0, int(0.11 * rate)) ** 2 * 0.12
+        x = np.concatenate([click, np.zeros(int(0.03 * rate)), x, np.zeros(int(0.02 * rate)), tail])
+    level = 0.004 if fx == "radio" else 0.006
+    x = x + rng.normal(0, 1, len(x)) * level
+    return Audio(np.clip(x, -0.97, 0.97).astype(np.float32), rate)
+
+
+# The room each world speaks in. Light on purpose: directions must stay clear over road noise.
 THEME_FX = {
-    # Radio band-pass and light compression for the military voice.
-    "radio": "highpass=f=300,lowpass=f=3400,acompressor=threshold=-18dB:ratio=3",
+    "radio": "highpass=f=300,lowpass=f=3600,acompressor=threshold=-18dB:ratio=3",
     "room": "aecho=0.8:0.5:22:0.12",
+    "car": "bass=g=3:f=140,aecho=0.8:0.4:14:0.10",
+    "synth": "chorus=0.8:0.85:14|23:0.30|0.22:0.4|0.6:1.0|1.4,treble=g=2:f=5000,aecho=0.8:0.4:75:0.10",
+    "arcade": "acompressor=threshold=-20dB:ratio=4:makeup=1.5,aecho=0.8:0.5:55|110:0.20|0.10",
+    "hall": "aecho=0.8:0.6:70|140|230:0.18|0.11|0.06",
+    "ship": "highpass=f=120,aecho=0.8:0.5:11|29:0.22|0.12",
+    "wasteland": "highpass=f=170,lowpass=f=6000,acompressor=threshold=-20dB:ratio=3",
+    "deck": "bass=g=3:f=130,aecho=0.8:0.5:38|80:0.14|0.07",
     "": "",
 }

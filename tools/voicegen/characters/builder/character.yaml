@@ -1,86 +1,82 @@
 id: builder
 name: Builder
 theme: blockworld
-description: Blockworld · cheerful, goofy builder
-personality: Upbeat, sunny, slightly goofy explorer who treats roads like freshly laid blocks and every turn like a mini adventure.
+description: "Blockworld · tiny, squeaky, very excited builder"
+personality: "A small, funny cartoon craftsman character, high-pitched and squeaky male voice, very cheerful and bouncy, goofy, childlike wonder, giggles between words, quick and eager. Clear words."
 fx: room
-speed: 1.04
+speed: 1.05
+tempo: 1.15
 voices:
-  elevenlabs: "TX3LPaxmHKxFdv7VOQHJ|Liam|cheerful"
-  kokoro: am_puck
-  qwen3: voices/reference/builder_qwen3.wav
-  qwen3_custom: "dylan|A cheerful, energetic, friendly young male craftsperson with bright warm tone and upbeat playful enthusiasm."
-design_prompt: "A cheerful, energetic, friendly male voice in his twenties with bright warm tone, upbeat playful enthusiasm, crisp clear English, sounding like a goofy optimistic craftsperson."
-design_sample: "Oh nice, the path is all laid out! Grab your gear and let's go build some miles!"
+  elevenlabs: "jkjW2sMREUod3VWdaGZi|Waypoint Builder|cheerful, giggly, eager|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A small, funny cartoon craftsman character, high-pitched and squeaky male voice, very cheerful and bouncy, goofy, childlike wonder, giggles between words, quick and eager. Clear words."
+design_sample: "Yay, let's go! Two hundred metres, then we turn left! Ooh, look at all those blocks! Left, left, left! Oopsie, too fast, slow down! Goal reached! High five! We built a whole trip!"
 licenses:
-  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
-  kokoro: Apache-2.0 (Kokoro-82M)
-  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
-  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-distance_words:
-  100m: one hundred metres
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
 lines:
   depart:
-    style: excited
-    now: ["{lex:start_navigation}! Adventure time!", "Path ready. {lex:start_navigation}!"]
+    style: calm
+    now: ["Yay! {lex:start_navigation}!"]
   continue:
-    at: ["Keep building straight for {dist}."]
+    at: ["{Dist}! | Straight on! Doo doo doo."]
   turn_left:
-    style: excited
-    at: ["{Dist}, turn left!", "Left turn in {dist}. Ready?"]
-    now: ["Turn left here!", "Left! Nice one!"]
-  turn_right:
-    style: excited
-    at: ["{Dist}, turn right!", "Right turn in {dist}. Ready?"]
-    now: ["Turn right here!", "Right! Nice one!"]
+    style: firm
+    at: ["{Dist}! | Turn left!", "{Dist}! | Then we go left, okay?"]
+    now: ["Left, left, left!", "Turn left here!"]
   slight_left:
-    at: ["{Dist}, curve left."]
-    now: ["Curve left!"]
-  slight_right:
-    at: ["{Dist}, curve right."]
-    now: ["Curve right!"]
+    at: ["{Dist}! | Little bit left!"]
+    now: ["Little bit left!"]
   sharp_left:
-    at: ["{Dist}, sharp left! Watch your blocks."]
-    now: ["Sharp left!"]
-  sharp_right:
-    at: ["{Dist}, sharp right! Watch your blocks."]
-    now: ["Sharp right!"]
-  uturn:
-    at: ["{Dist}, make a U-turn."]
-    now: ["Turn around!"]
+    style: firm
+    at: ["{Dist}! | Sharp left! Whee!"]
+    now: ["Sharp left! Whee!"]
   keep_left:
-    at: ["{Dist}, stay left."]
+    at: ["{Dist}! | Stay left!"]
     now: ["Stay left!"]
-  keep_right:
-    at: ["{Dist}, stay right."]
-    now: ["Stay right!"]
   exit_left:
-    at: ["{Dist}, take the left exit."]
-    now: ["Exit left!"]
+    at: ["{Dist}! | Take the exit on the left!"]
+    now: ["Take the exit on the left!"]
+  turn_right:
+    style: firm
+    at: ["{Dist}! | Turn right!", "{Dist}! | Then we go right, okay?"]
+    now: ["Right, right, right!", "Turn right here!"]
+  slight_right:
+    at: ["{Dist}! | Little bit right!"]
+    now: ["Little bit right!"]
+  sharp_right:
+    style: firm
+    at: ["{Dist}! | Sharp right! Whee!"]
+    now: ["Sharp right! Whee!"]
+  keep_right:
+    at: ["{Dist}! | Stay right!"]
+    now: ["Stay right!"]
   exit_right:
-    at: ["{Dist}, take the right exit."]
-    now: ["Exit right!"]
+    at: ["{Dist}! | Take the exit on the right!"]
+    now: ["Take the exit on the right!"]
+  uturn:
+    at: ["{Dist}! | Oopsie, turn around!"]
+    now: ["Oopsie, turn around!"]
   merge:
-    now: ["Merge on in!"]
+    now: ["Squeeze in! Hello, cars!"]
   roundabout:
-    at: ["{Dist}, roundabout ahead!"]
-    now: ["Into the roundabout!"]
+    at: ["{Dist}! | Roundabout! Wheee!"]
+    now: ["Into the roundabout! Round we go!"]
   roundabout_exit:
     exits: ["Take the {nth} exit!"]
   arrive_soon:
-    now: ["Almost there! {lex:destination} is right ahead."]
+    now: ["Almost at the {lex:destination}!"]
   arrive:
     style: excited
-    now: ["{lex:arrived}! Awesome job!", "{lex:arrived}! Boom!"]
+    now: ["{lex:arrived}! High five!"]
   arrive_stop:
-    now: ["{lex:stop} reached! Ready for the next block."]
+    now: ["{lex:stop}! Snack time!"]
   reroute:
-    now: ["Oops, wrong turn. {lex:rerouting}.", "No worries! {lex:rerouting}."]
+    now: ["Uh oh, wrong way! {lex:rerouting}!"]
   back_on_route:
-    now: ["Back on the path!"]
+    now: ["Yay, back on the path!"]
   speeding:
     style: firm
-    now: ["Whoa there, slow down a bit!", "Easy on the speed!"]
+    now: ["Too fast! My hat's flying off!"]
   chatter:
     style: calm
-    now: ["Nice clear stretch! Enjoy the view.", "Straight ahead, easy peasy."]
+    now: ["Ooh, look at all those houses!"]

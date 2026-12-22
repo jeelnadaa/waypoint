@@ -1,0 +1,81 @@
+id: swordmaster
+name: Sword Master
+theme: inkblade
+description: "Ink Blade · calm old master of the sword"
+personality: "An old Japanese sword master speaking English with a soft Japanese accent. Low, calm, disciplined male voice, steady natural pace, dignified, stern but kind. Short pauses only. Clear words."
+fx: hall
+speed: 1.12
+voices:
+  elevenlabs: "5wOdstfWnHPr7x40YQ9B|Waypoint Sword Master|calm, dignified, quiet|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. An old Japanese sword master speaking English with a soft Japanese accent. Low, calm, disciplined male voice, steady natural pace, dignified, stern but kind. Short pauses only. Clear words."
+design_sample: "The path begins. In two hundred metres, turn left. Do not rush. A steady hand reaches the gate first. You are too fast. Breathe. Slow down. The journey is complete. You have walked it well."
+licenses:
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}.", "Breathe. {lex:start_navigation}."]
+  continue:
+    at: ["In {dist}, | stay on this path."]
+  turn_left:
+    style: firm
+    at: ["In {dist}, | turn left.", "In {dist}, | the way leads left."]
+    now: ["Turn left.", "Now. Left."]
+  slight_left:
+    at: ["In {dist}, | lean left."]
+    now: ["lean left."]
+  sharp_left:
+    style: firm
+    at: ["In {dist}, | turn sharply left."]
+    now: ["Sharp left. Now."]
+  keep_left:
+    at: ["In {dist}, | keep to the left."]
+    now: ["keep to the left."]
+  exit_left:
+    at: ["In {dist}, | take the exit on the left."]
+    now: ["take the exit on the left."]
+  turn_right:
+    style: firm
+    at: ["In {dist}, | turn right.", "In {dist}, | the way leads right."]
+    now: ["Turn right.", "Now. Right."]
+  slight_right:
+    at: ["In {dist}, | lean right."]
+    now: ["lean right."]
+  sharp_right:
+    style: firm
+    at: ["In {dist}, | turn sharply right."]
+    now: ["Sharp right. Now."]
+  keep_right:
+    at: ["In {dist}, | keep to the right."]
+    now: ["keep to the right."]
+  exit_right:
+    at: ["In {dist}, | take the exit on the right."]
+    now: ["take the exit on the right."]
+  uturn:
+    at: ["In {dist}, | turn back."]
+    now: ["turn back."]
+  merge:
+    now: ["Merge. Be patient."]
+  roundabout:
+    at: ["In {dist}, | the roundabout."]
+    now: ["Enter the roundabout, like water."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit."]
+  arrive_soon:
+    now: ["The {lex:destination} is near."]
+  arrive:
+    style: calm
+    now: ["{lex:arrived}. You walked it well.", "{lex:arrived}. Rest now."]
+  arrive_stop:
+    now: ["{lex:stop}. Sit for a moment."]
+  reroute:
+    now: ["Every road teaches. {lex:rerouting}.", "No matter. {lex:rerouting}."]
+  back_on_route:
+    now: ["You have found the path again."]
+  speeding:
+    style: firm
+    now: ["Too fast. Breathe.", "A fast blade cuts its owner. Slow down."]
+  chatter:
+    style: calm
+    now: ["An empty road. A quiet mind.", "Do not rush. The gate will wait."]

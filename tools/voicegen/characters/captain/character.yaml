@@ -1,0 +1,81 @@
+id: captain
+name: Captain
+theme: blacktide
+description: "Black Tide · roaring old pirate captain"
+personality: "A loud, theatrical pirate captain in his fifties. Booming, gravelly, salty male voice with a thick West Country English accent, rolling his R's, roaring with laughter, drunk on adventure. Clear words."
+fx: deck
+speed: 1.08
+voices:
+  elevenlabs: "9uea3hKSWzJUUsOtriEL|Waypoint Captain|booming, theatrical, jolly|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A loud, theatrical pirate captain in his fifties. Booming, gravelly, salty male voice with a thick West Country English accent, rolling his R's, roaring with laughter, drunk on adventure. Clear words."
+design_sample: "Hoist the sails, ye scurvy dogs! Two hundred metres, then hard to port! Left, I say, left! Arr, slow her down or ye'll have us on the rocks! Land ho! The treasure be ours! Drinks for all hands!"
+licenses:
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}, ye scurvy dogs!", "Anchors up! {lex:start_navigation}!"]
+  continue:
+    at: ["{Dist}! | Steady as she goes! Straight on!"]
+  turn_left:
+    style: firm
+    at: ["{Dist}! | Hard to the left!", "{Dist}! | Bring her left, matey!"]
+    now: ["Left, I say, left!", "Turn her left, now!"]
+  slight_left:
+    at: ["{Dist}! | Nudge her left!"]
+    now: ["Nudge her left!"]
+  sharp_left:
+    style: firm
+    at: ["{Dist}! | Sharp left! Mind the rocks!"]
+    now: ["Hard left, hold on!"]
+  keep_left:
+    at: ["{Dist}! | Keep to the left!"]
+    now: ["Keep to the left!"]
+  exit_left:
+    at: ["{Dist}! | Take the exit on the left!"]
+    now: ["Take the exit on the left!"]
+  turn_right:
+    style: firm
+    at: ["{Dist}! | Hard to the right!", "{Dist}! | Bring her right, matey!"]
+    now: ["Right, I say, right!", "Turn her right, now!"]
+  slight_right:
+    at: ["{Dist}! | Nudge her right!"]
+    now: ["Nudge her right!"]
+  sharp_right:
+    style: firm
+    at: ["{Dist}! | Sharp right! Mind the rocks!"]
+    now: ["Hard right, hold on!"]
+  keep_right:
+    at: ["{Dist}! | Keep to the right!"]
+    now: ["Keep to the right!"]
+  exit_right:
+    at: ["{Dist}! | Take the exit on the right!"]
+    now: ["Take the exit on the right!"]
+  uturn:
+    at: ["{Dist}! | Turn the ship around!"]
+    now: ["Turn the ship around!"]
+  merge:
+    now: ["Merge! Join the fleet!"]
+  roundabout:
+    at: ["{Dist}! | Roundabout ahead, like a whirlpool!"]
+    now: ["Into the roundabout!"]
+  roundabout_exit:
+    exits: ["Take the {nth} exit!"]
+  arrive_soon:
+    now: ["{lex:destination} on the horizon!"]
+  arrive:
+    style: excited
+    now: ["{lex:arrived}! The treasure be ours!", "{lex:arrived}! Drinks for all hands!"]
+  arrive_stop:
+    now: ["{lex:stop}! Stretch yer sea legs!"]
+  reroute:
+    now: ["Blast! Wrong way! {lex:rerouting}!", "Arr, no matter! {lex:rerouting}!"]
+  back_on_route:
+    now: ["Back on course, me hearties!"]
+  speeding:
+    style: firm
+    now: ["Slow her down, or we'll hit the rocks!", "Easy! Ye'll tear the sails!"]
+  chatter:
+    style: calm
+    now: ["Fair winds and open road!", "Not a navy ship in sight!"]

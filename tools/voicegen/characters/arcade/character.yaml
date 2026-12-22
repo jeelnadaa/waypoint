@@ -1,86 +1,81 @@
 id: arcade
 name: Arcade
 theme: retro
-description: Retro 8-bit · hyped arcade announcer
-personality: High-energy classic arcade announcer, punchy exclamations, playful stage calls, crystal-clear timing for turns.
-fx: radio
-speed: 1.08
+description: "Retro 8-bit · big-stage arcade announcer"
+personality: "A male arcade game announcer from the nineties. Big, punchy, energetic showman voice, medium-deep pitch, fast and snappy delivery, every word sharp and exciting, like a sports commentator at a tournament. Does not stretch words. Clear words."
+fx: arcade
+speed: 1.1
 voices:
-  elevenlabs: "FGY2WhTYpPnrIDTdsKH5|Laura|energetic"
-  kokoro: am_echo
-  qwen3: voices/reference/arcade_qwen3.wav
-  qwen3_custom: "vivian|A punchy, vibrant, upbeat retro arcade announcer with energetic broadcast clarity and playful excitement."
-design_prompt: "A punchy, vibrant, upbeat retro arcade announcer male voice with energetic broadcast clarity, crisp enthusiastic cadence, playful excitement without screaming, clear English diction."
-design_sample: "Player one ready! Stage loaded, lights are green, press start and chase that high score!"
+  elevenlabs: "Y9UEPSPk1outBe2hv9pf|Waypoint Arcade|excited, fast, announcer|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A male arcade game announcer from the nineties. Big, punchy, energetic showman voice, medium-deep pitch, fast and snappy delivery, every word sharp and exciting, like a sports commentator at a tournament. Does not stretch words. Clear words."
+design_sample: "Player one, press start! Two hundred metres, turn left! Left, now! Perfect! Bonus round ahead! Too fast, slow it down! Stage clear! What a run! New high score!"
 licenses:
-  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
-  kokoro: Apache-2.0 (Kokoro-82M)
-  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
-  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-distance_words:
-  100m: one hundred metres
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
 lines:
   depart:
-    style: excited
-    now: ["{lex:start_navigation}! Player one go!", "Green light! {lex:start_navigation}!"]
+    style: calm
+    now: ["{lex:start_navigation}! Here we go!", "Player one! {lex:start_navigation}!"]
   continue:
-    at: ["Cruise straight for {dist}!"]
+    at: ["{Dist}! | Straight ahead! Keep that combo!"]
   turn_left:
-    style: excited
-    at: ["{Dist}! Go left!", "Left turn incoming in {dist}!"]
-    now: ["Left now!", "Turn left!"]
-  turn_right:
-    style: excited
-    at: ["{Dist}! Go right!", "Right turn incoming in {dist}!"]
-    now: ["Right now!", "Turn right!"]
+    style: firm
+    at: ["{Dist}! | Go left!", "{Dist}! | Left turn incoming!"]
+    now: ["Left, now!", "Go, go, left!"]
   slight_left:
-    at: ["{Dist}, lean left!"]
+    at: ["{Dist}! | Lean left!"]
     now: ["Lean left!"]
-  slight_right:
-    at: ["{Dist}, lean right!"]
-    now: ["Lean right!"]
   sharp_left:
-    at: ["{Dist}, hard left!"]
+    style: firm
+    at: ["{Dist}! | Hard left! Boss corner!"]
     now: ["Hard left!"]
-  sharp_right:
-    at: ["{Dist}, hard right!"]
-    now: ["Hard right!"]
-  uturn:
-    at: ["{Dist}, make a U-turn!"]
-    now: ["U-turn here!"]
   keep_left:
-    at: ["{Dist}, stick left!"]
+    at: ["{Dist}! | Stick left!"]
     now: ["Stick left!"]
-  keep_right:
-    at: ["{Dist}, stick right!"]
-    now: ["Stick right!"]
   exit_left:
-    at: ["{Dist}, take the left exit!"]
-    now: ["Exit left!"]
+    at: ["{Dist}! | Take the left exit!"]
+    now: ["Take the left exit!"]
+  turn_right:
+    style: firm
+    at: ["{Dist}! | Go right!", "{Dist}! | Right turn incoming!"]
+    now: ["Right, now!", "Go, go, right!"]
+  slight_right:
+    at: ["{Dist}! | Lean right!"]
+    now: ["Lean right!"]
+  sharp_right:
+    style: firm
+    at: ["{Dist}! | Hard right! Boss corner!"]
+    now: ["Hard right!"]
+  keep_right:
+    at: ["{Dist}! | Stick right!"]
+    now: ["Stick right!"]
   exit_right:
-    at: ["{Dist}, take the right exit!"]
-    now: ["Exit right!"]
+    at: ["{Dist}! | Take the right exit!"]
+    now: ["Take the right exit!"]
+  uturn:
+    at: ["{Dist}! | U-turn! Flip it around!"]
+    now: ["U-turn! Flip it around!"]
   merge:
-    now: ["Merge in! Nice move!"]
+    now: ["Merge! Nice combo!"]
   roundabout:
-    at: ["{Dist}, roundabout ahead!"]
+    at: ["{Dist}! | Roundabout! Bonus round!"]
     now: ["Into the roundabout!"]
   roundabout_exit:
     exits: ["Grab the {nth} exit!"]
   arrive_soon:
-    now: ["Bonus zone! {lex:destination} straight ahead!"]
+    now: ["Final stretch! {lex:destination} ahead!"]
   arrive:
     style: excited
-    now: ["{lex:arrived}! New record!", "{lex:arrived}! High score!"]
+    now: ["{lex:arrived}! New high score!", "{lex:arrived}! Perfect run!"]
   arrive_stop:
-    now: ["{lex:stop} cleared! Next round!"]
+    now: ["{lex:stop} collected! Next round!"]
   reroute:
-    now: ["Missed it! {lex:rerouting}.", "Off track! {lex:rerouting}."]
+    now: ["Ooh, missed it! {lex:rerouting}", "Wrong way! {lex:rerouting}"]
   back_on_route:
-    now: ["Back in the zone!"]
+    now: ["Back in the game!"]
   speeding:
     style: firm
-    now: ["Too fast! Ease off the turbo.", "Whoa, speed check!"]
+    now: ["Too fast! Speed penalty!", "Whoa! Hit the brakes!"]
   chatter:
     style: calm
-    now: ["Bonus straightaway! Keep the combo.", "Smooth run so far."]
+    now: ["Clear track ahead! Keep that combo!", "Smooth run, player one!"]

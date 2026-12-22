@@ -43,6 +43,8 @@ class Line:
     variant: int
     text: str
     style: str = ""  # emotion/style hint for expressive models
+    # Spoken one after the other ("Two hundred metres." + "Turn left."), so a distance is recorded once per voice.
+    parts: tuple[str, ...] = ()
 
     @property
     def file(self) -> str:
@@ -87,6 +89,14 @@ def fill(template: str, lexicon: dict, dist: str | None) -> str:
     return PLACEHOLDER.sub(sub, template).strip()
 
 
+def _line(event: str, slot: str, variant: int, template: str, style: str, lexicon: dict, dist: str | None) -> Line:
+    parts = tuple(fill(p, lexicon, dist) for p in template.split("|"))
+    text = " ".join(parts)
+    # On screen a line starts with a capital; the recording is shared with "In 200 metres, | turn left."
+    shown = text[:1].upper() + text[1:]
+    return Line(event, slot, variant, shown, style, parts if len(parts) > 1 or shown != text else ())
+
+
 def expand(character: dict, units: str = "both") -> list[Line]:
     """Every line of a character: each event x slot x variant. Distance events get one line per bucket."""
     lexicon = theme_lexicon(character["theme"])
@@ -101,13 +111,13 @@ def expand(character: dict, units: str = "both") -> list[Line]:
         at = spec.get("at", []) if isinstance(spec, dict) else []
         for slot, nth in EXITS.items() if isinstance(spec, dict) and spec.get("exits") else ():
             for i, t in enumerate(spec["exits"]):
-                out.append(Line(event, slot, i, fill(t.replace("{nth}", nth), lexicon, None), style))
+                out.append(_line(event, slot, i, t.replace("{nth}", nth), style, lexicon, None))
         for i, t in enumerate(now):
-            out.append(Line(event, "now", i, fill(t, lexicon, None), style))
+            out.append(_line(event, "now", i, t, style, lexicon, None))
         if at:
             for b in buckets:
                 for i, t in enumerate(at):
-                    out.append(Line(event, b, i, fill(t, lexicon, words[b]), style))
+                    out.append(_line(event, b, i, t, style, lexicon, words[b]))
     missing = [e for e in REQUIRED if not any(l.event == e for l in out)]
     if missing:
         raise ValueError(f"{character['id']}: missing required events {missing}")

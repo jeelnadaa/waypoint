@@ -1,0 +1,2141 @@
+{
+ "schema": 1,
+ "id": "swordmaster",
+ "name": "Sword Master",
+ "theme": "inkblade",
+ "description": "Ink Blade · calm old master of the sword",
+ "units": [
+  "metric",
+  "imperial"
+ ],
+ "lines": {
+  "depart": {
+   "now": [
+    {
+     "file": "clips/depart_now_a.ogg",
+     "text": "Begin the path."
+    },
+    {
+     "file": "clips/depart_now_b.ogg",
+     "text": "Breathe. Begin the path."
+    }
+   ]
+  },
+  "continue": {
+   "50m": [
+    {
+     "file": "clips/continue_50m_a.ogg",
+     "text": "In fifty metres, stay on this path."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/continue_100m_a.ogg",
+     "text": "In a hundred metres, stay on this path."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/continue_200m_a.ogg",
+     "text": "In two hundred metres, stay on this path."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/continue_300m_a.ogg",
+     "text": "In three hundred metres, stay on this path."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/continue_500m_a.ogg",
+     "text": "In five hundred metres, stay on this path."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/continue_800m_a.ogg",
+     "text": "In eight hundred metres, stay on this path."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/continue_1km_a.ogg",
+     "text": "In one kilometre, stay on this path."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/continue_1_5km_a.ogg",
+     "text": "In one and a half kilometres, stay on this path."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/continue_2km_a.ogg",
+     "text": "In two kilometres, stay on this path."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/continue_3km_a.ogg",
+     "text": "In three kilometres, stay on this path."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/continue_5km_a.ogg",
+     "text": "In five kilometres, stay on this path."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/continue_100ft_a.ogg",
+     "text": "In a hundred feet, stay on this path."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/continue_300ft_a.ogg",
+     "text": "In three hundred feet, stay on this path."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/continue_500ft_a.ogg",
+     "text": "In five hundred feet, stay on this path."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/continue_1000ft_a.ogg",
+     "text": "In a thousand feet, stay on this path."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/continue_0_25mi_a.ogg",
+     "text": "In a quarter mile, stay on this path."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/continue_0_5mi_a.ogg",
+     "text": "In half a mile, stay on this path."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/continue_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, stay on this path."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/continue_1mi_a.ogg",
+     "text": "In one mile, stay on this path."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/continue_2mi_a.ogg",
+     "text": "In two miles, stay on this path."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/continue_3mi_a.ogg",
+     "text": "In three miles, stay on this path."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/continue_5mi_a.ogg",
+     "text": "In five miles, stay on this path."
+    }
+   ]
+  },
+  "turn_left": {
+   "now": [
+    {
+     "file": "clips/turn_left_now_a.ogg",
+     "text": "Turn left."
+    },
+    {
+     "file": "clips/turn_left_now_b.ogg",
+     "text": "Now. Left."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/turn_left_50m_a.ogg",
+     "text": "In fifty metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_50m_b.ogg",
+     "text": "In fifty metres, the way leads left."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/turn_left_100m_a.ogg",
+     "text": "In a hundred metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_100m_b.ogg",
+     "text": "In a hundred metres, the way leads left."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/turn_left_200m_a.ogg",
+     "text": "In two hundred metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_200m_b.ogg",
+     "text": "In two hundred metres, the way leads left."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/turn_left_300m_a.ogg",
+     "text": "In three hundred metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_300m_b.ogg",
+     "text": "In three hundred metres, the way leads left."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/turn_left_500m_a.ogg",
+     "text": "In five hundred metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_500m_b.ogg",
+     "text": "In five hundred metres, the way leads left."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/turn_left_800m_a.ogg",
+     "text": "In eight hundred metres, turn left."
+    },
+    {
+     "file": "clips/turn_left_800m_b.ogg",
+     "text": "In eight hundred metres, the way leads left."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/turn_left_1km_a.ogg",
+     "text": "In one kilometre, turn left."
+    },
+    {
+     "file": "clips/turn_left_1km_b.ogg",
+     "text": "In one kilometre, the way leads left."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/turn_left_1_5km_a.ogg",
+     "text": "In one and a half kilometres, turn left."
+    },
+    {
+     "file": "clips/turn_left_1_5km_b.ogg",
+     "text": "In one and a half kilometres, the way leads left."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/turn_left_2km_a.ogg",
+     "text": "In two kilometres, turn left."
+    },
+    {
+     "file": "clips/turn_left_2km_b.ogg",
+     "text": "In two kilometres, the way leads left."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/turn_left_3km_a.ogg",
+     "text": "In three kilometres, turn left."
+    },
+    {
+     "file": "clips/turn_left_3km_b.ogg",
+     "text": "In three kilometres, the way leads left."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/turn_left_5km_a.ogg",
+     "text": "In five kilometres, turn left."
+    },
+    {
+     "file": "clips/turn_left_5km_b.ogg",
+     "text": "In five kilometres, the way leads left."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/turn_left_100ft_a.ogg",
+     "text": "In a hundred feet, turn left."
+    },
+    {
+     "file": "clips/turn_left_100ft_b.ogg",
+     "text": "In a hundred feet, the way leads left."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/turn_left_300ft_a.ogg",
+     "text": "In three hundred feet, turn left."
+    },
+    {
+     "file": "clips/turn_left_300ft_b.ogg",
+     "text": "In three hundred feet, the way leads left."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/turn_left_500ft_a.ogg",
+     "text": "In five hundred feet, turn left."
+    },
+    {
+     "file": "clips/turn_left_500ft_b.ogg",
+     "text": "In five hundred feet, the way leads left."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/turn_left_1000ft_a.ogg",
+     "text": "In a thousand feet, turn left."
+    },
+    {
+     "file": "clips/turn_left_1000ft_b.ogg",
+     "text": "In a thousand feet, the way leads left."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/turn_left_0_25mi_a.ogg",
+     "text": "In a quarter mile, turn left."
+    },
+    {
+     "file": "clips/turn_left_0_25mi_b.ogg",
+     "text": "In a quarter mile, the way leads left."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/turn_left_0_5mi_a.ogg",
+     "text": "In half a mile, turn left."
+    },
+    {
+     "file": "clips/turn_left_0_5mi_b.ogg",
+     "text": "In half a mile, the way leads left."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/turn_left_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, turn left."
+    },
+    {
+     "file": "clips/turn_left_0_75mi_b.ogg",
+     "text": "In three quarters of a mile, the way leads left."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/turn_left_1mi_a.ogg",
+     "text": "In one mile, turn left."
+    },
+    {
+     "file": "clips/turn_left_1mi_b.ogg",
+     "text": "In one mile, the way leads left."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/turn_left_2mi_a.ogg",
+     "text": "In two miles, turn left."
+    },
+    {
+     "file": "clips/turn_left_2mi_b.ogg",
+     "text": "In two miles, the way leads left."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/turn_left_3mi_a.ogg",
+     "text": "In three miles, turn left."
+    },
+    {
+     "file": "clips/turn_left_3mi_b.ogg",
+     "text": "In three miles, the way leads left."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/turn_left_5mi_a.ogg",
+     "text": "In five miles, turn left."
+    },
+    {
+     "file": "clips/turn_left_5mi_b.ogg",
+     "text": "In five miles, the way leads left."
+    }
+   ]
+  },
+  "slight_left": {
+   "now": [
+    {
+     "file": "clips/slight_left_now_a.ogg",
+     "text": "Lean left."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/slight_left_50m_a.ogg",
+     "text": "In fifty metres, lean left."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/slight_left_100m_a.ogg",
+     "text": "In a hundred metres, lean left."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/slight_left_200m_a.ogg",
+     "text": "In two hundred metres, lean left."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/slight_left_300m_a.ogg",
+     "text": "In three hundred metres, lean left."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/slight_left_500m_a.ogg",
+     "text": "In five hundred metres, lean left."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/slight_left_800m_a.ogg",
+     "text": "In eight hundred metres, lean left."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/slight_left_1km_a.ogg",
+     "text": "In one kilometre, lean left."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/slight_left_1_5km_a.ogg",
+     "text": "In one and a half kilometres, lean left."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/slight_left_2km_a.ogg",
+     "text": "In two kilometres, lean left."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/slight_left_3km_a.ogg",
+     "text": "In three kilometres, lean left."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/slight_left_5km_a.ogg",
+     "text": "In five kilometres, lean left."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/slight_left_100ft_a.ogg",
+     "text": "In a hundred feet, lean left."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/slight_left_300ft_a.ogg",
+     "text": "In three hundred feet, lean left."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/slight_left_500ft_a.ogg",
+     "text": "In five hundred feet, lean left."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/slight_left_1000ft_a.ogg",
+     "text": "In a thousand feet, lean left."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/slight_left_0_25mi_a.ogg",
+     "text": "In a quarter mile, lean left."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/slight_left_0_5mi_a.ogg",
+     "text": "In half a mile, lean left."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/slight_left_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, lean left."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/slight_left_1mi_a.ogg",
+     "text": "In one mile, lean left."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/slight_left_2mi_a.ogg",
+     "text": "In two miles, lean left."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/slight_left_3mi_a.ogg",
+     "text": "In three miles, lean left."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/slight_left_5mi_a.ogg",
+     "text": "In five miles, lean left."
+    }
+   ]
+  },
+  "sharp_left": {
+   "now": [
+    {
+     "file": "clips/sharp_left_now_a.ogg",
+     "text": "Sharp left. Now."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/sharp_left_50m_a.ogg",
+     "text": "In fifty metres, turn sharply left."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/sharp_left_100m_a.ogg",
+     "text": "In a hundred metres, turn sharply left."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/sharp_left_200m_a.ogg",
+     "text": "In two hundred metres, turn sharply left."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/sharp_left_300m_a.ogg",
+     "text": "In three hundred metres, turn sharply left."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/sharp_left_500m_a.ogg",
+     "text": "In five hundred metres, turn sharply left."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/sharp_left_800m_a.ogg",
+     "text": "In eight hundred metres, turn sharply left."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/sharp_left_1km_a.ogg",
+     "text": "In one kilometre, turn sharply left."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/sharp_left_1_5km_a.ogg",
+     "text": "In one and a half kilometres, turn sharply left."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/sharp_left_2km_a.ogg",
+     "text": "In two kilometres, turn sharply left."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/sharp_left_3km_a.ogg",
+     "text": "In three kilometres, turn sharply left."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/sharp_left_5km_a.ogg",
+     "text": "In five kilometres, turn sharply left."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/sharp_left_100ft_a.ogg",
+     "text": "In a hundred feet, turn sharply left."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/sharp_left_300ft_a.ogg",
+     "text": "In three hundred feet, turn sharply left."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/sharp_left_500ft_a.ogg",
+     "text": "In five hundred feet, turn sharply left."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/sharp_left_1000ft_a.ogg",
+     "text": "In a thousand feet, turn sharply left."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/sharp_left_0_25mi_a.ogg",
+     "text": "In a quarter mile, turn sharply left."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/sharp_left_0_5mi_a.ogg",
+     "text": "In half a mile, turn sharply left."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/sharp_left_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, turn sharply left."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/sharp_left_1mi_a.ogg",
+     "text": "In one mile, turn sharply left."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/sharp_left_2mi_a.ogg",
+     "text": "In two miles, turn sharply left."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/sharp_left_3mi_a.ogg",
+     "text": "In three miles, turn sharply left."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/sharp_left_5mi_a.ogg",
+     "text": "In five miles, turn sharply left."
+    }
+   ]
+  },
+  "keep_left": {
+   "now": [
+    {
+     "file": "clips/keep_left_now_a.ogg",
+     "text": "Keep to the left."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/keep_left_50m_a.ogg",
+     "text": "In fifty metres, keep to the left."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/keep_left_100m_a.ogg",
+     "text": "In a hundred metres, keep to the left."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/keep_left_200m_a.ogg",
+     "text": "In two hundred metres, keep to the left."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/keep_left_300m_a.ogg",
+     "text": "In three hundred metres, keep to the left."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/keep_left_500m_a.ogg",
+     "text": "In five hundred metres, keep to the left."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/keep_left_800m_a.ogg",
+     "text": "In eight hundred metres, keep to the left."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/keep_left_1km_a.ogg",
+     "text": "In one kilometre, keep to the left."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/keep_left_1_5km_a.ogg",
+     "text": "In one and a half kilometres, keep to the left."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/keep_left_2km_a.ogg",
+     "text": "In two kilometres, keep to the left."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/keep_left_3km_a.ogg",
+     "text": "In three kilometres, keep to the left."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/keep_left_5km_a.ogg",
+     "text": "In five kilometres, keep to the left."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/keep_left_100ft_a.ogg",
+     "text": "In a hundred feet, keep to the left."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/keep_left_300ft_a.ogg",
+     "text": "In three hundred feet, keep to the left."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/keep_left_500ft_a.ogg",
+     "text": "In five hundred feet, keep to the left."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/keep_left_1000ft_a.ogg",
+     "text": "In a thousand feet, keep to the left."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/keep_left_0_25mi_a.ogg",
+     "text": "In a quarter mile, keep to the left."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/keep_left_0_5mi_a.ogg",
+     "text": "In half a mile, keep to the left."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/keep_left_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, keep to the left."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/keep_left_1mi_a.ogg",
+     "text": "In one mile, keep to the left."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/keep_left_2mi_a.ogg",
+     "text": "In two miles, keep to the left."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/keep_left_3mi_a.ogg",
+     "text": "In three miles, keep to the left."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/keep_left_5mi_a.ogg",
+     "text": "In five miles, keep to the left."
+    }
+   ]
+  },
+  "exit_left": {
+   "now": [
+    {
+     "file": "clips/exit_left_now_a.ogg",
+     "text": "Take the exit on the left."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/exit_left_50m_a.ogg",
+     "text": "In fifty metres, take the exit on the left."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/exit_left_100m_a.ogg",
+     "text": "In a hundred metres, take the exit on the left."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/exit_left_200m_a.ogg",
+     "text": "In two hundred metres, take the exit on the left."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/exit_left_300m_a.ogg",
+     "text": "In three hundred metres, take the exit on the left."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/exit_left_500m_a.ogg",
+     "text": "In five hundred metres, take the exit on the left."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/exit_left_800m_a.ogg",
+     "text": "In eight hundred metres, take the exit on the left."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/exit_left_1km_a.ogg",
+     "text": "In one kilometre, take the exit on the left."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/exit_left_1_5km_a.ogg",
+     "text": "In one and a half kilometres, take the exit on the left."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/exit_left_2km_a.ogg",
+     "text": "In two kilometres, take the exit on the left."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/exit_left_3km_a.ogg",
+     "text": "In three kilometres, take the exit on the left."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/exit_left_5km_a.ogg",
+     "text": "In five kilometres, take the exit on the left."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/exit_left_100ft_a.ogg",
+     "text": "In a hundred feet, take the exit on the left."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/exit_left_300ft_a.ogg",
+     "text": "In three hundred feet, take the exit on the left."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/exit_left_500ft_a.ogg",
+     "text": "In five hundred feet, take the exit on the left."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/exit_left_1000ft_a.ogg",
+     "text": "In a thousand feet, take the exit on the left."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/exit_left_0_25mi_a.ogg",
+     "text": "In a quarter mile, take the exit on the left."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/exit_left_0_5mi_a.ogg",
+     "text": "In half a mile, take the exit on the left."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/exit_left_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, take the exit on the left."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/exit_left_1mi_a.ogg",
+     "text": "In one mile, take the exit on the left."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/exit_left_2mi_a.ogg",
+     "text": "In two miles, take the exit on the left."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/exit_left_3mi_a.ogg",
+     "text": "In three miles, take the exit on the left."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/exit_left_5mi_a.ogg",
+     "text": "In five miles, take the exit on the left."
+    }
+   ]
+  },
+  "turn_right": {
+   "now": [
+    {
+     "file": "clips/turn_right_now_a.ogg",
+     "text": "Turn right."
+    },
+    {
+     "file": "clips/turn_right_now_b.ogg",
+     "text": "Now. Right."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/turn_right_50m_a.ogg",
+     "text": "In fifty metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_50m_b.ogg",
+     "text": "In fifty metres, the way leads right."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/turn_right_100m_a.ogg",
+     "text": "In a hundred metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_100m_b.ogg",
+     "text": "In a hundred metres, the way leads right."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/turn_right_200m_a.ogg",
+     "text": "In two hundred metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_200m_b.ogg",
+     "text": "In two hundred metres, the way leads right."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/turn_right_300m_a.ogg",
+     "text": "In three hundred metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_300m_b.ogg",
+     "text": "In three hundred metres, the way leads right."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/turn_right_500m_a.ogg",
+     "text": "In five hundred metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_500m_b.ogg",
+     "text": "In five hundred metres, the way leads right."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/turn_right_800m_a.ogg",
+     "text": "In eight hundred metres, turn right."
+    },
+    {
+     "file": "clips/turn_right_800m_b.ogg",
+     "text": "In eight hundred metres, the way leads right."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/turn_right_1km_a.ogg",
+     "text": "In one kilometre, turn right."
+    },
+    {
+     "file": "clips/turn_right_1km_b.ogg",
+     "text": "In one kilometre, the way leads right."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/turn_right_1_5km_a.ogg",
+     "text": "In one and a half kilometres, turn right."
+    },
+    {
+     "file": "clips/turn_right_1_5km_b.ogg",
+     "text": "In one and a half kilometres, the way leads right."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/turn_right_2km_a.ogg",
+     "text": "In two kilometres, turn right."
+    },
+    {
+     "file": "clips/turn_right_2km_b.ogg",
+     "text": "In two kilometres, the way leads right."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/turn_right_3km_a.ogg",
+     "text": "In three kilometres, turn right."
+    },
+    {
+     "file": "clips/turn_right_3km_b.ogg",
+     "text": "In three kilometres, the way leads right."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/turn_right_5km_a.ogg",
+     "text": "In five kilometres, turn right."
+    },
+    {
+     "file": "clips/turn_right_5km_b.ogg",
+     "text": "In five kilometres, the way leads right."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/turn_right_100ft_a.ogg",
+     "text": "In a hundred feet, turn right."
+    },
+    {
+     "file": "clips/turn_right_100ft_b.ogg",
+     "text": "In a hundred feet, the way leads right."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/turn_right_300ft_a.ogg",
+     "text": "In three hundred feet, turn right."
+    },
+    {
+     "file": "clips/turn_right_300ft_b.ogg",
+     "text": "In three hundred feet, the way leads right."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/turn_right_500ft_a.ogg",
+     "text": "In five hundred feet, turn right."
+    },
+    {
+     "file": "clips/turn_right_500ft_b.ogg",
+     "text": "In five hundred feet, the way leads right."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/turn_right_1000ft_a.ogg",
+     "text": "In a thousand feet, turn right."
+    },
+    {
+     "file": "clips/turn_right_1000ft_b.ogg",
+     "text": "In a thousand feet, the way leads right."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/turn_right_0_25mi_a.ogg",
+     "text": "In a quarter mile, turn right."
+    },
+    {
+     "file": "clips/turn_right_0_25mi_b.ogg",
+     "text": "In a quarter mile, the way leads right."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/turn_right_0_5mi_a.ogg",
+     "text": "In half a mile, turn right."
+    },
+    {
+     "file": "clips/turn_right_0_5mi_b.ogg",
+     "text": "In half a mile, the way leads right."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/turn_right_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, turn right."
+    },
+    {
+     "file": "clips/turn_right_0_75mi_b.ogg",
+     "text": "In three quarters of a mile, the way leads right."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/turn_right_1mi_a.ogg",
+     "text": "In one mile, turn right."
+    },
+    {
+     "file": "clips/turn_right_1mi_b.ogg",
+     "text": "In one mile, the way leads right."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/turn_right_2mi_a.ogg",
+     "text": "In two miles, turn right."
+    },
+    {
+     "file": "clips/turn_right_2mi_b.ogg",
+     "text": "In two miles, the way leads right."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/turn_right_3mi_a.ogg",
+     "text": "In three miles, turn right."
+    },
+    {
+     "file": "clips/turn_right_3mi_b.ogg",
+     "text": "In three miles, the way leads right."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/turn_right_5mi_a.ogg",
+     "text": "In five miles, turn right."
+    },
+    {
+     "file": "clips/turn_right_5mi_b.ogg",
+     "text": "In five miles, the way leads right."
+    }
+   ]
+  },
+  "slight_right": {
+   "now": [
+    {
+     "file": "clips/slight_right_now_a.ogg",
+     "text": "Lean right."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/slight_right_50m_a.ogg",
+     "text": "In fifty metres, lean right."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/slight_right_100m_a.ogg",
+     "text": "In a hundred metres, lean right."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/slight_right_200m_a.ogg",
+     "text": "In two hundred metres, lean right."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/slight_right_300m_a.ogg",
+     "text": "In three hundred metres, lean right."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/slight_right_500m_a.ogg",
+     "text": "In five hundred metres, lean right."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/slight_right_800m_a.ogg",
+     "text": "In eight hundred metres, lean right."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/slight_right_1km_a.ogg",
+     "text": "In one kilometre, lean right."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/slight_right_1_5km_a.ogg",
+     "text": "In one and a half kilometres, lean right."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/slight_right_2km_a.ogg",
+     "text": "In two kilometres, lean right."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/slight_right_3km_a.ogg",
+     "text": "In three kilometres, lean right."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/slight_right_5km_a.ogg",
+     "text": "In five kilometres, lean right."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/slight_right_100ft_a.ogg",
+     "text": "In a hundred feet, lean right."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/slight_right_300ft_a.ogg",
+     "text": "In three hundred feet, lean right."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/slight_right_500ft_a.ogg",
+     "text": "In five hundred feet, lean right."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/slight_right_1000ft_a.ogg",
+     "text": "In a thousand feet, lean right."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/slight_right_0_25mi_a.ogg",
+     "text": "In a quarter mile, lean right."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/slight_right_0_5mi_a.ogg",
+     "text": "In half a mile, lean right."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/slight_right_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, lean right."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/slight_right_1mi_a.ogg",
+     "text": "In one mile, lean right."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/slight_right_2mi_a.ogg",
+     "text": "In two miles, lean right."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/slight_right_3mi_a.ogg",
+     "text": "In three miles, lean right."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/slight_right_5mi_a.ogg",
+     "text": "In five miles, lean right."
+    }
+   ]
+  },
+  "sharp_right": {
+   "now": [
+    {
+     "file": "clips/sharp_right_now_a.ogg",
+     "text": "Sharp right. Now."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/sharp_right_50m_a.ogg",
+     "text": "In fifty metres, turn sharply right."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/sharp_right_100m_a.ogg",
+     "text": "In a hundred metres, turn sharply right."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/sharp_right_200m_a.ogg",
+     "text": "In two hundred metres, turn sharply right."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/sharp_right_300m_a.ogg",
+     "text": "In three hundred metres, turn sharply right."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/sharp_right_500m_a.ogg",
+     "text": "In five hundred metres, turn sharply right."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/sharp_right_800m_a.ogg",
+     "text": "In eight hundred metres, turn sharply right."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/sharp_right_1km_a.ogg",
+     "text": "In one kilometre, turn sharply right."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/sharp_right_1_5km_a.ogg",
+     "text": "In one and a half kilometres, turn sharply right."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/sharp_right_2km_a.ogg",
+     "text": "In two kilometres, turn sharply right."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/sharp_right_3km_a.ogg",
+     "text": "In three kilometres, turn sharply right."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/sharp_right_5km_a.ogg",
+     "text": "In five kilometres, turn sharply right."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/sharp_right_100ft_a.ogg",
+     "text": "In a hundred feet, turn sharply right."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/sharp_right_300ft_a.ogg",
+     "text": "In three hundred feet, turn sharply right."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/sharp_right_500ft_a.ogg",
+     "text": "In five hundred feet, turn sharply right."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/sharp_right_1000ft_a.ogg",
+     "text": "In a thousand feet, turn sharply right."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/sharp_right_0_25mi_a.ogg",
+     "text": "In a quarter mile, turn sharply right."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/sharp_right_0_5mi_a.ogg",
+     "text": "In half a mile, turn sharply right."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/sharp_right_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, turn sharply right."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/sharp_right_1mi_a.ogg",
+     "text": "In one mile, turn sharply right."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/sharp_right_2mi_a.ogg",
+     "text": "In two miles, turn sharply right."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/sharp_right_3mi_a.ogg",
+     "text": "In three miles, turn sharply right."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/sharp_right_5mi_a.ogg",
+     "text": "In five miles, turn sharply right."
+    }
+   ]
+  },
+  "keep_right": {
+   "now": [
+    {
+     "file": "clips/keep_right_now_a.ogg",
+     "text": "Keep to the right."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/keep_right_50m_a.ogg",
+     "text": "In fifty metres, keep to the right."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/keep_right_100m_a.ogg",
+     "text": "In a hundred metres, keep to the right."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/keep_right_200m_a.ogg",
+     "text": "In two hundred metres, keep to the right."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/keep_right_300m_a.ogg",
+     "text": "In three hundred metres, keep to the right."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/keep_right_500m_a.ogg",
+     "text": "In five hundred metres, keep to the right."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/keep_right_800m_a.ogg",
+     "text": "In eight hundred metres, keep to the right."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/keep_right_1km_a.ogg",
+     "text": "In one kilometre, keep to the right."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/keep_right_1_5km_a.ogg",
+     "text": "In one and a half kilometres, keep to the right."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/keep_right_2km_a.ogg",
+     "text": "In two kilometres, keep to the right."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/keep_right_3km_a.ogg",
+     "text": "In three kilometres, keep to the right."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/keep_right_5km_a.ogg",
+     "text": "In five kilometres, keep to the right."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/keep_right_100ft_a.ogg",
+     "text": "In a hundred feet, keep to the right."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/keep_right_300ft_a.ogg",
+     "text": "In three hundred feet, keep to the right."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/keep_right_500ft_a.ogg",
+     "text": "In five hundred feet, keep to the right."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/keep_right_1000ft_a.ogg",
+     "text": "In a thousand feet, keep to the right."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/keep_right_0_25mi_a.ogg",
+     "text": "In a quarter mile, keep to the right."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/keep_right_0_5mi_a.ogg",
+     "text": "In half a mile, keep to the right."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/keep_right_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, keep to the right."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/keep_right_1mi_a.ogg",
+     "text": "In one mile, keep to the right."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/keep_right_2mi_a.ogg",
+     "text": "In two miles, keep to the right."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/keep_right_3mi_a.ogg",
+     "text": "In three miles, keep to the right."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/keep_right_5mi_a.ogg",
+     "text": "In five miles, keep to the right."
+    }
+   ]
+  },
+  "exit_right": {
+   "now": [
+    {
+     "file": "clips/exit_right_now_a.ogg",
+     "text": "Take the exit on the right."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/exit_right_50m_a.ogg",
+     "text": "In fifty metres, take the exit on the right."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/exit_right_100m_a.ogg",
+     "text": "In a hundred metres, take the exit on the right."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/exit_right_200m_a.ogg",
+     "text": "In two hundred metres, take the exit on the right."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/exit_right_300m_a.ogg",
+     "text": "In three hundred metres, take the exit on the right."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/exit_right_500m_a.ogg",
+     "text": "In five hundred metres, take the exit on the right."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/exit_right_800m_a.ogg",
+     "text": "In eight hundred metres, take the exit on the right."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/exit_right_1km_a.ogg",
+     "text": "In one kilometre, take the exit on the right."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/exit_right_1_5km_a.ogg",
+     "text": "In one and a half kilometres, take the exit on the right."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/exit_right_2km_a.ogg",
+     "text": "In two kilometres, take the exit on the right."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/exit_right_3km_a.ogg",
+     "text": "In three kilometres, take the exit on the right."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/exit_right_5km_a.ogg",
+     "text": "In five kilometres, take the exit on the right."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/exit_right_100ft_a.ogg",
+     "text": "In a hundred feet, take the exit on the right."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/exit_right_300ft_a.ogg",
+     "text": "In three hundred feet, take the exit on the right."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/exit_right_500ft_a.ogg",
+     "text": "In five hundred feet, take the exit on the right."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/exit_right_1000ft_a.ogg",
+     "text": "In a thousand feet, take the exit on the right."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/exit_right_0_25mi_a.ogg",
+     "text": "In a quarter mile, take the exit on the right."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/exit_right_0_5mi_a.ogg",
+     "text": "In half a mile, take the exit on the right."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/exit_right_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, take the exit on the right."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/exit_right_1mi_a.ogg",
+     "text": "In one mile, take the exit on the right."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/exit_right_2mi_a.ogg",
+     "text": "In two miles, take the exit on the right."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/exit_right_3mi_a.ogg",
+     "text": "In three miles, take the exit on the right."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/exit_right_5mi_a.ogg",
+     "text": "In five miles, take the exit on the right."
+    }
+   ]
+  },
+  "uturn": {
+   "now": [
+    {
+     "file": "clips/uturn_now_a.ogg",
+     "text": "Turn back."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/uturn_50m_a.ogg",
+     "text": "In fifty metres, turn back."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/uturn_100m_a.ogg",
+     "text": "In a hundred metres, turn back."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/uturn_200m_a.ogg",
+     "text": "In two hundred metres, turn back."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/uturn_300m_a.ogg",
+     "text": "In three hundred metres, turn back."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/uturn_500m_a.ogg",
+     "text": "In five hundred metres, turn back."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/uturn_800m_a.ogg",
+     "text": "In eight hundred metres, turn back."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/uturn_1km_a.ogg",
+     "text": "In one kilometre, turn back."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/uturn_1_5km_a.ogg",
+     "text": "In one and a half kilometres, turn back."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/uturn_2km_a.ogg",
+     "text": "In two kilometres, turn back."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/uturn_3km_a.ogg",
+     "text": "In three kilometres, turn back."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/uturn_5km_a.ogg",
+     "text": "In five kilometres, turn back."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/uturn_100ft_a.ogg",
+     "text": "In a hundred feet, turn back."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/uturn_300ft_a.ogg",
+     "text": "In three hundred feet, turn back."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/uturn_500ft_a.ogg",
+     "text": "In five hundred feet, turn back."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/uturn_1000ft_a.ogg",
+     "text": "In a thousand feet, turn back."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/uturn_0_25mi_a.ogg",
+     "text": "In a quarter mile, turn back."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/uturn_0_5mi_a.ogg",
+     "text": "In half a mile, turn back."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/uturn_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, turn back."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/uturn_1mi_a.ogg",
+     "text": "In one mile, turn back."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/uturn_2mi_a.ogg",
+     "text": "In two miles, turn back."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/uturn_3mi_a.ogg",
+     "text": "In three miles, turn back."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/uturn_5mi_a.ogg",
+     "text": "In five miles, turn back."
+    }
+   ]
+  },
+  "merge": {
+   "now": [
+    {
+     "file": "clips/merge_now_a.ogg",
+     "text": "Merge. Be patient."
+    }
+   ]
+  },
+  "roundabout": {
+   "now": [
+    {
+     "file": "clips/roundabout_now_a.ogg",
+     "text": "Enter the roundabout, like water."
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/roundabout_50m_a.ogg",
+     "text": "In fifty metres, the roundabout."
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/roundabout_100m_a.ogg",
+     "text": "In a hundred metres, the roundabout."
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/roundabout_200m_a.ogg",
+     "text": "In two hundred metres, the roundabout."
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/roundabout_300m_a.ogg",
+     "text": "In three hundred metres, the roundabout."
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/roundabout_500m_a.ogg",
+     "text": "In five hundred metres, the roundabout."
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/roundabout_800m_a.ogg",
+     "text": "In eight hundred metres, the roundabout."
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/roundabout_1km_a.ogg",
+     "text": "In one kilometre, the roundabout."
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/roundabout_1_5km_a.ogg",
+     "text": "In one and a half kilometres, the roundabout."
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/roundabout_2km_a.ogg",
+     "text": "In two kilometres, the roundabout."
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/roundabout_3km_a.ogg",
+     "text": "In three kilometres, the roundabout."
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/roundabout_5km_a.ogg",
+     "text": "In five kilometres, the roundabout."
+    }
+   ],
+   "100ft": [
+    {
+     "file": "clips/roundabout_100ft_a.ogg",
+     "text": "In a hundred feet, the roundabout."
+    }
+   ],
+   "300ft": [
+    {
+     "file": "clips/roundabout_300ft_a.ogg",
+     "text": "In three hundred feet, the roundabout."
+    }
+   ],
+   "500ft": [
+    {
+     "file": "clips/roundabout_500ft_a.ogg",
+     "text": "In five hundred feet, the roundabout."
+    }
+   ],
+   "1000ft": [
+    {
+     "file": "clips/roundabout_1000ft_a.ogg",
+     "text": "In a thousand feet, the roundabout."
+    }
+   ],
+   "0.25mi": [
+    {
+     "file": "clips/roundabout_0_25mi_a.ogg",
+     "text": "In a quarter mile, the roundabout."
+    }
+   ],
+   "0.5mi": [
+    {
+     "file": "clips/roundabout_0_5mi_a.ogg",
+     "text": "In half a mile, the roundabout."
+    }
+   ],
+   "0.75mi": [
+    {
+     "file": "clips/roundabout_0_75mi_a.ogg",
+     "text": "In three quarters of a mile, the roundabout."
+    }
+   ],
+   "1mi": [
+    {
+     "file": "clips/roundabout_1mi_a.ogg",
+     "text": "In one mile, the roundabout."
+    }
+   ],
+   "2mi": [
+    {
+     "file": "clips/roundabout_2mi_a.ogg",
+     "text": "In two miles, the roundabout."
+    }
+   ],
+   "3mi": [
+    {
+     "file": "clips/roundabout_3mi_a.ogg",
+     "text": "In three miles, the roundabout."
+    }
+   ],
+   "5mi": [
+    {
+     "file": "clips/roundabout_5mi_a.ogg",
+     "text": "In five miles, the roundabout."
+    }
+   ]
+  },
+  "roundabout_exit": {
+   "1": [
+    {
+     "file": "clips/roundabout_exit_1_a.ogg",
+     "text": "Take the first exit."
+    }
+   ],
+   "2": [
+    {
+     "file": "clips/roundabout_exit_2_a.ogg",
+     "text": "Take the second exit."
+    }
+   ],
+   "3": [
+    {
+     "file": "clips/roundabout_exit_3_a.ogg",
+     "text": "Take the third exit."
+    }
+   ],
+   "4": [
+    {
+     "file": "clips/roundabout_exit_4_a.ogg",
+     "text": "Take the fourth exit."
+    }
+   ],
+   "5": [
+    {
+     "file": "clips/roundabout_exit_5_a.ogg",
+     "text": "Take the fifth exit."
+    }
+   ],
+   "6": [
+    {
+     "file": "clips/roundabout_exit_6_a.ogg",
+     "text": "Take the sixth exit."
+    }
+   ]
+  },
+  "arrive_soon": {
+   "now": [
+    {
+     "file": "clips/arrive_soon_now_a.ogg",
+     "text": "The Final gate is near."
+    }
+   ]
+  },
+  "arrive": {
+   "now": [
+    {
+     "file": "clips/arrive_now_a.ogg",
+     "text": "The path is complete. You walked it well."
+    },
+    {
+     "file": "clips/arrive_now_b.ogg",
+     "text": "The path is complete. Rest now."
+    }
+   ]
+  },
+  "arrive_stop": {
+   "now": [
+    {
+     "file": "clips/arrive_stop_now_a.ogg",
+     "text": "Tea house. Sit for a moment."
+    }
+   ]
+  },
+  "reroute": {
+   "now": [
+    {
+     "file": "clips/reroute_now_a.ogg",
+     "text": "Every road teaches. The path bends."
+    },
+    {
+     "file": "clips/reroute_now_b.ogg",
+     "text": "No matter. The path bends."
+    }
+   ]
+  },
+  "back_on_route": {
+   "now": [
+    {
+     "file": "clips/back_on_route_now_a.ogg",
+     "text": "You have found the path again."
+    }
+   ]
+  },
+  "speeding": {
+   "now": [
+    {
+     "file": "clips/speeding_now_a.ogg",
+     "text": "Too fast. Breathe."
+    },
+    {
+     "file": "clips/speeding_now_b.ogg",
+     "text": "A fast blade cuts its owner. Slow down."
+    }
+   ]
+  },
+  "chatter": {
+   "now": [
+    {
+     "file": "clips/chatter_now_a.ogg",
+     "text": "An empty road. A quiet mind."
+    },
+    {
+     "file": "clips/chatter_now_b.ogg",
+     "text": "Do not rush. The gate will wait."
+    }
+   ]
+  }
+ }
+}

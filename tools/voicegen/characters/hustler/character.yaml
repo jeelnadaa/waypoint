@@ -1,84 +1,81 @@
 id: hustler
 name: Hustler
 theme: street
-description: Street City · laid-back, cocky
-personality: Relaxed, confident, a little cheeky. Talks like he has done this drive a thousand times.
-fx: room
-speed: 1.04
+description: "Street City · cocky West Coast homie"
+personality: "A young man in his twenties from Los Angeles, West Coast street accent. Smooth, cocky, playful, relaxed, with a grin in his voice, laid-back rhythm like he is leaning back in a lowrider. Medium-low pitch, warm, confident, clear words."
+fx: car
+speed: 1.0
 voices:
-  elevenlabs: "CwhRBWXzGAHq8TQ4Fs17|Roger|laid-back, smooth"
-  kokoro: am_puck
-  qwen3: voices/reference/hustler_qwen3.wav
-  qwen3_custom: "aiden|A smooth, charismatic, laid-back young male voice with warm relaxed confident American cadence and clear diction."
-  chatterbox: voices/reference/hustler_qwen3.wav
-design_prompt: "A smooth, charismatic, laid-back young male voice with warm chest tone, confident smile in his voice, relaxed urban American cadence, clear diction and natural rhythm."
-design_sample: "Alright, we got the route locked in. Just cruise with me and we'll get there smooth."
+  elevenlabs: "19EcQw3CoNJlTCayLINR|Waypoint Hustler|laid-back, cocky, smiling|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A young man in his twenties from Los Angeles, West Coast street accent. Smooth, cocky, playful, relaxed, with a grin in his voice, laid-back rhythm like he is leaning back in a lowrider. Medium-low pitch, warm, confident, clear words."
+design_sample: "Alright, let's roll, homie. Two hundred metres, hang a left. Easy, easy, we got all day. Ay, slow it down, you ain't outrunnin' nobody. Made it. Told you I know these streets."
 licenses:
-  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
-  kokoro: Apache-2.0 (Kokoro-82M)
-  qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
-  qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-  chatterbox: MIT (Chatterbox)
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
 lines:
   depart:
     style: calm
-    now: ["{lex:start_navigation}. Let's get it.", "Aight. {lex:start_navigation}."]
+    now: ["{lex:start_navigation}, homie.", "Aight. {lex:start_navigation}."]
   continue:
-    at: ["Just cruise for {dist}."]
+    at: ["{Dist}, | just cruise."]
   turn_left:
-    at: ["{Dist}, hang a left.", "Left comin' up in {dist}. Don't sleep on it."]
-    now: ["Go left! Go left!", "Hang it left. Now."]
-  turn_right:
-    at: ["{Dist}, swing right.", "Right comin' up in {dist}. Don't sleep on it."]
-    now: ["Right here, right here!", "Swing it right. Now."]
+    style: firm
+    at: ["{Dist}, | hang a left.", "{Dist}, | swing it left, easy."]
+    now: ["Left here, left here.", "Hang that left."]
   slight_left:
-    at: ["{Dist}, slide left."]
-    now: ["Ease left."]
-  slight_right:
-    at: ["{Dist}, slide right."]
-    now: ["Ease right."]
+    at: ["{Dist}, | slide left."]
+    now: ["slide left."]
   sharp_left:
-    at: ["{Dist}, sharp left, watch it."]
+    style: firm
+    at: ["{Dist}, | sharp left. Watch the rims."]
     now: ["Sharp left!"]
-  sharp_right:
-    at: ["{Dist}, sharp right, watch it."]
-    now: ["Sharp right!"]
-  uturn:
-    at: ["{Dist}, make a U-turn."]
-    now: ["U-turn, right here."]
   keep_left:
-    at: ["{Dist}, stay left."]
-    now: ["Stay left."]
-  keep_right:
-    at: ["{Dist}, stay right."]
-    now: ["Stay right."]
+    at: ["{Dist}, | stay left."]
+    now: ["stay left."]
   exit_left:
-    at: ["{Dist}, exit's on the left."]
-    now: ["Take that exit. Left."]
+    at: ["{Dist}, | catch that exit on the left."]
+    now: ["catch that exit on the left."]
+  turn_right:
+    style: firm
+    at: ["{Dist}, | hang a right.", "{Dist}, | swing it right, easy."]
+    now: ["Right here, right here.", "Hang that right."]
+  slight_right:
+    at: ["{Dist}, | slide right."]
+    now: ["slide right."]
+  sharp_right:
+    style: firm
+    at: ["{Dist}, | sharp right. Watch the rims."]
+    now: ["Sharp right!"]
+  keep_right:
+    at: ["{Dist}, | stay right."]
+    now: ["stay right."]
   exit_right:
-    at: ["{Dist}, exit's on the right."]
-    now: ["Take that exit. Right."]
+    at: ["{Dist}, | catch that exit on the right."]
+    now: ["catch that exit on the right."]
+  uturn:
+    at: ["{Dist}, | bust a U-turn."]
+    now: ["bust a U-turn."]
   merge:
-    now: ["Slide on in. Merge."]
+    now: ["Slide on in there."]
   roundabout:
-    at: ["{Dist}, roundabout comin' up."]
-    now: ["Into the roundabout."]
+    at: ["{Dist}, | we got a roundabout."]
+    now: ["Into the roundabout, nice and slow."]
   roundabout_exit:
     exits: ["You want the {nth} exit."]
   arrive_soon:
     now: ["{lex:destination} is right up here."]
   arrive:
     style: excited
-    now: ["{lex:arrived}. Told you, easy.", "{lex:arrived}. We good."]
+    now: ["{lex:arrived}. Told you, I know these streets.", "{lex:arrived}. Too easy."]
   arrive_stop:
-    now: ["{lex:stop}. Do your thing, then we roll."]
+    now: ["{lex:stop}. Do your thing, then we bounce."]
   reroute:
-    now: ["Nah, we good. {lex:rerouting}.", "Missed it? No sweat. {lex:rerouting}."]
+    now: ["Nah, that ain't it. {lex:rerouting}.", "Missed it? No stress. {lex:rerouting}."]
   back_on_route:
-    now: ["Back on track."]
+    now: ["There we go. Back on track."]
   speeding:
     style: firm
-    now: ["Whoa, easy on the gas.", "Slow it down a notch, we good."]
+    now: ["Ay, slow it down.", "Easy on the gas. Cops love this block."]
   chatter:
     style: calm
-    now: ["Smooth sailing from here.", "Nice open road. Take it easy."]
+    now: ["Windows down, music up. We good.", "Nice open road. Enjoy it."]
