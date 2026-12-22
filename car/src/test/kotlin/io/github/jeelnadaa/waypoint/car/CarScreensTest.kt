@@ -18,6 +18,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.jeelnadaa.waypoint.core.map.CameraRequest
 import io.github.jeelnadaa.waypoint.core.map.FollowMode
+import io.github.jeelnadaa.waypoint.core.map.MarkerKind
+import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
@@ -40,7 +43,7 @@ class CarScreensTest {
 
     @Test fun browsingShowsSearchAndTheWorldsWordForSavedPlaces() {
         val t = CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate
-        assertThat(titles(t)).containsExactly("Search", "Hideouts").inOrder()
+        assertThat(titles(t)).containsExactly("Search", "Hideouts", null).inOrder() // the last one is the menu
         assertThat(t.navigationInfo).isNull()
         assertThat(t.mapActionStrip!!.actions.first()).isEqualTo(Action.PAN)
     }
@@ -191,5 +194,214 @@ class CarScreensTest {
         map.setVisibleArea(left = 320, top = 0, right = 1600, bottom = 720, width = 1600, height = 800, dpi = 320)
         assertThat(map.padding.value.calculateTopPadding().value).isEqualTo(0f)
         assertThat(map.padding.value.calculateBottomPadding().value).isEqualTo(40f)
+    }
+
+    // --- the car has what the phone has ---
+
+    private fun rows(screen: androidx.car.app.Screen): List<Row> =
+        ((screen.onGetTemplate() as MapWithContentTemplate).contentTemplate as ListTemplate).singleList!!.items.map { it as Row }
+    private fun names(screen: androidx.car.app.Screen) = rows(screen).map { it.title.toString() }
+    private fun open(screen: androidx.car.app.Screen, row: String): androidx.car.app.Screen {
+        click(rows(screen).first { it.title.toString() == row })
+        return screens.screensPushed.last()
+    }
+    private val station = RouteStop(GeoPoint(37.005, -122.0), "Station")
+    private val bank = RouteStop(GeoPoint(37.007, -122.0), "Bank")
+    private val saloon = RouteStop(GeoPoint(37.01, -122.0), "Saloon")
+    private fun trip(vararg stops: RouteStop, guidance: io.github.jeelnadaa.waypoint.core.nav.GuidanceState? = FakeCarHost.guidance()) = CarTrip(
+        FakeCarHost.route(), stops.last().name, guidance, rerouting = false, arrived = false,
+        nextStopName = stops.first().name.takeIf { stops.size > 1 }, hasNextStop = stops.size > 1, stops = stops.toList(),
+    )
+
+    @Test fun onTheLastStretchTheStopIsWhatComesNext() {
+        host.trip.value = trip(station, saloon, guidance = FakeCarHost.guidance().copy(next = null, nextStopDistanceRemaining = 420.0, nextStopSecondsRemaining = 40.0))
+        val t = CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate
+        val info = t.navigationInfo as RoutingInfo
+        assertThat(info.isLoading).isFalse()
+        assertThat(info.currentStep!!.cue.toString()).isEqualTo("Station")
+        assertThat(info.currentStep!!.maneuver!!.type).isEqualTo(Maneuver.TYPE_DESTINATION)
+        assertThat(info.currentDistance!!.displayDistance).isEqualTo(420.0)
+        assertThat(t.destinationTravelEstimate!!.remainingTimeSeconds).isEqualTo(40)
+        assertThat(t.destinationTravelEstimate!!.tripText.toString()).isEqualTo("Station")
+    }
+
+    @Test fun theTurnAfterTheNextOneIsShownToo() {
+        val right = FakeCarHost.left.copy(type = 10, instruction = "Turn right onto Elm Street.", streetNames = listOf("Elm Street"), beginShapeIndex = 2)
+        host.trip.value = trip(saloon, guidance = FakeCarHost.guidance().copy(then = right))
+        val info = (CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate).navigationInfo as RoutingInfo
+        assertThat(info.nextStep!!.cue.toString()).isEqualTo("Turn right onto Elm Street.")
+        assertThat(info.nextStep!!.maneuver!!.type).isEqualTo(Maneuver.TYPE_TURN_NORMAL_RIGHT)
+    }
+
+    @Test fun aTripHasFourButtonsAndTheThirdIsTheMenu() {
+        host.trip.value = trip(saloon)
+        val t = CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate
+        assertThat(titles(t)).containsExactly(null, null, null, "End").inOrder()
+        click(t.actionStrip!!.actions[2])
+        assertThat(screens.screensPushed.last()).isInstanceOf(CarMenuScreen::class.java)
+    }
+
+    @Test fun theMenuOffersOnlyWhatThereIs() {
+        val browsing = CarMenuScreen(car, host, map).also { idle() }
+        assertThat(names(browsing)).containsExactly("World", "Voice", "Map").inOrder()
+        assertThat(rows(browsing).map { it.texts.first().toString() }).containsExactly("FRONTIER", "World's own", "Day and night by the sun").inOrder()
+
+        host.trip.value = trip(station, saloon).copy(alternatives = listOf(FakeCarHost.route()), alternativeDeltas = listOf(-240.0))
+        val driving = CarMenuScreen(car, host, map).also { idle() }
+        assertThat(names(driving)).containsExactly("Still ahead", "Other ways", "World", "Voice", "Map").inOrder()
+        assertThat(rows(driving)[0].texts.first().toString()).isEqualTo("Station, Saloon")
+        assertThat(rows(driving)[1].texts.first().toString()).isEqualTo("4 min faster")
+    }
+
+    @Test fun worldVoiceAndDayOrNightChangeInTheMiddleOfATrip() {
+        host.trip.value = trip(saloon)
+        val menu = CarMenuScreen(car, host, map).also { idle() }
+        val worlds = open(menu, "World").also { idle() }
+        assertThat(names(worlds).first()).isEqualTo("FRONTIER")
+        assertThat(rows(worlds).first().texts.first().toString()).isEqualTo("In use")
+        click(rows(worlds).first { it.title.toString() == "TACTICAL" })
+        assertThat(host.worldId).isEqualTo("tactical")
+        click(rows(open(menu, "Voice").also { idle() }).last())
+        assertThat(host.voiceId).isEqualTo("sage")
+        click(rows(open(menu, "Map").also { idle() }).last())
+        assertThat(host.appearance.value).isEqualTo(CarAppearance.NIGHT)
+        assertThat(host.trip.value).isNotNull()
+        assertThat(host.ended).isEqualTo(0)
+    }
+
+    @Test fun longListsHaveFurtherPages() {
+        val all = (1..14).toList()
+        val fits = CarTemplates.rows(car)
+        val pages = mutableListOf<Int>()
+        var page = 0
+        val seen = mutableListOf<String>()
+        do {
+            val rows = CarTemplates.page(car, all, page, more = { page = it }) { Row.Builder().setTitle("$it").build() }
+            assertThat(rows.size).isAtMost(fits)
+            seen += rows.map { it.title.toString() }.filter { it != "More" }
+            pages += page
+            rows.last().takeIf { it.title.toString() == "More" }?.let(::click)
+        } while (page != 0)
+        assertThat(seen).containsExactlyElementsIn(all.map { "$it" }).inOrder()
+        assertThat(CarTemplates.page(car, all.take(fits), 0, more = {}) { Row.Builder().setTitle("$it").build() }).hasSize(fits)
+    }
+
+    @Test fun stopsCanBeTakenFirstOrLeftOut() {
+        host.trip.value = trip(station, bank, saloon)
+        val stops = CarStopsScreen(car, host, map)
+        assertThat(names(stops)).containsExactly("Station", "Bank", "Saloon").inOrder()
+        assertThat(names(open(stops, "Station"))).containsExactly("Remove from the trip")
+        val second = CarStopScreen(car, host, map, bank, "Bank")
+        click(rows(second).first { it.title.toString() == "Go here next" })
+        assertThat(host.first).containsExactly(bank)
+        click(rows(second).first { it.title.toString() == "Remove from the trip" })
+        assertThat(host.removed).containsExactly(bank)
+        // Reached in the meantime: nothing left to do with it.
+        host.trip.value = trip(saloon)
+        assertThat(rows(second)).isEmpty()
+    }
+
+    @Test fun anotherWayIsTakenFromTheList() {
+        val other = FakeCarHost.route().copy(distanceMeters = 4200.0)
+        val third = FakeCarHost.route().copy(distanceMeters = 5200.0)
+        host.trip.value = trip(saloon).copy(alternatives = listOf(other, third), alternativeDeltas = listOf(60.0, -120.0))
+        val ways = CarWaysScreen(car, host, map)
+        assertThat(names(ways)).containsExactly("+1 min", "2 min faster").inOrder()
+        assertThat(rows(ways)[1].texts.first().toString()).contains("5.2 km")
+        click(rows(ways)[1])
+        assertThat(host.switchedTo).containsExactly(2)
+    }
+
+    @Test fun searchOffersOneTapSearchesAndTheLastPlacesWithoutTyping() {
+        host.recents.value = listOf(Place("r", "Old Mill", GeoPoint(37.02, -122.0)))
+        val screen = CarSearchScreen(car, host, map, forStop = true)
+        val rows = (screen.onGetTemplate() as SearchTemplate).itemList!!.items.map { it as Row }
+        assertThat(rows.map { it.title.toString() }).containsExactly("Fuel", "Parking", "Old Mill").inOrder()
+        click(rows.first())
+        val found = screens.screensPushed.last() as CarSearchScreen
+        idle()
+        assertThat(host.searches).containsExactly("fuel")
+        click((found.onGetTemplate() as SearchTemplate).itemList!!.items.first() as Row)
+        assertThat(host.addedStops).containsExactly(host.results.first())
+        click(rows.last())
+        assertThat(host.addedStops.last().name).isEqualTo("Old Mill")
+    }
+
+    @Test fun aStopThatCannotBeAddedSaysWhy() {
+        host.trip.value = trip(saloon)
+        host.problem = "No way there"
+        val screen = CarSearchScreen(car, host, map, forStop = true)
+        screen.search("saloon", debounceMs = 0)
+        idle()
+        click((screen.onGetTemplate() as SearchTemplate).itemList!!.items.first() as Row)
+        val said = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).toastsShown.map { it.toString() }
+        assertThat(said.single()).contains("No way there")
+    }
+
+    @Test fun aTripThatWasCutShortGoesOn() {
+        host.open = "Saloon"
+        val controller = androidx.car.app.testing.ScreenController(CarHomeScreen(car, host, map))
+        controller.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        idle()
+        val t = controller.screen.onGetTemplate() as NavigationTemplate
+        assertThat(titles(t)).containsExactly("Continue", "Search", "Hideouts", null).inOrder()
+        click(t.actionStrip!!.actions.first())
+        assertThat(host.continued).isEqualTo(1)
+    }
+
+    @Test fun theCarsOwnDisplaysGetEveryStopAndTheStreetDrivenNow() {
+        val session = WaypointCarSession(host)
+        androidx.car.app.Session::class.java.getDeclaredField("mCarContext").apply { isAccessible = true }.set(session, car)
+        val start = FakeCarHost.left.copy(type = 1, streetNames = listOf("Grand Blvd"), beginShapeIndex = 0)
+        val route = FakeCarHost.route().let { it.copy(legs = listOf(it.legs.first().copy(maneuvers = listOf(start, FakeCarHost.left)))) }
+        val t = trip(station, saloon).copy(route = route)
+        val told = session.tripFor(t, t.guidance!!, io.github.jeelnadaa.waypoint.core.model.Units.METRIC)
+        assertThat(told.destinations.map { it.name.toString() }).containsExactly("Station", "Saloon").inOrder()
+        assertThat(told.currentRoad.toString()).isEqualTo("Grand Blvd")
+        assertThat(told.steps.single().road.toString()).isEqualTo("Main Street")
+        assertThat(told.stepTravelEstimates.single().remainingTimeSeconds).isEqualTo(24) // 240 m of 3 km in 5 minutes
+    }
+
+    @Test fun theMapMarksStopsOnATripAndSavedPlacesOtherwise() {
+        val saved = listOf(SavedPlace("b", "Barber", GeoPoint(37.02, -122.0), SavedPlaceKind.CUSTOM))
+        assertThat(carMarkers(trip(station, saloon), null, saved).map { it.kind to it.label })
+            .containsExactly(MarkerKind.STOP to "1", MarkerKind.DESTINATION to "2").inOrder()
+        assertThat(carMarkers(null, saloon.point, saved).single().kind).isEqualTo(MarkerKind.DESTINATION)
+        assertThat(carMarkers(null, null, saved).single().kind).isEqualTo(MarkerKind.SAVED)
+    }
+
+    @Test fun zoomButtonsWorkWhileTheMapFollows() {
+        map.recenter(headingUp = true)
+        map.rested(16.0)
+        map.zoomBy(1.0)
+        map.zoomBy(1.0)
+        assertThat(map.zoom.value).isEqualTo(18.0)
+        assertThat(map.camera.value).isNull()
+        map.recenter(headingUp = true) // and the button hands the zoom back to the speed
+        assertThat(map.zoom.value).isNull()
+    }
+
+    @Test fun fingerMovesFasterThanTheMapDrawsAddUp() {
+        map.panBy(10f, 5f)
+        map.panBy(3f, 2f)
+        assertThat((map.camera.value as CameraRequest.PanBy).dxPx).isEqualTo(13f)
+        map.handled(map.camera.value)
+        map.panBy(1f, 1f)
+        assertThat((map.camera.value as CameraRequest.PanBy).dxPx).isEqualTo(1f)
+    }
+
+    @Test fun leavingAPreviewGoesBackToTheDriver() {
+        map.recenter(headingUp = true)
+        map.showPreview(listOf(FakeCarHost.route()), saloon.point)
+        assertThat(map.follow.value).isEqualTo(FollowMode.NONE)
+        map.clearPreview()
+        assertThat(map.follow.value).isEqualTo(FollowMode.HEADING_UP)
+    }
+
+    @Test fun theTurnCardHasTheWorldsColourOnlyWhenWhiteReadsOnIt() {
+        fun colors(route: Long, surface: Long) = io.github.jeelnadaa.waypoint.core.map.MapOverlayColors(route.toInt(), 0, 0, 0, 0, null, surface = surface.toInt())
+        assertThat(CarTemplates.cardColor(colors(0xFF8B1E1E, 0xFFF5E9D0))!!.color).isEqualTo(0xFF8B1E1E.toInt())
+        assertThat(CarTemplates.cardColor(colors(0xFFFFD400, 0xFF14181C))!!.color).isEqualTo(0xFF14181C.toInt())
+        assertThat(CarTemplates.cardColor(colors(0xFFFFD400, 0xFFF5E9D0))).isNull()
     }
 }

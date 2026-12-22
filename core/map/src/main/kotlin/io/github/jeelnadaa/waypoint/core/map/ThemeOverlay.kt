@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.core.map
 
+import io.github.jeelnadaa.waypoint.core.themes.Contrast
 import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
 
@@ -20,6 +21,8 @@ fun ThemePack.overlayColors(night: Boolean = manifest.ui.dark): MapOverlayColors
         onSurface = ThemeColor.parse(manifest.ui.onSurface),
         onAccent = ThemeColor.parse(manifest.ui.onAccent),
         border = ThemeColor.parse(manifest.ui.border),
+        onRoute = Contrast.readable(ThemeColor.parse(route), ThemeColor.parse(playerStroke), ThemeColor.parse(manifest.ui.onAccent)),
+        routeText = Contrast.readable(ThemeColor.parse(manifest.ui.surface), ThemeColor.parse(route), ThemeColor.parse(manifest.ui.accent)),
         traffic = traffic?.let {
             TrafficOverlayColors(
                 free = ThemeColor.parse(it.free),

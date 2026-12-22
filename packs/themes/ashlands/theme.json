@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "ashlands",
+  "name": "Ashlands",
+  "version": "1.0.0",
+  "description": "After the end. Rusted highways, dust and hazard yellow.",
+  "style": "style.json",
+  "variants": {
+    "day": "style-day.json",
+    "night": "style-night.json"
+  },
+  "fonts": {
+    "display": "fonts/display.ttf"
+  },
+  "displayScale": 0.95,
+  "ui": {
+    "dark": true,
+    "surface": "#1A1712",
+    "surface2": "#2B261D",
+    "onSurface": "#F1E6CF",
+    "onSurfaceDim": "#BFAF8F",
+    "accent": "#F2C230",
+    "onAccent": "#1C1600",
+    "line": "#3D3527",
+    "border": "#6E5A2E",
+    "borderWidth": 2,
+    "radius": 4,
+    "corners": "cut"
+  },
+  "map": {
+    "land": "#1F1B15",
+    "water": "#24403F",
+    "park": "#2E3520",
+    "building": "#352D22",
+    "roadMinor": "#453B2D",
+    "roadMajor": "#6B5538",
+    "highway": "#B9682A",
+    "highwayCasing": "#1A0F06",
+    "label": "#F1E6CF",
+    "labelHalo": "#15110C",
+    "poiShape": "square",
+    "arrow": "chevron",
+    "route": "#F2C230",
+    "routeCasing": "#2E2300",
+    "routeAlt": "#9A8B6E",
+    "player": "#F2C230",
+    "playerStroke": "#15110C",
+    "traffic": {
+      "free": "#8DB255",
+      "moderate": "#F2C230",
+      "heavy": "#F07B2A",
+      "severe": "#D63A2A"
+    }
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#DCCBA6",
+      "water": "#8FAAA0",
+      "park": "#B7B886",
+      "building": "#C9B58C",
+      "roadMinor": "#F2E7CC",
+      "roadMajor": "#E6CB97",
+      "highway": "#C77A3C",
+      "highwayCasing": "#4A2408",
+      "label": "#2B2113",
+      "labelHalo": "#F3E8CB",
+      "route": "#8A1F12",
+      "routeCasing": "#F6EBD0",
+      "routeAlt": "#7A6B50",
+      "player": "#8A1F12",
+      "playerStroke": "#F6EBD0"
+    }
+  },
+  "lexicon": {
+    "saved_places": {
+      "one": "Shelter",
+      "other": "Shelters"
+    },
+    "home": "Bunker",
+    "work": "The Grind",
+    "destination": "Safe zone",
+    "stop": "Supply run",
+    "start_navigation": "Keep moving",
+    "arrived": "Still alive",
+    "search_hint": "Scavenge the area",
+    "rerouting": "Finding another way",
+    "xp": "Survival"
+  },
+  "defaultVoice": "scavenger",
+  "minAppVersion": 1
+}

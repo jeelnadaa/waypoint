@@ -1,8 +1,14 @@
 package io.github.jeelnadaa.waypoint
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.location.Location
+import android.media.ImageReader
 import android.os.SystemClock
+import androidx.car.app.SurfaceContainer
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -11,11 +17,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.UiDevice
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
+import io.github.jeelnadaa.waypoint.car.CarMapController
+import io.github.jeelnadaa.waypoint.car.CarMapSurface
 import io.github.jeelnadaa.waypoint.core.map.OfflineMaps
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
@@ -153,10 +164,79 @@ class TourTest {
         drive(600.0, 800.0)
         shot("9_drive_frontier_night")
 
+        // A world that is not on the phone: downloaded and put on in the middle of the trip, with its own voice.
+        vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)
+        vm.showQuick(true)
+        val theme = io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME
+        val voice = io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE
+        until("the list of worlds") { state.packs.find(theme, "neon") != null }
+        shot("10_quick_more_worlds")
+        if (state.packs.find(theme, "neon")?.installed != true) vm.getAndUse(state.packs.find(theme, "neon")!!) else vm.selectWorld("neon", finish = false)
+        until("the downloaded world is on", 90) { state.theme?.id == "neon" }
+        until("its voice is here", 120) { state.packs.find(voice, "netrunner")?.installed == true }
+        vm.showQuick(false)
+        drive(800.0, 950.0)
+        check(state.nav != null) { "the trip ended with the download" }
+        shot("11_drive_neon")
+        vm.showStops(true)
+        shot("12_stops")
+        vm.showStops(false)
+        theCarShowsTheSameTrip { drive(it, it + 60.0) }
+        theTripFloatsOverOtherApps { drive(1_010.0, 1_110.0) }
+        check(state.nav != null) { "the trip ended with the small window" }
+
         vm.endTrip()
         until("the end of the trip") { state.nav == null }
         vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)
         Tasks.await(gps.setMockMode(false))
+    }
+
+    /** Android Auto's map on a screen of a car's size, while the phone navigates. The cards are the car's own and not in the picture. */
+    private fun theCarShowsTheSameTrip(drive: (Double) -> Unit) {
+        val host = (compose.activity.application as WaypointApp).carHost
+        val map = CarMapController().apply { recenter(headingUp = true) }
+        val reader = ImageReader.newInstance(1280, 720, PixelFormat.RGBA_8888, 3)
+        val screen = CarMapSurface(compose.activity, host, map)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            screen.onSurfaceAvailable(SurfaceContainer(reader.surface, 1280, 720, 160))
+            screen.onVisibleAreaChanged(Rect(460, 0, 1200, 720)) // left: the turn card, right: the map's buttons
+        }
+        run(8_000)
+        drive(950.0)
+        run(6_000)
+        picture("tour_15_car", reader)
+        instrumentation.runOnMainSync { map.zoomBy(-2.5) }
+        picture("tour_16_car_zoomed_out", reader)
+        instrumentation.runOnMainSync { screen.release() }
+        reader.close()
+        check(state.nav != null) { "the trip ended with the car's screen" }
+    }
+
+    /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
+    private fun picture(name: String, reader: ImageReader) {
+        repeat(20) {
+            run(3_000)
+            if (Shots.save(name, reader) > 200) { run(3_000); Shots.save(name, reader); return }
+        }
+        error("the car's map stays empty: $name")
+    }
+
+    /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
+    private fun theTripFloatsOverOtherApps(drive: () -> Unit) {
+        val activity = compose.activity
+        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
+        until("the small window") { activity.isInPictureInPictureMode && state.floating }
+        val before = state.nav!!.guidance!!.distanceRemaining
+        drive()
+        run(3_000)
+        Shots.take("tour_13_small_window")
+        val g = state.nav!!.guidance!!
+        check(!g.arrived && g.next != null && g.distanceRemaining < before) { "the small window stands still: ${g.distanceRemaining} of $before" }
+        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        until("the whole screen again") { !activity.isInPictureInPictureMode && !state.floating && activity.lifecycle.currentState == Lifecycle.State.RESUMED }
+        shot("14_back_from_small_window")
     }
 
     /** "Download this area" finishes: a small box, all shared tiles and fonts. */

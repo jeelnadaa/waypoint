@@ -1,6 +1,7 @@
 {
  "version": 8,
  "name": "Waypoint offline download",
+ "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
  "sources": {
   "omt": {
    "type": "vector",
@@ -22,7 +23,6 @@
    "attribution": "Terrain: Mapzen, AWS Open Data"
   }
  },
- "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
  "layers": [
   {"id":"hills","type":"hillshade","source":"terrain"},
   {"id":"font-0","type":"symbol","source":"omt","source-layer":"place","layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"]}},

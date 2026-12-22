@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "inkblade",
+  "name": "Ink Blade",
+  "version": "1.0.0",
+  "description": "Brush and paper. Black ink roads and one stroke of vermilion.",
+  "style": "style.json",
+  "variants": {
+    "day": "style-day.json",
+    "night": "style-night.json"
+  },
+  "fonts": {
+    "display": "fonts/display.ttf"
+  },
+  "displayScale": 0.95,
+  "ui": {
+    "dark": false,
+    "surface": "#F6F2E9",
+    "surface2": "#E8E1D2",
+    "onSurface": "#1B1A18",
+    "onSurfaceDim": "#5A5449",
+    "accent": "#B3261E",
+    "onAccent": "#FFF6EE",
+    "line": "#CFC6B4",
+    "border": "#1B1A18",
+    "borderWidth": 2,
+    "radius": 2,
+    "corners": "round"
+  },
+  "map": {
+    "land": "#EFE9DB",
+    "water": "#B4C5C9",
+    "park": "#D0D7BC",
+    "building": "#DDD4C2",
+    "roadMinor": "#FFFFFF",
+    "roadMajor": "#D3C8B1",
+    "highway": "#6A6459",
+    "highwayCasing": "#1B1A18",
+    "label": "#1B1A18",
+    "labelHalo": "#F8F4EB",
+    "poiShape": "circle",
+    "arrow": "blade",
+    "route": "#C22B20",
+    "routeCasing": "#FFF8F0",
+    "routeAlt": "#827A6B",
+    "player": "#C22B20",
+    "playerStroke": "#FFF8F0",
+    "traffic": {
+      "free": "#5E8C61",
+      "moderate": "#C79A2B",
+      "heavy": "#C9602B",
+      "severe": "#8E1B1B"
+    }
+  },
+  "mapVariants": {
+    "night": {
+      "land": "#17171A",
+      "water": "#1D2E36",
+      "park": "#1F2820",
+      "building": "#25252A",
+      "roadMinor": "#36363D",
+      "roadMajor": "#56555E",
+      "highway": "#A39D91",
+      "highwayCasing": "#0C0C0E",
+      "label": "#F3EEE2",
+      "labelHalo": "#0E0E11",
+      "route": "#FF5A4A",
+      "routeCasing": "#2A0806",
+      "routeAlt": "#8D8A92",
+      "player": "#FF5A4A",
+      "playerStroke": "#0E0E11"
+    }
+  },
+  "lexicon": {
+    "saved_places": {
+      "one": "Dojo",
+      "other": "Dojos"
+    },
+    "home": "Hearth",
+    "work": "The Duty",
+    "destination": "Final gate",
+    "stop": "Tea house",
+    "start_navigation": "Begin the path",
+    "arrived": "The path is complete",
+    "search_hint": "Seek a place",
+    "rerouting": "The path bends",
+    "xp": "Honor"
+  },
+  "defaultVoice": "swordmaster",
+  "minAppVersion": 1
+}

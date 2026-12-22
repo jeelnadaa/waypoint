@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "id": "blacktide",
+  "name": "Black Tide",
+  "version": "1.0.0",
+  "description": "A smuggler's sea chart. Teal water, old gold and a red dashed course.",
+  "style": "style.json",
+  "variants": {
+    "day": "style-day.json",
+    "night": "style-night.json"
+  },
+  "fonts": {
+    "display": "fonts/display.ttf"
+  },
+  "displayScale": 1.12,
+  "ui": {
+    "dark": true,
+    "surface": "#10242B",
+    "surface2": "#1B3841",
+    "onSurface": "#F7EBD0",
+    "onSurfaceDim": "#B9C2AE",
+    "accent": "#F0B84B",
+    "onAccent": "#1E1402",
+    "line": "#2B4B54",
+    "border": "#A97B3B",
+    "borderWidth": 2,
+    "radius": 10,
+    "corners": "notch"
+  },
+  "map": {
+    "land": "#EAD9B0",
+    "water": "#5FAAB0",
+    "park": "#A9B776",
+    "building": "#D9C491",
+    "roadMinor": "#FBF0D3",
+    "roadMajor": "#C9A468",
+    "highway": "#A8753A",
+    "highwayCasing": "#3A240D",
+    "label": "#2E1F0C",
+    "labelHalo": "#F8EED2",
+    "poiShape": "diamond",
+    "arrow": "needle",
+    "route": "#A81C26",
+    "routeCasing": "#F9EED2",
+    "routeAlt": "#7C6843",
+    "player": "#A81C26",
+    "playerStroke": "#F9EED2",
+    "traffic": {
+      "free": "#3F8F5A",
+      "moderate": "#D49A22",
+      "heavy": "#C65A25",
+      "severe": "#7E1420"
+    },
+    "routeDash": [
+      2,
+      1.2
+    ]
+  },
+  "mapVariants": {
+    "night": {
+      "land": "#14262B",
+      "water": "#0B3F50",
+      "park": "#1C382C",
+      "building": "#1F363C",
+      "roadMinor": "#31525C",
+      "roadMajor": "#5E6248",
+      "highway": "#B98B42",
+      "highwayCasing": "#0A1416",
+      "label": "#F6EACB",
+      "labelHalo": "#0A171B",
+      "route": "#FF6B5E",
+      "routeCasing": "#33080A",
+      "routeAlt": "#83969A",
+      "player": "#FF6B5E",
+      "playerStroke": "#0A171B",
+      "routeDash": [
+        2,
+        1.2
+      ]
+    }
+  },
+  "lexicon": {
+    "saved_places": {
+      "one": "Cove",
+      "other": "Coves"
+    },
+    "home": "Home port",
+    "work": "The Docks",
+    "destination": "Treasure",
+    "stop": "Port of call",
+    "start_navigation": "Set sail",
+    "arrived": "Land ho",
+    "search_hint": "Search the charts",
+    "rerouting": "Changing course",
+    "xp": "Doubloons"
+  },
+  "defaultVoice": "captain",
+  "minAppVersion": 1
+}

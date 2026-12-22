@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.core.search
 
+import io.github.jeelnadaa.waypoint.core.model.ResumingInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -111,12 +112,15 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
         override fun nextElement(): InputStream {
             current?.close()
             val part = parts[index++]
-            val r = http.newCall(Request.Builder().url(part.url).build()).execute()
-            if (!r.isSuccessful) {
-                r.close()
-                throw IOException("HTTP ${r.code} for ${part.file}")
+            val stream = ResumingInput(part.size) { from ->
+                val r = http.newCall(Request.Builder().url(part.url).apply { if (from > 0) header("Range", "bytes=$from-") }.build()).execute()
+                if (!r.isSuccessful || (from > 0 && r.code != 206)) {
+                    r.close()
+                    throw if (r.code in 400..499) java.io.FileNotFoundException("${part.file}: HTTP ${r.code}") else IOException("HTTP ${r.code} for ${part.file}")
+                }
+                r.body.byteStream()
             }
-            return Checked(part, r.body.byteStream(), onBytes).also { current = it }
+            return Checked(part, stream, onBytes).also { current = it }
         }
 
         /** Reads what the unzipper left, so the last part is checked to its last byte. */

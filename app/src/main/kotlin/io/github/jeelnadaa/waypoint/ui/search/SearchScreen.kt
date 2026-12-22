@@ -85,6 +85,10 @@ fun SearchScreen(
     vm: MainViewModel,
     target: SearchTarget,
     initialQuery: String = "",
+    /** The line of the plan to change. */
+    row: Int = 0,
+    /** The place a distance is measured from. */
+    from: Place? = null,
     /** Places of a kind on the way of the trip or plan. */
     onTheWay: suspend (PlaceCategory) -> List<PlaceAhead>? = vm::placesAhead,
 ) {
@@ -144,8 +148,11 @@ fun SearchScreen(
         }
     }
 
-    fun pick(place: Place) {
-        if (target == SearchTarget.STOP) vm.addStop(place, onTheWay = place.id in ahead) else vm.selectPlace(place)
+    fun pick(place: Place) = when (target) {
+        SearchTarget.DESTINATION -> vm.selectPlace(place)
+        SearchTarget.STOP -> vm.addStop(place, onTheWay = place.id in ahead)
+        SearchTarget.ROW -> vm.setPlanRow(row, place)
+        SearchTarget.DISTANCE -> vm.planBetween(from ?: place, place)
     }
 
     /** "Fuel station" and enter: all of them on the map, like the row in the list. */
@@ -165,7 +172,12 @@ fun SearchScreen(
             WpSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = if (target == SearchTarget.STOP) stringResource(R.string.add_stop, Wp.lex("stop", 1)) else Wp.lex("search_hint"),
+                placeholder = when (target) {
+                    SearchTarget.DESTINATION -> Wp.lex("search_hint")
+                    SearchTarget.STOP -> stringResource(R.string.add_stop, Wp.lex("stop", 1))
+                    SearchTarget.ROW -> stringResource(if (row == 0) R.string.choose_start else R.string.choose_place)
+                    SearchTarget.DISTANCE -> stringResource(R.string.distance_to)
+                },
                 focusRequester = focus,
                 modifier = Modifier.weight(1f),
                 onSearch = ::showAll,
@@ -180,6 +192,24 @@ fun SearchScreen(
         }
         LazyColumn(Modifier.weight(1f)) {
             if (query.isBlank()) {
+                if (target == SearchTarget.ROW || target == SearchTarget.DISTANCE) item {
+                    WpListRow(
+                        title = stringResource(R.string.your_position), leading = { WpIconTile(WpIcons.Locate, size = 40.dp) },
+                        onClick = { if (target == SearchTarget.ROW) vm.setPlanRow(row, null) else player?.fix?.point?.let { vm.planBetween(from!!, null); vm.chooseOnMap(null) } },
+                    )
+                }
+                if (target != SearchTarget.DESTINATION && state.mapMode !is MapMode.Trip) item {
+                    WpListRow(
+                        title = stringResource(R.string.choose_on_map), leading = { WpIconTile(WpIcons.Map, size = 40.dp) },
+                        onClick = {
+                            when (target) {
+                                SearchTarget.DISTANCE -> vm.planBetween(from!!, null)
+                                SearchTarget.ROW -> vm.chooseOnMap(row)
+                                else -> vm.chooseOnMap(MapMode.Planning.NEW_STOP)
+                            }
+                        },
+                    )
+                }
                 item { PlacesOffer(state, near, vm) }
                 item {
                     WpSectionHeader(stringResource(R.string.explore))
@@ -189,10 +219,11 @@ fun SearchScreen(
                 if (saved.isNotEmpty()) {
                     item { WpSectionHeader(Wp.lex("saved_places")) }
                     items(saved, key = { "s" + it.id }) { s ->
+                        val name = displayName(s)
                         WpListRow(
-                            title = displayName(s), subtitle = s.address,
+                            title = name, subtitle = s.address,
                             leading = { WpIconTile(io.github.jeelnadaa.waypoint.ui.home.iconFor(s.kind), size = 40.dp) },
-                            onClick = { if (target == SearchTarget.DESTINATION) vm.selectSaved(s) else pick(Place("saved:${s.id}", s.name, s.point, s.address)) },
+                            onClick = { if (target == SearchTarget.DESTINATION) vm.selectSaved(s) else pick(Place("saved:${s.id}", name, s.point, s.address)) },
                         )
                     }
                 }

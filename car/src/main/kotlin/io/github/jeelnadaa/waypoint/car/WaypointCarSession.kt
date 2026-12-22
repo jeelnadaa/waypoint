@@ -16,6 +16,10 @@ import androidx.lifecycle.lifecycleScope
 import io.github.jeelnadaa.waypoint.core.model.GeoTarget
 import io.github.jeelnadaa.waypoint.core.model.GeoUriParser
 import io.github.jeelnadaa.waypoint.core.model.Place
+import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
+import io.github.jeelnadaa.waypoint.core.nav.streetNow
+import io.github.jeelnadaa.waypoint.core.nav.upNext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -63,6 +67,19 @@ class WaypointCarSession(private val host: CarHost) : Session() {
         }
     }
 
+    internal fun tripFor(t: CarTrip, g: GuidanceState, units: Units): Trip = Trip.Builder().apply {
+        fun to(name: String) = Destination.Builder().setName(name).build()
+        if (t.hasNextStop) addDestination(to(t.nextStopName ?: host.world.value.lexicon.one("stop")), CarTemplates.estimate(g.nextStopDistanceRemaining, g.nextStopSecondsRemaining, units))
+        addDestination(to(t.destinationName), CarTemplates.estimate(g.distanceRemaining, g.secondsRemaining, units))
+        setLoading(t.rerouting)
+        if (!t.rerouting) {
+            val next = g.upNext(t.nextStopName ?: t.destinationName)
+            val pace = if (g.distanceRemaining > 0) g.secondsRemaining / g.distanceRemaining else 0.0
+            addStep(CarTemplates.step(carContext, next, g.lanes, host.drivesOnLeft), CarTemplates.estimate(next.distanceMeters, next.distanceMeters * pace, units))
+        }
+        t.route.streetNow(g)?.let { setCurrentRoad(it) }
+    }.build()
+
     /** Tells Android Auto when we navigate (so other navigation apps stop) and what comes next (cluster displays). */
     private fun reportTrips() {
         val nav = carContext.getCarService(NavigationManager::class.java)
@@ -75,18 +92,7 @@ class WaypointCarSession(private val host: CarHost) : Session() {
                 if (t != null && !t.arrived) {
                     if (!started) { nav.navigationStarted(); started = true }
                     val g = t.guidance ?: return@collect
-                    val estimate = CarTemplates.estimate(g.distanceRemaining, g.secondsRemaining, units)
-                    val trip = Trip.Builder()
-                        .addDestination(Destination.Builder().setName(t.destinationName).build(), estimate)
-                        .setLoading(t.rerouting)
-                        .apply {
-                            val next = g.next
-                            if (next != null && !t.rerouting) {
-                                addStep(CarTemplates.step(carContext, next, g.lanes, host.drivesOnLeft), CarTemplates.estimate(next.distanceMeters, 0.0, units))
-                                next.maneuver.streetNames.firstOrNull()?.let { setCurrentRoad(it) }
-                            }
-                        }
-                        .build()
+                    val trip = tripFor(t, g, units)
                     try { nav.updateTrip(trip) } catch (_: Exception) { }
                 } else if (started) {
                     nav.navigationEnded()

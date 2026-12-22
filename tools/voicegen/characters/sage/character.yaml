@@ -56,10 +56,10 @@ lines:
     now: ["Keep right."]
   exit_left:
     at: ["{Dist}. Take the exit on the left."]
-    now: ["Take the left turning."]
+    now: ["Take the left exit."]
   exit_right:
     at: ["{Dist}. Take the exit on the right."]
-    now: ["Take the right turning."]
+    now: ["Take the right exit."]
   merge:
     now: ["Join the main road ahead."]
   roundabout:

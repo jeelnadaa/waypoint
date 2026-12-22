@@ -1,0 +1,42 @@
+{
+ "version": 8,
+ "name": "Waypoint offline download",
+ "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+ "sources": {
+  "omt": {
+   "type": "vector",
+   "tiles": [
+    "https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf"
+   ],
+   "minzoom": 0,
+   "maxzoom": 14,
+   "attribution": "<a href=\"https://openfreemap.org\">OpenFreeMap</a> <a href=\"https://www.openmaptiles.org/\">© OpenMapTiles</a> Data from <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>"
+  },
+  "terrain": {
+   "type": "raster-dem",
+   "tiles": [
+    "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+   ],
+   "encoding": "terrarium",
+   "tileSize": 256,
+   "maxzoom": 11,
+   "attribution": "Terrain: Mapzen, AWS Open Data"
+  },
+  "buildings": {
+   "type": "vector",
+   "tiles": [
+    "https://buildings.waypoint.invalid/{z}/{x}/{y}.pbf"
+   ],
+   "minzoom": 14,
+   "maxzoom": 14,
+   "attribution": "Google Open Buildings, Microsoft, Overture Maps Foundation"
+  }
+ },
+ "layers": [
+  {"id":"hills","type":"hillshade","source":"terrain"},
+  {"id":"building-more","type":"fill","source":"buildings","source-layer":"building"},
+  {"id":"font-0","type":"symbol","source":"omt","source-layer":"place","layout":{"text-field":["get","name"],"text-font":["Noto Sans Regular"]}},
+  {"id":"font-1","type":"symbol","source":"omt","source-layer":"place","layout":{"text-field":["get","name"],"text-font":["Noto Sans Bold"]}},
+  {"id":"font-2","type":"symbol","source":"omt","source-layer":"place","layout":{"text-field":["get","name"],"text-font":["Noto Sans Italic"]}}
+ ]
+}

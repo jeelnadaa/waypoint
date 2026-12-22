@@ -59,10 +59,38 @@
     <string name="route_error">Could not find a route: %1$s</string>
     <string name="retry">Retry</string>
     <string name="leg_summary">Leg %1$d · %2$s · %3$s</string>
+    <string name="change_place">Change %1$s</string>
+    <string name="choose_start">Choose a start</string>
+    <string name="choose_place">Choose a place</string>
+    <string name="choose_on_map">Choose on the map</string>
+    <string name="choose_on_map_hint">Tap the place on the map</string>
+    <string name="distance">Distance</string>
+    <string name="distance_to">Distance to…</string>
+    <string name="straight_line">%1$s in a straight line</string>
+    <string name="start_from_here">Go from your position instead</string>
     <string name="swap">Swap start and destination</string>
 
     <!-- Trip -->
     <string name="end_trip">End trip</string>
+    <string name="trip_stops">Your trip</string>
+    <string name="change_stops">Change stops</string>
+    <string name="stop_earlier">Go to %1$s earlier</string>
+    <string name="stops_failed">Could not change the trip: %1$s</string>
+    <string name="updating_route">Updating…</string>
+    <string name="resume_trip">Continue to %1$s?</string>
+    <string name="resume_trip_sub">Your last trip was cut short.</string>
+    <string name="resume_action">Continue</string>
+    <string name="floating_trip">Small window while driving</string>
+    <string name="floating_trip_sub">The next turn stays on screen when you open another app.</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_save_sub">Keep it in Drive or on your computer.</string>
+    <string name="backup_restore">Bring places in</string>
+    <string name="backup_restore_sub">A Waypoint backup, or Saved Places.json from Google Takeout.</string>
+    <string name="backup_done">Your places are saved to the file.</string>
+    <string name="backup_failed">The file could not be written.</string>
+    <string name="restore_done">%1$d new places added.</string>
+    <string name="restore_unknown">That file has no saved places in it.</string>
     <string name="off_route">Off route</string>
 
     <!-- Navigation (Phase 2) -->
@@ -131,7 +159,7 @@
     <string name="install">Install</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="credits">Credits</string>
-    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Places by Overture Maps Foundation (Meta, Microsoft, Foursquare and others) · Terrain by Mapzen · Traffic and satellite photos by TomTom · Routing by Valhalla (FOSSGIS) · Search by Photon, place details by Nominatim · Map icons by Maki and Temaki (CC0) · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
+    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Places by Overture Maps Foundation (Meta, Microsoft, Foursquare and others) · Extra buildings by Google Open Buildings (CC BY 4.0) and Microsoft (ODbL) through Overture Maps · Terrain by Mapzen · Traffic and satellite photos by TomTom · Routing by Valhalla (FOSSGIS) · Search by Photon, place details by Nominatim · Map icons by Maki and Temaki (CC0) · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
 
     <!-- Offline maps -->
     <string name="download_visible_area">Download the area on screen</string>
@@ -146,6 +174,7 @@
     <string name="worlds_more">More worlds</string>
     <string name="packs_offline">Couldn\'t load the list. Check your connection.</string>
     <string name="pack_size">%1$s · %2$s MB</string>
+    <string name="size_mb">%1$s MB</string>
     <string name="pack_downloading">Downloading %1$d%%</string>
     <string name="pack_download">Download %1$s</string>
     <string name="pack_update">Update %1$s</string>
@@ -155,6 +184,21 @@
     <string name="pack_error_invalid">This pack is broken and was not installed.</string>
     <string name="pack_error_too_new">Needs a newer version of Waypoint.</string>
     <!-- Offline routing (SPEC.md §7.2) -->
+    <string name="country_title">All of %1$s</string>
+    <string name="country_sub">Map, buildings, roads and every place in one go. Everything works without internet afterwards: looking around, searching and navigating.</string>
+    <string name="country_download">Download everything · %1$s</string>
+    <string name="country_progress">%1$d%% · %2$s to go</string>
+    <string name="country_background">This goes on while you use other apps or lock the phone. If it stops, it carries on from there.</string>
+    <string name="country_ready">Everything is on your phone.</string>
+    <string name="country_space">Only %1$s free. Make some room first.</string>
+    <string name="country_failed">Something didn\'t arrive. Tap to carry on from there.</string>
+    <string name="country_metered">You are on mobile data. Wi-Fi is better for this.</string>
+    <string name="country_map">Map</string>
+    <string name="country_buildings">Buildings</string>
+    <string name="country_buildings_near">Buildings around you</string>
+    <string name="country_part">%1$d%% of %2$s here</string>
+    <string name="country_stop">Stop %1$s</string>
+    <string name="other_areas">Elsewhere in the world</string>
     <string name="offline_routing">Offline routing</string>
     <string name="offline_routing_sub">Download a region\'s roads to plan routes without internet. Routes outside downloaded regions use the online server.</string>
     <string name="routing_download_size">Download · %1$s</string>
@@ -233,6 +277,7 @@
     <string name="ahead_on">in %1$s · on the route</string>
     <string name="speak_to_search">Speak to search</string>
     <string name="shared_pin">Shared location</string>
+    <string name="stop_failed">Couldn\'t add %1$s to your trip. %2$s</string>
     <string name="shared_stop_added">Added %1$s to your trip.</string>
     <string name="link_opening">Opening the shared link…</string>
     <string name="link_failed">No place found in that link.</string>

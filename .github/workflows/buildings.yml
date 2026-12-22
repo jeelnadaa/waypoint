@@ -1,0 +1,124 @@
+# Buildings OpenStreetMap does not have, as map tiles for the whole country (SPEC.md §5.3), published to the "buildings"
+# pre-release: the app streams them from there or downloads them for offline use. Regions: tools/routing/regions.json.
+name: Buildings
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region id from tools/routing/regions.json"
+        required: false
+        default: "india"
+  schedule:
+    - cron: "17 2 9 1,7 *"   # twice a year: outlines from aerial photos change slowly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buildings
+  cancel-in-progress: false
+
+env:
+  REGION: ${{ github.event.inputs.region || 'india' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test the builder
+        run: |
+          pip install -q duckdb pmtiles mapbox-vector-tile pytest
+          python -m pytest -q tools/buildings/tests
+      - id: plan
+        run: |
+          python tools/buildings/build_buildings.py plan "$REGION" > plan.json
+          echo "plan=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+      - name: Make sure the release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view buildings --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Pre-release: never "latest", so the app's update check keeps reading app releases only.
+            gh release create buildings --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Buildings" \
+              --notes "Building outlines OpenStreetMap does not have, as map tiles, SPEC.md §5.3. Built by buildings.yml from Google Open Buildings (CC BY 4.0 / ODbL) and Microsoft building footprints (ODbL), through Overture Maps (ODbL)."
+          fi
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        block: ${{ fromJson(needs.plan.outputs.plan).blocks }}
+    name: Block ${{ matrix.block.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q duckdb pmtiles
+      - name: Build the squares
+        env:
+          RELEASE: ${{ fromJson(needs.plan.outputs.plan).release }}
+          BLOCK: ${{ matrix.block.id }}
+          CELLS: ${{ matrix.block.cells }}
+        run: python tools/buildings/build_buildings.py build "$REGION" "$BLOCK" --release "$RELEASE" --cells "$CELLS"
+      - name: Upload the squares
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in dist/*.pmtiles; do
+            [ -e "$f" ] || continue
+            for try in 1 2 3 4 5; do
+              gh release upload buildings "$f" --repo "$GITHUB_REPOSITORY" --clobber && break
+              [ "$try" = 5 ] && exit 1
+              sleep $((try * 20))
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cells-${{ matrix.block.name }}
+          path: dist/cells-*.json
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cells-*
+          path: dist
+          merge-multiple: true
+      - name: Publish the catalog, remove older squares
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          gh release download buildings --repo "$repo" --pattern buildings.json --dir old 2>/dev/null || true
+          python tools/buildings/build_buildings.py catalog "$REGION" --release "$(jq -r .release <<< "$PLAN")" --expect "$(jq '.blocks | length' <<< "$PLAN")" --old old/buildings.json
+          gh release view buildings --repo "$repo" --json assets -q '.assets[].name' | sort > there.txt
+          jq -r --arg r "$REGION" '.areas[] | select(.id == $r) | .cells[].file' dist/buildings.json | sort > wanted.txt
+          # The app must never see a catalog that points at missing files.
+          missing=$(comm -13 there.txt wanted.txt); [ -z "$missing" ] || { echo "missing: $missing"; exit 1; }
+          gh release upload buildings dist/buildings.json --repo "$repo" --clobber
+          comm -23 there.txt wanted.txt | grep "^buildings-$REGION-" | while read -r a; do
+            gh release delete-asset buildings "$a" --repo "$repo" --yes
+          done

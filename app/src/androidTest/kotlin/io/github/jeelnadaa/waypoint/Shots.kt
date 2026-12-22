@@ -33,6 +33,18 @@ internal object Shots {
         return pixels.contentHashCode()
     }
 
+    /** Saves what was drawn into [reader] (the car's screen) and returns how many different colours it has; 0 when nothing new was drawn. */
+    fun save(name: String, reader: android.media.ImageReader): Int {
+        val image = reader.acquireLatestImage() ?: return 0
+        val plane = image.planes[0]
+        val wide = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        wide.copyPixelsFromBuffer(plane.buffer)
+        val shot = Bitmap.createBitmap(wide, 0, 0, image.width, image.height)
+        image.close()
+        File(dir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return IntArray(shot.width * shot.height).also { shot.getPixels(it, 0, shot.width, 0, 0, shot.width, shot.height) }.toSet().size
+    }
+
     /** The slow emulator's launcher often "isn't responding"; its dialog would cover every picture. */
     private fun closeSystemDialog() {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return

@@ -163,6 +163,20 @@ class PacksTest {
         assertThat(manager.state.value.find(PackKind.VOICE, "outlaw")!!.installed).isFalse()
     }
 
+    @Test fun onlyInstalledPacksAreBroughtUpToDate() = runTest(UnconfinedTestDispatcher()) {
+        val old = zip(voiceFiles("outlaw"))
+        serve(old); installer().install(info(PackKind.VOICE, "outlaw", old, version = 1))
+        val new = zip(voiceFiles("outlaw") + ("clips/extra.ogg" to ByteArray(300) { 2 }))
+        fun row(id: String) = """{"kind":"voice","id":"$id","name":"$id","version":2,"size":${new.size},"sha256":"${sha(new)}","file":"$id.zip"}"""
+        server.enqueue(MockResponse.Builder().body("""{"schema":1,"packs":[${row("sage")},${row("outlaw")}]}""").build())
+        serve(new)
+        val manager = PackManager(PackCatalog(http, server.url("/packs.json").toString()), installer(), this) {}
+        manager.updateInstalled()
+        assertThat(manager.state.value.find(PackKind.VOICE, "outlaw")!!.installedVersion).isEqualTo(2)
+        assertThat(manager.state.value.find(PackKind.VOICE, "sage")!!.installed).isFalse() // never downloads what was not asked for
+        assertThat(File(tmp.root, "voices/outlaw/clips/extra.ogg").isFile).isTrue()
+    }
+
     @Test fun managerReportsAnOfflineCatalog() = runTest(UnconfinedTestDispatcher()) {
         server.enqueue(MockResponse.Builder().code(503).build())
         val manager = PackManager(PackCatalog(http, server.url("/packs.json").toString()), installer(), this) {}

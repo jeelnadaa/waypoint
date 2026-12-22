@@ -1,0 +1,81 @@
+id: shipmind
+name: Shipmind
+theme: deeporbit
+description: "Deep Orbit · impeccably polite starship computer"
+personality: "The onboard computer of a deep space starship. Calm, polite, precise male voice, refined British accent, perfectly even and slightly unsettling, no emotion, soft and very clear, mid-low pitch."
+fx: ship
+speed: 1.05
+voices:
+  elevenlabs: "WLGa2s9qEZtAteypVlCL|Waypoint Shipmind|calm, polite, even|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. The onboard computer of a deep space starship. Calm, polite, precise male voice, refined British accent, perfectly even and slightly unsettling, no emotion, soft and very clear, mid-low pitch."
+design_sample: "Engines online. In two hundred metres, adjust heading to port. Left turn, now. You are exceeding the recommended velocity. I would advise against it. Destination reached. It has been a pleasure to fly with you."
+licenses:
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}. All systems nominal.", "Course laid in. {lex:start_navigation}."]
+  continue:
+    at: ["In {dist}, | maintain heading."]
+  turn_left:
+    style: firm
+    at: ["In {dist}, | turn left.", "In {dist}, | bring us left, please."]
+    now: ["Turn left, now.", "Left, if you please."]
+  slight_left:
+    at: ["In {dist}, | adjust slightly left."]
+    now: ["adjust slightly left."]
+  sharp_left:
+    style: firm
+    at: ["In {dist}, | turn hard left."]
+    now: ["Hard left, now."]
+  keep_left:
+    at: ["In {dist}, | keep left."]
+    now: ["keep left."]
+  exit_left:
+    at: ["In {dist}, | take the exit on the left."]
+    now: ["take the exit on the left."]
+  turn_right:
+    style: firm
+    at: ["In {dist}, | turn right.", "In {dist}, | bring us right, please."]
+    now: ["Turn right, now.", "Right, if you please."]
+  slight_right:
+    at: ["In {dist}, | adjust slightly right."]
+    now: ["adjust slightly right."]
+  sharp_right:
+    style: firm
+    at: ["In {dist}, | turn hard right."]
+    now: ["Hard right, now."]
+  keep_right:
+    at: ["In {dist}, | keep right."]
+    now: ["keep right."]
+  exit_right:
+    at: ["In {dist}, | take the exit on the right."]
+    now: ["take the exit on the right."]
+  uturn:
+    at: ["In {dist}, | make a U-turn, please."]
+    now: ["make a U-turn, please."]
+  merge:
+    now: ["Merging with local traffic."]
+  roundabout:
+    at: ["In {dist}, | enter the roundabout."]
+    now: ["Enter orbit. I mean, the roundabout."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit."]
+  arrive_soon:
+    now: ["{lex:destination} on approach."]
+  arrive:
+    style: calm
+    now: ["{lex:arrived}. A pleasure, as always.", "{lex:arrived}. You may now breathe."]
+  arrive_stop:
+    now: ["{lex:stop} reached. I shall keep the engine warm."]
+  reroute:
+    now: ["That was not the plan. {lex:rerouting}.", "Interesting choice. {lex:rerouting}."]
+  back_on_route:
+    now: ["We are back on course."]
+  speeding:
+    style: firm
+    now: ["You are exceeding the limit. I would advise against it.", "Reduce velocity, please."]
+  chatter:
+    style: calm
+    now: ["No obstacles detected. How peaceful.", "I am monitoring everything. Do relax."]

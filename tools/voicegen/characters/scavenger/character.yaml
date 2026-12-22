@@ -1,0 +1,81 @@
+id: scavenger
+name: Scavenger
+theme: ashlands
+description: "Ashlands · hoarse survivor who trusts no road"
+personality: "A tough woman in her forties who survived the end of the world. Low, hoarse, smoky, tired female voice, dry sarcasm, tense and watchful, American accent, speaks low as if something could hear her. Clear words."
+fx: wasteland
+speed: 1.05
+voices:
+  elevenlabs: "dKYQgDssWZby0Dnu9lqk|Waypoint Scavenger|hoarse, low, wary|designed"
+# The voice was made up from these words with ElevenLabs Voice Design: nobody's recording was used.
+design_prompt: "Studio quality recording. A tough woman in her forties who survived the end of the world. Low, hoarse, smoky, tired female voice, dry sarcasm, tense and watchful, American accent, speaks low as if something could hear her. Clear words."
+design_sample: "Keep moving. Two hundred metres, then left at the wreck. Eyes open, this road eats people. Slow down, fuel's worth more than blood out here. Made it to the shelter. Alive. That's a good day."
+licenses:
+  elevenlabs: ElevenLabs Voice Design, commercial use covered by the owner's paid plan
+lines:
+  depart:
+    style: calm
+    now: ["{lex:start_navigation}. Stay low.", "Daylight's burning. {lex:start_navigation}."]
+  continue:
+    at: ["{Dist}. | Stay on this road."]
+  turn_left:
+    style: firm
+    at: ["{Dist}. | Turn left.", "{Dist}. | Cut left. Eyes open."]
+    now: ["Left. Now.", "Go left. Move."]
+  slight_left:
+    at: ["{Dist}. | Ease left."]
+    now: ["Ease left."]
+  sharp_left:
+    style: firm
+    at: ["{Dist}. | Hard left. Mind the wreck."]
+    now: ["Hard left!"]
+  keep_left:
+    at: ["{Dist}. | Keep left."]
+    now: ["Keep left."]
+  exit_left:
+    at: ["{Dist}. | Take the exit on the left."]
+    now: ["Take the exit on the left."]
+  turn_right:
+    style: firm
+    at: ["{Dist}. | Turn right.", "{Dist}. | Cut right. Eyes open."]
+    now: ["Right. Now.", "Go right. Move."]
+  slight_right:
+    at: ["{Dist}. | Ease right."]
+    now: ["Ease right."]
+  sharp_right:
+    style: firm
+    at: ["{Dist}. | Hard right. Mind the wreck."]
+    now: ["Hard right!"]
+  keep_right:
+    at: ["{Dist}. | Keep right."]
+    now: ["Keep right."]
+  exit_right:
+    at: ["{Dist}. | Take the exit on the right."]
+    now: ["Take the exit on the right."]
+  uturn:
+    at: ["{Dist}. | Turn back."]
+    now: ["Turn back."]
+  merge:
+    now: ["Merge. Trust nobody."]
+  roundabout:
+    at: ["{Dist}. | Roundabout. Bad place to stop."]
+    now: ["Into the roundabout. Keep rolling."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit."]
+  arrive_soon:
+    now: ["{lex:destination} ahead. Almost made it."]
+  arrive:
+    style: calm
+    now: ["{lex:arrived}. That's a good day.", "{lex:arrived}. Bar the door."]
+  arrive_stop:
+    now: ["{lex:stop}. Grab what you need and go."]
+  reroute:
+    now: ["Road's gone. {lex:rerouting}.", "Not that way. {lex:rerouting}."]
+  back_on_route:
+    now: ["Okay. Back on the road."]
+  speeding:
+    style: firm
+    now: ["Slow down. Fuel's worth more than blood.", "Too fast. You'll wake something up."]
+  chatter:
+    style: calm
+    now: ["Quiet out here. Too quiet.", "Empty road. I don't like it."]

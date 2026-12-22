@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "id": "deeporbit",
+  "name": "Deep Orbit",
+  "version": "1.0.0",
+  "description": "A starship chart. Violet dark, pale lanes and a warm engine trail.",
+  "style": "style.json",
+  "variants": {
+    "day": "style-day.json",
+    "night": "style-night.json"
+  },
+  "fonts": {
+    "display": "fonts/display.ttf"
+  },
+  "displayScale": 0.74,
+  "ui": {
+    "dark": true,
+    "surface": "#0B0E1A",
+    "surface2": "#171C30",
+    "onSurface": "#EEF2FF",
+    "onSurfaceDim": "#A3ADCC",
+    "accent": "#FF8A5C",
+    "onAccent": "#210A00",
+    "line": "#262D4A",
+    "border": "#4A5480",
+    "borderWidth": 1,
+    "radius": 20,
+    "corners": "round"
+  },
+  "map": {
+    "land": "#0E1222",
+    "water": "#1B2A5E",
+    "park": "#17343C",
+    "building": "#1E2444",
+    "roadMinor": "#2E3763",
+    "roadMajor": "#4A5690",
+    "highway": "#8E9BD6",
+    "highwayCasing": "#080A14",
+    "label": "#EAEEFF",
+    "labelHalo": "#090C17",
+    "poiShape": "circle",
+    "arrow": "dart",
+    "route": "#FF8A5C",
+    "routeCasing": "#2B0E02",
+    "routeAlt": "#7E8AC4",
+    "player": "#FF8A5C",
+    "playerStroke": "#FFFFFF",
+    "traffic": {
+      "free": "#4FE0B0",
+      "moderate": "#FFD25C",
+      "heavy": "#FF8A3C",
+      "severe": "#FF3D6B"
+    },
+    "routeGlow": true
+  },
+  "mapVariants": {
+    "day": {
+      "land": "#E9ECF6",
+      "water": "#A9BEEA",
+      "park": "#C3DCD3",
+      "building": "#D5DAEB",
+      "roadMinor": "#FFFFFF",
+      "roadMajor": "#C7CFEA",
+      "highway": "#7C8AC9",
+      "highwayCasing": "#20294F",
+      "label": "#161C38",
+      "labelHalo": "#F5F7FF",
+      "route": "#C94712",
+      "routeCasing": "#FFFFFF",
+      "routeAlt": "#5F6A94",
+      "player": "#C94712",
+      "playerStroke": "#FFFFFF"
+    }
+  },
+  "lexicon": {
+    "saved_places": {
+      "one": "Station",
+      "other": "Stations"
+    },
+    "home": "Homeworld",
+    "work": "Command deck",
+    "destination": "Landing site",
+    "stop": "Docking port",
+    "start_navigation": "Launch",
+    "arrived": "Touchdown",
+    "search_hint": "Scan the sector",
+    "rerouting": "Plotting a new course",
+    "xp": "Light years"
+  },
+  "defaultVoice": "shipmind",
+  "minAppVersion": 1
+}

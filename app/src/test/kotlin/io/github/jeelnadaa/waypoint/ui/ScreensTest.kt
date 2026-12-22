@@ -22,6 +22,7 @@ import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.ui.saved.SavedPlacesScreen
 import io.github.jeelnadaa.waypoint.ui.search.SearchScreen
 import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
+import io.github.jeelnadaa.waypoint.ui.settings.countrySection
 import io.github.jeelnadaa.waypoint.ui.settings.routingAreasSection
 import io.github.jeelnadaa.waypoint.ui.settings.searchAreasSection
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
@@ -161,6 +162,64 @@ class ScreensTest {
         }
         compose.onNodeWithText("Couldn't load the list. Check your connection.").performClick()
         assertThat(retried).isTrue()
+    }
+
+    private val sq = io.github.jeelnadaa.waypoint.core.map.BuildingSquare(182, 107, "buildings-india-20261216-182-107.pmtiles", 100_000_000, "", 1_234_567)
+    private val sq2 = sq.copy(x = 100, file = "buildings-india-20261216-100-107.pmtiles", size = 300_000_000)
+    private val india = io.github.jeelnadaa.waypoint.core.map.OfflineTilesState(
+        maps = listOf(io.github.jeelnadaa.waypoint.core.map.BaseMap("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 20261222,
+            listOf(io.github.jeelnadaa.waypoint.core.map.MapPart("basemap-india-20261222.pmtiles.00", 1_600_000_000, "")))),
+        buildings = listOf(io.github.jeelnadaa.waypoint.core.map.BuildingArea("india", "India", 20261216, listOf(sq, sq2))),
+    )
+
+    @Test fun aWholeCountryIsOneDownload() {
+        val vm = viewModel("street")
+        var all: String? = null
+        var some: List<String> = emptyList()
+        var stopped = false
+        val actions = io.github.jeelnadaa.waypoint.ui.settings.CountryActions({ all = it }, { l -> some = l.map { it.file } }, { stopped = true })
+        var tiles by androidx.compose.runtime.mutableStateOf(india)
+        val none = io.github.jeelnadaa.waypoint.core.routing.AreasState() to io.github.jeelnadaa.waypoint.core.search.SearchAreasState()
+        fun country() = io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(tiles, none.first, none.second)
+        show(vm) {
+            androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface)) {
+                countrySection(country(), tiles, GeoPoint(28.1, 76.6), 50_000_000_000, true, actions)
+            }
+        }
+        compose.onNodeWithText("DOWNLOAD EVERYTHING · 2.0 GB", ignoreCase = true).performClick()
+        assertThat(all).isEqualTo("india")
+        compose.onNodeWithText("You are on mobile data. Wi-Fi is better for this.").assertIsDisplayed()
+        compose.onNodeWithText("Buildings around you").performClick()
+        assertThat(some).containsExactly(sq.file)
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_country_street.png")
+
+        tiles = india.copy(files = mapOf(sq2.file to java.io.File(sq2.file)), queue = india.maps[0].parts + sq, current = 700_000_000)
+        assertThat(country().single().percent).isEqualTo(50)
+        compose.onNodeWithText("50% · 1.0 GB to go").assertIsDisplayed()
+        compose.onNodeWithText("Downloading · 43%").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop Map").performClick()
+        assertThat(stopped).isTrue()
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_country_loading_street.png")
+
+        tiles = india.copy(files = (india.maps[0].parts + sq + sq2).associate { it.file to java.io.File(it.file) })
+        assertThat(country().single().complete).isTrue()
+        compose.onNodeWithText("Everything is on your phone.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove Map").assertIsDisplayed()
+    }
+
+    @Test fun aCountryIsReadyOnlyWithItsRoadsAndPlaces() {
+        val files = (india.maps[0].parts + sq + sq2).associate { it.file to java.io.File(it.file) }
+        val road = io.github.jeelnadaa.waypoint.core.routing.RoutingArea("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 2, "3.9.2", tarSize = 9, tarSha256 = "",
+            parts = listOf(io.github.jeelnadaa.waypoint.core.routing.TilePart("a", 1_000_000_000, "")))
+        fun country(e: io.github.jeelnadaa.waypoint.core.routing.AreaEntry) = io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(
+            india.copy(files = files), io.github.jeelnadaa.waypoint.core.routing.AreasState(entries = listOf(e, e.copy(area = road.copy(id = "monaco")))), io.github.jeelnadaa.waypoint.core.search.SearchAreasState()).single()
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, null)).left).isEqualTo(1_000_000_000)
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, 1)).complete).isFalse()
+        assertThat(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, 2)).complete).isTrue()
+        with(country(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, null, progress = 0.25f))) {
+            assertThat(downloading).isTrue()
+            assertThat(left).isEqualTo(750_000_000)
+        }
     }
 
     @Test fun offlineRoutingRegionsShowSizeStateAndActions() {
@@ -424,7 +483,7 @@ class ScreensTest {
             downloaded = java.io.File("../packs/themes"),
         )
         val all = kotlinx.coroutines.runBlocking { repo.all() }
-        assertThat(all.map { it.id }).containsAtLeast("tactical", "street", "frontier", "neon", "blockworld", "retro", "fantasy")
+        assertThat(all.map { it.id }).containsAtLeast("tactical", "street", "frontier", "neon", "blockworld", "retro", "fantasy", "ashlands", "inkblade", "deeporbit", "blacktide")
         all.forEach { pack ->
             val tokens = pack.toTokens(ctx.assets)
             assertThat(tokens.displayBold).isNotNull()
@@ -679,6 +738,66 @@ class ScreensTest {
         compose.onNodeWithText("Temples").assertExists()
         compose.onNodeWithText("Post offices").assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/search_kinds_street.png")
+    }
+
+    private val gate = Place("gate", "India Gate", GeoPoint(28.6129, 77.2295))
+    private val fort = Place("fort", "Red Fort", GeoPoint(28.6562, 77.2410))
+    private fun plan(vm: MainViewModel) = vm.state.value.mapMode as MapMode.Planning
+
+    @Test fun theStartCanBeAnyPlace() {
+        val vm = viewModel("tactical")
+        vm.planTo(fort)
+        assertThat(plan(vm).stops.first().isMyPosition).isTrue()
+        show(vm) { if (it.screen is Screen.Search) SearchScreen(it, null, vm, (it.screen as Screen.Search).target, row = (it.screen as Screen.Search).row) else io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, it.mapMode as MapMode.Planning, vm, gate.point) }
+        compose.onNodeWithText("Your position").performClick()
+        assertThat(vm.state.value.screen).isEqualTo(Screen.Search(SearchTarget.ROW, row = 0))
+        compose.onNodeWithText("Choose on the map").performClick()
+        compose.onNodeWithText("Tap the place on the map").assertIsDisplayed()
+        // A tap on a shop or landmark answers the question instead of adding a stop.
+        vm.onFeatureClick(io.github.jeelnadaa.waypoint.core.map.TappedFeature("Lodhi Garden", "Park", GeoPoint(28.5931, 77.2197)))
+        assertThat(plan(vm).stops.map { it.place?.name }).containsExactly("Lodhi Garden", "Red Fort").inOrder()
+        assertThat(plan(vm).choosing).isNull()
+        // Driving off is offered only from where the phone is.
+        compose.onNodeWithText("Go from your position instead").performClick()
+        assertThat(plan(vm).stops.first().isMyPosition).isTrue()
+    }
+
+    @Test fun distanceBetweenAnyTwoPlaces() {
+        val vm = viewModel("street")
+        vm.selectPlace(gate)
+        show(vm) {
+            when (val m = it.mapMode) {
+                is MapMode.PlaceSelected -> io.github.jeelnadaa.waypoint.ui.home.PlaceSheet(it, null, m, vm)
+                is MapMode.Planning -> io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, m.copy(loading = false, error = null, routes = listOf(io.github.jeelnadaa.waypoint.core.model.Route(
+                    listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(gate.point, fort.point), 6400.0, 1080.0, emptyList())), 6400.0, 1080.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE))), vm)
+                else -> Unit
+            }
+        }
+        compose.onNodeWithText("Distance").performClick()
+        val asked = vm.state.value.screen as Screen.Search
+        assertThat(asked.target).isEqualTo(SearchTarget.DISTANCE)
+        assertThat(asked.from!!.name).isEqualTo("India Gate")
+        compose.onRoot().captureRoboImage("src/test/screenshots/place_distance_street.png")
+        vm.planBetween(asked.from!!, fort)
+        assertThat(plan(vm).straightMeters(null)!!).isWithin(50.0).of(4_944.0)
+        compose.onNodeWithText("4.9 km in a straight line").assertIsDisplayed()
+        compose.onNodeWithText("6.4 km", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/planner_distance_street.png")
+    }
+
+    @Test fun pickingAStopOnTheMapAddsItAndBackOnlyCancelsThePicking() {
+        val vm = viewModel("tactical")
+        vm.planTo(fort)
+        vm.chooseOnMap(MapMode.Planning.NEW_STOP)
+        vm.back()
+        assertThat(plan(vm).choosing).isNull()
+        assertThat(plan(vm).stops).hasSize(2)
+        vm.chooseOnMap(MapMode.Planning.NEW_STOP)
+        vm.onMapClick(gate.point)
+        assertThat(plan(vm).stops.map { it.place?.point }).containsExactly(null, gate.point, fort.point).inOrder()
+        // The same place once more is a stop like any other.
+        vm.addStop(plan(vm).stops[1].place!!)
+        assertThat(plan(vm).stops).hasSize(4)
     }
 
     @Test fun plannerOffersTheBestOrderOnlyWhenItHelps() {

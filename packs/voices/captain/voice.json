@@ -1,0 +1,1194 @@
+{
+ "schema": 1,
+ "id": "captain",
+ "name": "Captain",
+ "theme": "blacktide",
+ "description": "Black Tide · roaring old pirate captain",
+ "units": [
+  "metric"
+ ],
+ "lines": {
+  "depart": {
+   "now": [
+    {
+     "file": "clips/depart_now_a.ogg",
+     "text": "Set sail, ye scurvy dogs!"
+    },
+    {
+     "file": "clips/depart_now_b.ogg",
+     "text": "Anchors up! Set sail!"
+    }
+   ]
+  },
+  "continue": {
+   "50m": [
+    {
+     "file": "clips/continue_50m_a.ogg",
+     "text": "Fifty metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/continue_100m_a.ogg",
+     "text": "A hundred metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/continue_200m_a.ogg",
+     "text": "Two hundred metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/continue_300m_a.ogg",
+     "text": "Three hundred metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/continue_500m_a.ogg",
+     "text": "Five hundred metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/continue_800m_a.ogg",
+     "text": "Eight hundred metres! Steady as she goes! Straight on!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/continue_1km_a.ogg",
+     "text": "One kilometre! Steady as she goes! Straight on!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/continue_1_5km_a.ogg",
+     "text": "One and a half kilometres! Steady as she goes! Straight on!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/continue_2km_a.ogg",
+     "text": "Two kilometres! Steady as she goes! Straight on!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/continue_3km_a.ogg",
+     "text": "Three kilometres! Steady as she goes! Straight on!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/continue_5km_a.ogg",
+     "text": "Five kilometres! Steady as she goes! Straight on!"
+    }
+   ]
+  },
+  "turn_left": {
+   "now": [
+    {
+     "file": "clips/turn_left_now_a.ogg",
+     "text": "Left, I say, left!"
+    },
+    {
+     "file": "clips/turn_left_now_b.ogg",
+     "text": "Turn her left, now!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/turn_left_50m_a.ogg",
+     "text": "Fifty metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_50m_b.ogg",
+     "text": "Fifty metres! Bring her left, matey!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/turn_left_100m_a.ogg",
+     "text": "A hundred metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_100m_b.ogg",
+     "text": "A hundred metres! Bring her left, matey!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/turn_left_200m_a.ogg",
+     "text": "Two hundred metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_200m_b.ogg",
+     "text": "Two hundred metres! Bring her left, matey!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/turn_left_300m_a.ogg",
+     "text": "Three hundred metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_300m_b.ogg",
+     "text": "Three hundred metres! Bring her left, matey!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/turn_left_500m_a.ogg",
+     "text": "Five hundred metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_500m_b.ogg",
+     "text": "Five hundred metres! Bring her left, matey!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/turn_left_800m_a.ogg",
+     "text": "Eight hundred metres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_800m_b.ogg",
+     "text": "Eight hundred metres! Bring her left, matey!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/turn_left_1km_a.ogg",
+     "text": "One kilometre! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_1km_b.ogg",
+     "text": "One kilometre! Bring her left, matey!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/turn_left_1_5km_a.ogg",
+     "text": "One and a half kilometres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_1_5km_b.ogg",
+     "text": "One and a half kilometres! Bring her left, matey!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/turn_left_2km_a.ogg",
+     "text": "Two kilometres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_2km_b.ogg",
+     "text": "Two kilometres! Bring her left, matey!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/turn_left_3km_a.ogg",
+     "text": "Three kilometres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_3km_b.ogg",
+     "text": "Three kilometres! Bring her left, matey!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/turn_left_5km_a.ogg",
+     "text": "Five kilometres! Hard to the left!"
+    },
+    {
+     "file": "clips/turn_left_5km_b.ogg",
+     "text": "Five kilometres! Bring her left, matey!"
+    }
+   ]
+  },
+  "slight_left": {
+   "now": [
+    {
+     "file": "clips/slight_left_now_a.ogg",
+     "text": "Nudge her left!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/slight_left_50m_a.ogg",
+     "text": "Fifty metres! Nudge her left!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/slight_left_100m_a.ogg",
+     "text": "A hundred metres! Nudge her left!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/slight_left_200m_a.ogg",
+     "text": "Two hundred metres! Nudge her left!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/slight_left_300m_a.ogg",
+     "text": "Three hundred metres! Nudge her left!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/slight_left_500m_a.ogg",
+     "text": "Five hundred metres! Nudge her left!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/slight_left_800m_a.ogg",
+     "text": "Eight hundred metres! Nudge her left!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/slight_left_1km_a.ogg",
+     "text": "One kilometre! Nudge her left!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/slight_left_1_5km_a.ogg",
+     "text": "One and a half kilometres! Nudge her left!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/slight_left_2km_a.ogg",
+     "text": "Two kilometres! Nudge her left!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/slight_left_3km_a.ogg",
+     "text": "Three kilometres! Nudge her left!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/slight_left_5km_a.ogg",
+     "text": "Five kilometres! Nudge her left!"
+    }
+   ]
+  },
+  "sharp_left": {
+   "now": [
+    {
+     "file": "clips/sharp_left_now_a.ogg",
+     "text": "Hard left, hold on!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/sharp_left_50m_a.ogg",
+     "text": "Fifty metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/sharp_left_100m_a.ogg",
+     "text": "A hundred metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/sharp_left_200m_a.ogg",
+     "text": "Two hundred metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/sharp_left_300m_a.ogg",
+     "text": "Three hundred metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/sharp_left_500m_a.ogg",
+     "text": "Five hundred metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/sharp_left_800m_a.ogg",
+     "text": "Eight hundred metres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/sharp_left_1km_a.ogg",
+     "text": "One kilometre! Sharp left! Mind the rocks!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/sharp_left_1_5km_a.ogg",
+     "text": "One and a half kilometres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/sharp_left_2km_a.ogg",
+     "text": "Two kilometres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/sharp_left_3km_a.ogg",
+     "text": "Three kilometres! Sharp left! Mind the rocks!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/sharp_left_5km_a.ogg",
+     "text": "Five kilometres! Sharp left! Mind the rocks!"
+    }
+   ]
+  },
+  "keep_left": {
+   "now": [
+    {
+     "file": "clips/keep_left_now_a.ogg",
+     "text": "Keep to the left!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/keep_left_50m_a.ogg",
+     "text": "Fifty metres! Keep to the left!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/keep_left_100m_a.ogg",
+     "text": "A hundred metres! Keep to the left!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/keep_left_200m_a.ogg",
+     "text": "Two hundred metres! Keep to the left!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/keep_left_300m_a.ogg",
+     "text": "Three hundred metres! Keep to the left!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/keep_left_500m_a.ogg",
+     "text": "Five hundred metres! Keep to the left!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/keep_left_800m_a.ogg",
+     "text": "Eight hundred metres! Keep to the left!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/keep_left_1km_a.ogg",
+     "text": "One kilometre! Keep to the left!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/keep_left_1_5km_a.ogg",
+     "text": "One and a half kilometres! Keep to the left!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/keep_left_2km_a.ogg",
+     "text": "Two kilometres! Keep to the left!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/keep_left_3km_a.ogg",
+     "text": "Three kilometres! Keep to the left!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/keep_left_5km_a.ogg",
+     "text": "Five kilometres! Keep to the left!"
+    }
+   ]
+  },
+  "exit_left": {
+   "now": [
+    {
+     "file": "clips/exit_left_now_a.ogg",
+     "text": "Take the exit on the left!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/exit_left_50m_a.ogg",
+     "text": "Fifty metres! Take the exit on the left!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/exit_left_100m_a.ogg",
+     "text": "A hundred metres! Take the exit on the left!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/exit_left_200m_a.ogg",
+     "text": "Two hundred metres! Take the exit on the left!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/exit_left_300m_a.ogg",
+     "text": "Three hundred metres! Take the exit on the left!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/exit_left_500m_a.ogg",
+     "text": "Five hundred metres! Take the exit on the left!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/exit_left_800m_a.ogg",
+     "text": "Eight hundred metres! Take the exit on the left!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/exit_left_1km_a.ogg",
+     "text": "One kilometre! Take the exit on the left!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/exit_left_1_5km_a.ogg",
+     "text": "One and a half kilometres! Take the exit on the left!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/exit_left_2km_a.ogg",
+     "text": "Two kilometres! Take the exit on the left!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/exit_left_3km_a.ogg",
+     "text": "Three kilometres! Take the exit on the left!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/exit_left_5km_a.ogg",
+     "text": "Five kilometres! Take the exit on the left!"
+    }
+   ]
+  },
+  "turn_right": {
+   "now": [
+    {
+     "file": "clips/turn_right_now_a.ogg",
+     "text": "Right, I say, right!"
+    },
+    {
+     "file": "clips/turn_right_now_b.ogg",
+     "text": "Turn her right, now!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/turn_right_50m_a.ogg",
+     "text": "Fifty metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_50m_b.ogg",
+     "text": "Fifty metres! Bring her right, matey!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/turn_right_100m_a.ogg",
+     "text": "A hundred metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_100m_b.ogg",
+     "text": "A hundred metres! Bring her right, matey!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/turn_right_200m_a.ogg",
+     "text": "Two hundred metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_200m_b.ogg",
+     "text": "Two hundred metres! Bring her right, matey!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/turn_right_300m_a.ogg",
+     "text": "Three hundred metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_300m_b.ogg",
+     "text": "Three hundred metres! Bring her right, matey!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/turn_right_500m_a.ogg",
+     "text": "Five hundred metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_500m_b.ogg",
+     "text": "Five hundred metres! Bring her right, matey!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/turn_right_800m_a.ogg",
+     "text": "Eight hundred metres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_800m_b.ogg",
+     "text": "Eight hundred metres! Bring her right, matey!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/turn_right_1km_a.ogg",
+     "text": "One kilometre! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_1km_b.ogg",
+     "text": "One kilometre! Bring her right, matey!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/turn_right_1_5km_a.ogg",
+     "text": "One and a half kilometres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_1_5km_b.ogg",
+     "text": "One and a half kilometres! Bring her right, matey!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/turn_right_2km_a.ogg",
+     "text": "Two kilometres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_2km_b.ogg",
+     "text": "Two kilometres! Bring her right, matey!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/turn_right_3km_a.ogg",
+     "text": "Three kilometres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_3km_b.ogg",
+     "text": "Three kilometres! Bring her right, matey!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/turn_right_5km_a.ogg",
+     "text": "Five kilometres! Hard to the right!"
+    },
+    {
+     "file": "clips/turn_right_5km_b.ogg",
+     "text": "Five kilometres! Bring her right, matey!"
+    }
+   ]
+  },
+  "slight_right": {
+   "now": [
+    {
+     "file": "clips/slight_right_now_a.ogg",
+     "text": "Nudge her right!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/slight_right_50m_a.ogg",
+     "text": "Fifty metres! Nudge her right!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/slight_right_100m_a.ogg",
+     "text": "A hundred metres! Nudge her right!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/slight_right_200m_a.ogg",
+     "text": "Two hundred metres! Nudge her right!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/slight_right_300m_a.ogg",
+     "text": "Three hundred metres! Nudge her right!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/slight_right_500m_a.ogg",
+     "text": "Five hundred metres! Nudge her right!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/slight_right_800m_a.ogg",
+     "text": "Eight hundred metres! Nudge her right!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/slight_right_1km_a.ogg",
+     "text": "One kilometre! Nudge her right!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/slight_right_1_5km_a.ogg",
+     "text": "One and a half kilometres! Nudge her right!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/slight_right_2km_a.ogg",
+     "text": "Two kilometres! Nudge her right!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/slight_right_3km_a.ogg",
+     "text": "Three kilometres! Nudge her right!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/slight_right_5km_a.ogg",
+     "text": "Five kilometres! Nudge her right!"
+    }
+   ]
+  },
+  "sharp_right": {
+   "now": [
+    {
+     "file": "clips/sharp_right_now_a.ogg",
+     "text": "Hard right, hold on!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/sharp_right_50m_a.ogg",
+     "text": "Fifty metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/sharp_right_100m_a.ogg",
+     "text": "A hundred metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/sharp_right_200m_a.ogg",
+     "text": "Two hundred metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/sharp_right_300m_a.ogg",
+     "text": "Three hundred metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/sharp_right_500m_a.ogg",
+     "text": "Five hundred metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/sharp_right_800m_a.ogg",
+     "text": "Eight hundred metres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/sharp_right_1km_a.ogg",
+     "text": "One kilometre! Sharp right! Mind the rocks!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/sharp_right_1_5km_a.ogg",
+     "text": "One and a half kilometres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/sharp_right_2km_a.ogg",
+     "text": "Two kilometres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/sharp_right_3km_a.ogg",
+     "text": "Three kilometres! Sharp right! Mind the rocks!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/sharp_right_5km_a.ogg",
+     "text": "Five kilometres! Sharp right! Mind the rocks!"
+    }
+   ]
+  },
+  "keep_right": {
+   "now": [
+    {
+     "file": "clips/keep_right_now_a.ogg",
+     "text": "Keep to the right!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/keep_right_50m_a.ogg",
+     "text": "Fifty metres! Keep to the right!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/keep_right_100m_a.ogg",
+     "text": "A hundred metres! Keep to the right!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/keep_right_200m_a.ogg",
+     "text": "Two hundred metres! Keep to the right!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/keep_right_300m_a.ogg",
+     "text": "Three hundred metres! Keep to the right!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/keep_right_500m_a.ogg",
+     "text": "Five hundred metres! Keep to the right!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/keep_right_800m_a.ogg",
+     "text": "Eight hundred metres! Keep to the right!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/keep_right_1km_a.ogg",
+     "text": "One kilometre! Keep to the right!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/keep_right_1_5km_a.ogg",
+     "text": "One and a half kilometres! Keep to the right!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/keep_right_2km_a.ogg",
+     "text": "Two kilometres! Keep to the right!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/keep_right_3km_a.ogg",
+     "text": "Three kilometres! Keep to the right!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/keep_right_5km_a.ogg",
+     "text": "Five kilometres! Keep to the right!"
+    }
+   ]
+  },
+  "exit_right": {
+   "now": [
+    {
+     "file": "clips/exit_right_now_a.ogg",
+     "text": "Take the exit on the right!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/exit_right_50m_a.ogg",
+     "text": "Fifty metres! Take the exit on the right!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/exit_right_100m_a.ogg",
+     "text": "A hundred metres! Take the exit on the right!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/exit_right_200m_a.ogg",
+     "text": "Two hundred metres! Take the exit on the right!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/exit_right_300m_a.ogg",
+     "text": "Three hundred metres! Take the exit on the right!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/exit_right_500m_a.ogg",
+     "text": "Five hundred metres! Take the exit on the right!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/exit_right_800m_a.ogg",
+     "text": "Eight hundred metres! Take the exit on the right!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/exit_right_1km_a.ogg",
+     "text": "One kilometre! Take the exit on the right!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/exit_right_1_5km_a.ogg",
+     "text": "One and a half kilometres! Take the exit on the right!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/exit_right_2km_a.ogg",
+     "text": "Two kilometres! Take the exit on the right!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/exit_right_3km_a.ogg",
+     "text": "Three kilometres! Take the exit on the right!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/exit_right_5km_a.ogg",
+     "text": "Five kilometres! Take the exit on the right!"
+    }
+   ]
+  },
+  "uturn": {
+   "now": [
+    {
+     "file": "clips/uturn_now_a.ogg",
+     "text": "Turn the ship around!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/uturn_50m_a.ogg",
+     "text": "Fifty metres! Turn the ship around!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/uturn_100m_a.ogg",
+     "text": "A hundred metres! Turn the ship around!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/uturn_200m_a.ogg",
+     "text": "Two hundred metres! Turn the ship around!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/uturn_300m_a.ogg",
+     "text": "Three hundred metres! Turn the ship around!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/uturn_500m_a.ogg",
+     "text": "Five hundred metres! Turn the ship around!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/uturn_800m_a.ogg",
+     "text": "Eight hundred metres! Turn the ship around!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/uturn_1km_a.ogg",
+     "text": "One kilometre! Turn the ship around!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/uturn_1_5km_a.ogg",
+     "text": "One and a half kilometres! Turn the ship around!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/uturn_2km_a.ogg",
+     "text": "Two kilometres! Turn the ship around!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/uturn_3km_a.ogg",
+     "text": "Three kilometres! Turn the ship around!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/uturn_5km_a.ogg",
+     "text": "Five kilometres! Turn the ship around!"
+    }
+   ]
+  },
+  "merge": {
+   "now": [
+    {
+     "file": "clips/merge_now_a.ogg",
+     "text": "Merge! Join the fleet!"
+    }
+   ]
+  },
+  "roundabout": {
+   "now": [
+    {
+     "file": "clips/roundabout_now_a.ogg",
+     "text": "Into the roundabout!"
+    }
+   ],
+   "50m": [
+    {
+     "file": "clips/roundabout_50m_a.ogg",
+     "text": "Fifty metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "100m": [
+    {
+     "file": "clips/roundabout_100m_a.ogg",
+     "text": "A hundred metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "200m": [
+    {
+     "file": "clips/roundabout_200m_a.ogg",
+     "text": "Two hundred metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "300m": [
+    {
+     "file": "clips/roundabout_300m_a.ogg",
+     "text": "Three hundred metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "500m": [
+    {
+     "file": "clips/roundabout_500m_a.ogg",
+     "text": "Five hundred metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "800m": [
+    {
+     "file": "clips/roundabout_800m_a.ogg",
+     "text": "Eight hundred metres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "1km": [
+    {
+     "file": "clips/roundabout_1km_a.ogg",
+     "text": "One kilometre! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "1.5km": [
+    {
+     "file": "clips/roundabout_1_5km_a.ogg",
+     "text": "One and a half kilometres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "2km": [
+    {
+     "file": "clips/roundabout_2km_a.ogg",
+     "text": "Two kilometres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "3km": [
+    {
+     "file": "clips/roundabout_3km_a.ogg",
+     "text": "Three kilometres! Roundabout ahead, like a whirlpool!"
+    }
+   ],
+   "5km": [
+    {
+     "file": "clips/roundabout_5km_a.ogg",
+     "text": "Five kilometres! Roundabout ahead, like a whirlpool!"
+    }
+   ]
+  },
+  "roundabout_exit": {
+   "1": [
+    {
+     "file": "clips/roundabout_exit_1_a.ogg",
+     "text": "Take the first exit!"
+    }
+   ],
+   "2": [
+    {
+     "file": "clips/roundabout_exit_2_a.ogg",
+     "text": "Take the second exit!"
+    }
+   ],
+   "3": [
+    {
+     "file": "clips/roundabout_exit_3_a.ogg",
+     "text": "Take the third exit!"
+    }
+   ],
+   "4": [
+    {
+     "file": "clips/roundabout_exit_4_a.ogg",
+     "text": "Take the fourth exit!"
+    }
+   ],
+   "5": [
+    {
+     "file": "clips/roundabout_exit_5_a.ogg",
+     "text": "Take the fifth exit!"
+    }
+   ],
+   "6": [
+    {
+     "file": "clips/roundabout_exit_6_a.ogg",
+     "text": "Take the sixth exit!"
+    }
+   ]
+  },
+  "arrive_soon": {
+   "now": [
+    {
+     "file": "clips/arrive_soon_now_a.ogg",
+     "text": "Treasure on the horizon!"
+    }
+   ]
+  },
+  "arrive": {
+   "now": [
+    {
+     "file": "clips/arrive_now_a.ogg",
+     "text": "Land ho! The treasure be ours!"
+    },
+    {
+     "file": "clips/arrive_now_b.ogg",
+     "text": "Land ho! Drinks for all hands!"
+    }
+   ]
+  },
+  "arrive_stop": {
+   "now": [
+    {
+     "file": "clips/arrive_stop_now_a.ogg",
+     "text": "Port of call! Stretch yer sea legs!"
+    }
+   ]
+  },
+  "reroute": {
+   "now": [
+    {
+     "file": "clips/reroute_now_a.ogg",
+     "text": "Blast! Wrong way! Changing course!"
+    },
+    {
+     "file": "clips/reroute_now_b.ogg",
+     "text": "Arr, no matter! Changing course!"
+    }
+   ]
+  },
+  "back_on_route": {
+   "now": [
+    {
+     "file": "clips/back_on_route_now_a.ogg",
+     "text": "Back on course, me hearties!"
+    }
+   ]
+  },
+  "speeding": {
+   "now": [
+    {
+     "file": "clips/speeding_now_a.ogg",
+     "text": "Slow her down, or we'll hit the rocks!"
+    },
+    {
+     "file": "clips/speeding_now_b.ogg",
+     "text": "Easy! Ye'll tear the sails!"
+    }
+   ]
+  },
+  "chatter": {
+   "now": [
+    {
+     "file": "clips/chatter_now_a.ogg",
+     "text": "Fair winds and open road!"
+    },
+    {
+     "file": "clips/chatter_now_b.ogg",
+     "text": "Not a navy ship in sight!"
+    }
+   ]
+  }
+ }
+}

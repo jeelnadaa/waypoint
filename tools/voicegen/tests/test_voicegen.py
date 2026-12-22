@@ -7,7 +7,7 @@ import pytest
 from voicegen import pack, script
 
 CHARS = pathlib.Path(__file__).resolve().parents[1] / "characters"
-NAMES = ["sergeant", "hustler", "outlaw", "netrunner", "builder", "arcade", "sage"]
+NAMES = ["sergeant", "hustler", "outlaw", "netrunner", "builder", "arcade", "sage", "scavenger", "swordmaster", "shipmind", "captain"]
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -121,6 +121,9 @@ def test_every_character_says_the_roundabout_exit():
         assert "third" in exits["3"]
         # A driver must hear the plain word, whatever the world calls it.
         assert all("roundabout" in l.text.lower() for l in lines if l.event == "roundabout"), d.name
+        assert all("exit" in l.text.lower() for l in lines if l.event.startswith("exit_") or l.event == "roundabout_exit"), d.name
+        for side in ("left", "right"):
+            assert all(side in l.text.lower() for l in lines if l.event.endswith("_" + side)), d.name
 
 
 def test_elevenlabs_answers_are_cached_and_capped(tmp_path, monkeypatch):
@@ -138,3 +141,82 @@ def test_elevenlabs_answers_are_cached_and_capped(tmp_path, monkeypatch):
     a.credits = a.budget
     with pytest.raises(RuntimeError, match="credits"):
         a._fetch("id", {}, tmp_path / "y.mp3")
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_each_recording_is_made_once_and_only_bad_ones_again(tmp_path):
+    from voicegen import adapters, qa
+    lines = script.expand(script.load_character(CHARS / "captain"), "metric")
+    asked = []
+
+    class Counting(adapters.ToneAdapter):
+        def synthesize_batch(self, items, voice, speed=1.0, seed=0):
+            asked.extend((seed, *i) for i in items)
+            return super().synthesize_batch(items, voice, speed, seed)
+
+    class Stutters(qa.Checker):
+        """The first take of "Hard to the left!" says it twice."""
+        def __init__(self): super().__init__(use_asr=False)
+        def check(self, text, a):
+            bad = text == "Hard to the left!" and sum(t == text for _, t, _ in asked) == 1
+            return qa.TakeReport(not bad, 0 if bad else 10, ["said twice"] if bad else [], text)
+
+    pack.build(CHARS / "captain", "tone", takes=3, out_root=tmp_path, units="metric", batch_size=200, adapter=Counting(), checker=Stutters(), log=lambda *_: None)
+    first = [a[1:] for a in asked if a[0] == 0]
+    assert len(first) == len(set(first)) < 80 < len(lines)
+    assert first.count(("Two hundred metres!", "")) == 1
+    assert [a[1] for a in asked if a[0] == 1] == ["Hard to the left!"]
+    assert not [a for a in asked if a[0] == 2]
+    assert len(list((tmp_path / "captain" / "clips").iterdir())) == len(lines)
+
+
+def test_every_world_has_its_sound():
+    from voicegen import qa
+    for d in CHARS.iterdir():
+        assert script.load_character(d).get("fx", "") in qa.THEME_FX, d.name
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+@pytest.mark.parametrize("fx", ["radio", "car", "synth", "arcade", "hall", "ship", "wasteland", "deck", "room"])
+def test_effects_leave_the_words_whole(tmp_path, fx):
+    import numpy as np
+    from voicegen import qa
+    from voicegen.adapters import Audio, ElevenLabsAdapter
+    t = np.arange(44100) / 44100
+    voice = Audio((0.4 * np.sin(2 * np.pi * 900 * t)).astype(np.float32), 44100)
+    f = tmp_path / "a.ogg"
+    qa.encode_ogg(qa.dress(voice, fx), str(f), qa.THEME_FX[fx])
+    out = ElevenLabsAdapter._decode(f).samples
+    assert 0.9 < len(out) / 44100 < 1.8  # nothing cut off, no long tail
+    assert np.sqrt(np.mean(out[4410:39690] ** 2)) > 0.08 and np.max(np.abs(out)) <= 1.2
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_a_slow_voice_can_be_sped_up_at_the_same_pitch():
+    import numpy as np
+    from voicegen import qa
+    from voicegen.adapters import Audio
+    t = np.arange(88200) / 44100
+    out = qa.pace(Audio((0.4 * np.sin(2 * np.pi * 900 * t)).astype(np.float32), 44100), 1.25)
+    assert abs(len(out.samples) / out.rate - 1.6) < 0.05
+    peak = np.argmax(np.abs(np.fft.rfft(out.samples))) * out.rate / len(out.samples)
+    assert abs(peak - 900) < 10
+
+
+def test_a_voice_with_sharp_peaks_is_as_loud_as_a_smooth_one():
+    import numpy as np
+    from voicegen import qa
+    from voicegen.adapters import Audio
+    pyln = pytest.importorskip("pyloudnorm")
+    rate = 44100
+    t = np.arange(rate * 2) / rate
+    smooth = 0.1 * np.sin(2 * np.pi * 400 * t)
+    peaky = smooth.copy()
+    for at in range(3000, len(t) - 300, 9000):  # hard consonants, 18 dB above the voice
+        peaky[at:at + 200] *= 8
+    loud = []
+    for x in (smooth, peaky):
+        out = qa.normalize(Audio(x.astype(np.float32), rate)).samples
+        assert np.max(np.abs(out)) <= qa.PEAK + 1e-4
+        loud.append(pyln.Meter(rate).integrated_loudness(out.astype(np.float64)))
+    assert all(abs(v - qa.TARGET_LUFS) < 1.0 for v in loud), loud

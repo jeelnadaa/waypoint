@@ -7,6 +7,7 @@ import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
+import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
@@ -46,7 +47,26 @@ class FakeCarHost : CarHost {
     override fun startTrip(route: Route, destination: Place) { started = route to destination }
     override fun endTrip() { ended++ }
     override fun toggleMute() { muted.value = !muted.value }
-    override fun addStop(place: Place) { addedStops += place }
+    var problem: String? = null
+    val removed = mutableListOf<RouteStop>()
+    val first = mutableListOf<RouteStop>()
+    var worldId = "frontier"
+    var voiceId = ""
+    var open: String? = null
+    var continued = 0
+    override val recents = MutableStateFlow<List<Place>>(emptyList())
+    override var quickSearches = listOf(CarQuickSearch("Fuel", "fuel"), CarQuickSearch("Parking", "parking"))
+    override val appearance = MutableStateFlow(CarAppearance.AUTO)
+    override fun addStop(place: Place, onProblem: (String) -> Unit) { addedStops += place; problem?.let(onProblem) }
+    override fun removeStop(stop: RouteStop, onProblem: (String) -> Unit) { removed += stop; problem?.let(onProblem) }
+    override fun goFirstTo(stop: RouteStop, onProblem: (String) -> Unit) { first += stop; problem?.let(onProblem) }
+    override suspend fun worlds() = listOf("street", "tactical", "mythic", "frontier", "wasteland", "neon", "voyage", "pixel").map { CarChoice(it, it.uppercase(), it == worldId) }
+    override suspend fun voices() = listOf(CarChoice("", "World's own", voiceId == ""), CarChoice("sage", "Sage", voiceId == "sage"))
+    override suspend fun chooseWorld(id: String) { worldId = id }
+    override suspend fun chooseVoice(id: String) { voiceId = id }
+    override suspend fun setAppearance(a: CarAppearance) { appearance.value = a }
+    override suspend fun openTrip() = open
+    override suspend fun continueTrip(): Boolean { continued++; return true }
     override fun switchRoute(index: Int) { switchedTo += index }
 
     companion object {

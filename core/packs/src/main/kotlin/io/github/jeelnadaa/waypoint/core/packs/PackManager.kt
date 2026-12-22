@@ -67,6 +67,12 @@ class PackManager(
         if (!entry.installed || entry.updateAvailable) install(entry.info).join()
     }
 
+    /** Brings what is already on the phone up to date. */
+    suspend fun updateInstalled() {
+        refresh().join()
+        _state.value.entries.filter { it.updateAvailable && it.progress == null }.forEach { install(it.info).join() }
+    }
+
     private fun publish(catalogError: PackError?) {
         val have = installer.installed()
         _state.update { old ->

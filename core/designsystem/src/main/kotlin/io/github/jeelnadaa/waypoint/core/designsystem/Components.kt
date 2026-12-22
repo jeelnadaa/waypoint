@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -90,7 +91,7 @@ fun WpSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 
 /** Square or round floating button (48 dp+). */
 @Composable
-fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Wp.tokens.onSurface, size: Dp = 50.dp) {
+fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Wp.tokens.onSurface, size: Dp = 50.dp, caption: String? = null) {
     val t = Wp.tokens
     Box(
         modifier = modifier
@@ -102,7 +103,11 @@ fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> U
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (caption == null) 22.dp else 20.dp))
+            // Said out loud by contentDescription already.
+            if (caption != null) Text(caption, style = WpType.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = t.onSurface, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        }
     }
 }
 
@@ -297,7 +302,7 @@ fun <T> WpSegmented(options: List<T>, selected: T, label: @Composable (T) -> Str
 
 /** A banner with an icon, title, subtitle and one action (update ready, offline, errors). */
 @Composable
-fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String?, onAction: () -> Unit, modifier: Modifier = Modifier) {
+fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String?, onAction: () -> Unit, modifier: Modifier = Modifier, onDismiss: Pair<String, () -> Unit>? = null) {
     val t = Wp.tokens
     Row(
         modifier
@@ -319,6 +324,12 @@ fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String
                 Modifier.heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).background(t.accent).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(action, style = WpType.label.copy(fontSize = 14.sp), color = t.onAccent) }
+        }
+        if (onDismiss != null) {
+            Box(
+                Modifier.size(44.dp).clip(wpShape(t.radiusSmall)).clickable(onClickLabel = onDismiss.first, role = Role.Button, onClick = onDismiss.second),
+                contentAlignment = Alignment.Center,
+            ) { Icon(WpIcons.Close, onDismiss.first, tint = t.onSurfaceDim, modifier = Modifier.size(20.dp)) }
         }
     }
 }

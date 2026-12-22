@@ -12,6 +12,8 @@ import io.github.jeelnadaa.waypoint.core.model.RouteLeg
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
+import io.github.jeelnadaa.waypoint.core.model.RouteStop
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +35,13 @@ class AppCarHostTest {
             Thread.sleep(10)
             check(System.currentTimeMillis() < end) { "timed out" }
         }
+    }
+
+    private fun <T> ask(what: suspend () -> T): T {
+        val answer = kotlinx.coroutines.CompletableDeferred<T>()
+        app.graph.appScope.launch { answer.complete(what()) }
+        waitFor { answer.isCompleted }
+        return kotlinx.coroutines.runBlocking { answer.await() }
     }
 
     private fun phone(theme: String): MainViewModel {
@@ -88,5 +97,47 @@ class AppCarHostTest {
         waitFor { vm.state.value.muted }
         vm.toggleMute()
         waitFor { !host.muted.value }
+    }
+
+    @Test fun aWorldPickedInTheCarChangesThePhoneToo() {
+        val vm = phone("street")
+        host.startTrip(route, Place("p", "Saloon", GeoPoint(37.01, -122.0)))
+        waitFor { vm.state.value.mapMode is MapMode.Trip }
+        assertThat(ask { host.worlds() }.filter { it.inUse }.map { it.id }).containsExactly("street")
+        ask { host.chooseWorld("tactical") }
+        waitFor { host.world.value.id == "tactical" && vm.state.value.theme?.id == "tactical" }
+        assertThat(vm.state.value.mapMode).isInstanceOf(MapMode.Trip::class.java)
+        assertThat(host.trip.value).isNotNull()
+    }
+
+    @Test fun voiceAndDayOrNightAreTheSameSettingsAsOnThePhone() {
+        val vm = phone("street")
+        assertThat(ask { host.voices() }.first { it.inUse }.id).isEmpty() // the world's own
+        ask { host.chooseVoice("phone") }
+        waitFor { vm.state.value.settings?.voiceFollowsTheme == false && vm.state.value.settings?.voiceId == "phone" }
+        assertThat(ask { host.voices() }.single { it.inUse }.id).isEqualTo("phone")
+        ask { host.chooseVoice("") }
+        waitFor { vm.state.value.settings?.voiceFollowsTheme == true }
+        ask { host.setAppearance(CarAppearance.NIGHT) }
+        waitFor { vm.state.value.mapIsNight && host.appearance.value == CarAppearance.NIGHT }
+        ask { host.setAppearance(CarAppearance.AUTO) }
+    }
+
+    @Test fun aTripThatWasCutShortIsOfferedInTheCarUntilItEnds() {
+        phone("street")
+        assertThat(ask { host.openTrip() }).isNull()
+        app.graph.tripMemory.save(listOf(RouteStop(GeoPoint(37.01, -122.0), "Saloon")), TravelMode.DRIVE)
+        assertThat(ask { host.openTrip() }).isEqualTo("Saloon")
+        host.startTrip(route, Place("p", "Barber", GeoPoint(37.01, -122.0)))
+        waitFor { host.trip.value != null }
+        assertThat(ask { host.openTrip() }).isNull() // never while driving
+        app.graph.tripMemory.clear()
+    }
+
+    @Test fun oneTapSearchesMeanWhatTheySay() {
+        assertThat(host.quickSearches.map { it.label }).containsAtLeast("Fuel", "Parking", "Toilets")
+        host.quickSearches.forEach { q ->
+            assertThat(io.github.jeelnadaa.waypoint.core.search.PlaceCategory.parse(q.query)).isNotNull()
+        }
     }
 }

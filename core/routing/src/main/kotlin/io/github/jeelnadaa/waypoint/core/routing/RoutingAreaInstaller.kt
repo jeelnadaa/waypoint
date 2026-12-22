@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.core.routing
 
+import io.github.jeelnadaa.waypoint.core.model.ResumingInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -97,9 +98,12 @@ class RoutingAreaInstaller(private val http: OkHttpClient, private val root: Fil
         override fun nextElement(): InputStream {
             current?.close()
             val part = parts[index++]
-            val response = http.newCall(Request.Builder().url(part.url).build()).execute()
-            if (!response.isSuccessful) { response.close(); throw IOException("HTTP ${response.code} for ${part.file}") }
-            return PartStream(part, response.body.byteStream(), onBytes).also { current = it }
+            val stream = ResumingInput(part.size) { from ->
+                val r = http.newCall(Request.Builder().url(part.url).apply { if (from > 0) header("Range", "bytes=$from-") }.build()).execute()
+                if (!r.isSuccessful || (from > 0 && r.code != 206)) { r.close(); throw if (r.code in 400..499) java.io.FileNotFoundException("${part.file}: HTTP ${r.code}") else IOException("HTTP ${r.code} for ${part.file}") }
+                r.body.byteStream()
+            }
+            return PartStream(part, stream, onBytes).also { current = it }
         }
 
         fun drain() {

@@ -1,25 +1,58 @@
 package io.github.jeelnadaa.waypoint.car
 
+import android.graphics.Canvas
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
 import androidx.car.app.model.DateTimeWithZone
+import androidx.car.app.model.Row
 import androidx.car.app.navigation.model.Lane
 import androidx.car.app.navigation.model.LaneDirection as CarLaneDirection
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.TravelEstimate
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
+import io.github.jeelnadaa.waypoint.core.map.MapOverlayColors
 import io.github.jeelnadaa.waypoint.core.model.LaneDirection
 import io.github.jeelnadaa.waypoint.core.model.LaneInfo
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver
+import io.github.jeelnadaa.waypoint.core.themes.Contrast
 import java.util.TimeZone
 
 /** Small builders shared by the car screens. */
 internal object CarTemplates {
 
-    fun icon(ctx: CarContext, res: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(ctx, res)).build()
+    /** The car tints it, so it can be seen on its light and its dark panels. */
+    fun icon(ctx: CarContext, res: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(ctx, res)).setTint(CarColor.DEFAULT).build()
+
+    /** How many rows this car shows in a list (often six while driving). */
+    fun rows(ctx: CarContext): Int = runCatching {
+        ctx.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+    }.getOrDefault(6).coerceAtLeast(2)
+
+    /** One page of [all]; when they do not fit, the last row leads to the next page (and from the last one back to the first). */
+    fun <T> page(ctx: CarContext, all: List<T>, page: Int, more: (Int) -> Unit, row: (T) -> Row): List<Row> {
+        val fits = rows(ctx)
+        if (all.size <= fits) return all.map(row)
+        val pages = all.chunked(fits - 1)
+        val at = page.mod(pages.size)
+        return pages[at].map(row) + Row.Builder().setTitle(ctx.getString(R.string.car_more)).setBrowsable(true).setOnClickListener { more((at + 1) % pages.size) }.build()
+    }
+
+    fun toast(ctx: CarContext, text: String) {
+        runCatching { CarToast.makeText(ctx, text, CarToast.LENGTH_LONG).show() }
+    }
+
+    /** The turn card in the world's own colour, as long as white text can be read on it; else the car's. */
+    fun cardColor(colors: MapOverlayColors): CarColor? = listOf(colors.route, colors.surface).map { it or 0xFF000000.toInt() }
+        .firstOrNull { Contrast.ratio(it, 0xFFFFFFFF.toInt()) >= 4.5 }?.let { CarColor.createCustom(it, it) }
 
     fun action(ctx: CarContext, title: String, iconRes: Int? = null, onClick: () -> Unit): Action =
         Action.Builder().setTitle(title).apply { iconRes?.let { setIcon(icon(ctx, it)) } }.setOnClickListener(onClick).build()
@@ -33,18 +66,33 @@ internal object CarTemplates {
         val maneuver = Maneuver.Builder(type).setIcon(icon(ctx, CarFormat.maneuverIcon(type))).apply {
             if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW || type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) setRoundaboutExitNumber(exit!!)
         }.build()
-        return Step.Builder(next.maneuver.instruction).setManeuver(maneuver).apply {
-            next.maneuver.streetNames.firstOrNull()?.let { setRoad(it) }
+        val street = next.maneuver.streetNames.firstOrNull()
+        return Step.Builder(next.maneuver.instruction.ifBlank { street.orEmpty() }).setManeuver(maneuver).apply {
+            street?.let { setRoad(it) }
             if (lanes.isNotEmpty()) {
-                val activeLane = lanes.firstOrNull { it.active } ?: lanes.first()
                 lanes.forEach { l ->
                     val lb = Lane.Builder()
                     l.directions.forEach { dir -> lb.addDirection(CarLaneDirection.create(laneShape(dir), l.active)) }
                     addLane(lb.build())
                 }
-                setLanesImage(icon(ctx, laneImageRes(activeLane.directions.firstOrNull())))
+                setLanesImage(lanesImage(ctx, lanes))
             }
         }.build()
+    }
+
+    /** All lanes side by side, the ones to be in bright: this picture is what the car shows. */
+    private fun lanesImage(ctx: CarContext, lanes: List<LaneInfo>): CarIcon {
+        val side = 74
+        val picture = createBitmap(side * lanes.size, side)
+        val canvas = Canvas(picture)
+        lanes.forEachIndexed { i, lane ->
+            ContextCompat.getDrawable(ctx, laneImageRes(lane.directions.firstOrNull()))?.mutate()?.apply {
+                alpha = if (lane.active) 255 else 90
+                setBounds(i * side + 7, 7, (i + 1) * side - 7, side - 7)
+                draw(canvas)
+            }
+        }
+        return CarIcon.Builder(IconCompat.createWithBitmap(picture)).setTint(CarColor.DEFAULT).build()
     }
 
     internal fun laneShape(dir: LaneDirection): Int = when (dir) {
@@ -71,9 +119,9 @@ internal object CarTemplates {
         else -> R.drawable.ic_mnv_straight
     }
 
-    fun estimate(meters: Double, seconds: Double, units: Units, now: Long = System.currentTimeMillis()): TravelEstimate =
+    fun estimate(meters: Double, seconds: Double, units: Units, to: String? = null, now: Long = System.currentTimeMillis()): TravelEstimate =
         TravelEstimate.Builder(
             CarFormat.distance(meters, units),
             DateTimeWithZone.create(now + (seconds * 1000).toLong(), TimeZone.getDefault()),
-        ).setRemainingTimeSeconds(seconds.toLong().coerceAtLeast(0)).build()
+        ).setRemainingTimeSeconds(seconds.toLong().coerceAtLeast(0)).apply { to?.let { setTripText(CarText.create(it)) } }.build()
 }

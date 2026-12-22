@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,8 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.packs.PackEntry
+import io.github.jeelnadaa.waypoint.core.packs.PackKind
 import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
 import io.github.jeelnadaa.waypoint.navigation.NavState
@@ -83,12 +86,18 @@ fun QuickSheet(state: AppUiState, vm: MainViewModel) {
                 WpSectionHeader(stringResource(R.string.world))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.themes.forEach { WorldTile(it, it.id == state.theme?.id, state) { vm.selectWorld(it.id, finish = false) } }
+                    state.packs.of(PackKind.THEME).filter { p -> !p.installed && state.themes.none { it.id == p.info.id } }.forEach { GetTile(it) { vm.getAndUse(it) } }
                 }
                 WpSectionHeader(stringResource(R.string.voice))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     VoiceTile(WpIcons.Globe, stringResource(R.string.voice_of_world), s.voiceFollowsTheme) { vm.setVoiceFollows(true) }
                     state.voices.forEach { v -> VoiceTile(WpIcons.Volume, v.manifest.name, !s.voiceFollowsTheme && s.voiceId == v.id) { vm.chooseVoice(v.id); vm.previewVoice(v.id) } }
+                    state.packs.of(PackKind.VOICE).filter { p -> !p.installed && state.voices.none { it.id == p.info.id } }.forEach { GetTile(it) { vm.getAndUse(it) } }
                     VoiceTile(WpIcons.Phone, stringResource(R.string.voice_phone), !s.voiceFollowsTheme && s.voiceId == Settings.PHONE_VOICE) { vm.chooseVoice(Settings.PHONE_VOICE) }
+                }
+                if (state.packs.catalogError != null && state.packs.entries.isEmpty()) {
+                    WpListRow(stringResource(R.string.packs_offline), leading = { WpIconTile(WpIcons.Wifi, size = 40.dp) },
+                        trailing = { Text(stringResource(R.string.retry), style = WpType.label, color = t.accent) }, onClick = vm::refreshPacks)
                 }
                 WpSectionHeader(stringResource(R.string.map_appearance))
                 WpSegmented(
@@ -161,8 +170,33 @@ private fun WorldTile(pack: ThemePack, on: Boolean, state: AppUiState, onClick: 
             Box(Modifier.align(Alignment.Center).size(14.dp).clip(CircleShape).background(c(map.playerStroke)).padding(2.5.dp).clip(CircleShape).background(c(map.player)))
         }
         Text(
-            pack.manifest.name, style = TextStyle(fontFamily = state.tokensByTheme[pack.id]?.display ?: t.display, fontSize = (13 * pack.manifest.displayScale).sp),
+            pack.manifest.name, modifier = Modifier.heightIn(min = 22.dp).wrapContentHeight(), style = TextStyle(fontFamily = state.tokensByTheme[pack.id]?.display ?: t.display, fontSize = (13 * pack.manifest.displayScale).sp),
             color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A world or voice that is not on the phone yet: one tap downloads it and switches to it. */
+@Composable
+private fun GetTile(entry: PackEntry, onClick: () -> Unit) {
+    val t = Wp.tokens
+    val busy = entry.progress
+    val what = stringResource(R.string.pack_download, entry.info.name)
+    Column(
+        Modifier.width(if (entry.info.kind == PackKind.THEME) 104.dp else 92.dp).heightIn(min = if (entry.info.kind == PackKind.THEME) 96.dp else 84.dp)
+            .clip(wpShape(t.radiusSmall)).border(BorderStroke(1.dp, t.line), wpShape(t.radiusSmall))
+            .clickable(enabled = busy == null, onClickLabel = what, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Icon(WpIcons.Download, null, tint = t.accent, modifier = Modifier.size(20.dp))
+        Text(entry.info.name, style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            when {
+                busy != null -> "${(busy * 100).toInt()}%"
+                entry.error != null -> stringResource(R.string.retry)
+                else -> stringResource(R.string.size_mb, String.format(Locale.ROOT, "%.1f", entry.info.size / 1_048_576.0))
+            },
+            style = WpType.small, color = if (entry.error != null) t.accent else t.onSurfaceDim, maxLines = 1,
         )
     }
 }
@@ -171,9 +205,9 @@ private fun WorldTile(pack: ThemePack, on: Boolean, state: AppUiState, onClick: 
 private fun VoiceTile(icon: ImageVector, name: String, on: Boolean, onClick: () -> Unit) {
     val t = Wp.tokens
     Column(
-        Modifier.width(92.dp).clip(wpShape(t.radiusSmall)).background(if (on) t.accent else t.surface2)
+        Modifier.width(92.dp).heightIn(min = 84.dp).clip(wpShape(t.radiusSmall)).background(if (on) t.accent else t.surface2)
             .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on }.padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
         Icon(icon, null, tint = if (on) t.onAccent else t.accent, modifier = Modifier.size(22.dp))
         Text(name, style = WpType.small, color = if (on) t.onAccent else t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

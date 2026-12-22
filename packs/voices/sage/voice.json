@@ -854,7 +854,7 @@
    "now": [
     {
      "file": "clips/exit_left_now_a.ogg",
-     "text": "Take the left turning."
+     "text": "Take the left exit."
     }
    ],
    "50m": [
@@ -928,7 +928,7 @@
    "now": [
     {
      "file": "clips/exit_right_now_a.ogg",
-     "text": "Take the right turning."
+     "text": "Take the right exit."
     }
    ],
    "50m": [

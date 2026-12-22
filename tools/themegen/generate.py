@@ -14,7 +14,7 @@ import sys
 
 import categories as cat
 import sprites
-from sprites import is_dark, mix
+from sprites import is_dark, legible, mix
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUILT_IN = ROOT / "app" / "src" / "main" / "assets" / "themes"
@@ -25,12 +25,20 @@ TILES = {"type": "vector", "tiles": ["https://tiles.openfreemap.org/planet/lates
          "attribution": '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> '
                         'Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}
 # What "download this area" fetches: the map engine's downloader only reads styles over HTTPS, not from inside the app.
-OFFLINE = pathlib.Path(__file__).resolve().parent / "offline-style.json"
+# Apps before 0.1.35 read offline-style.json, which stays as it was: they cannot fetch the extra buildings.
+OFFLINE_OLD = pathlib.Path(__file__).resolve().parent / "offline-style.json"
+OFFLINE = pathlib.Path(__file__).resolve().parent / "offline-style-2.json"
 GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"
 # Mapzen terrain tiles, AWS Open Data (free, no key): hill shading.
 TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 TERRAIN_SOURCE = {"type": "raster-dem", "tiles": [TERRAIN], "encoding": "terrarium", "tileSize": 256, "maxzoom": 11,
                   "attribution": "Terrain: Mapzen, AWS Open Data"}
+# Buildings OpenStreetMap does not have (SPEC.md §5.3). The app answers this address itself: from the phone, or out of a
+# release file. "invalid" is never a real host, so nothing else can.
+MORE_BUILDINGS = {"type": "vector", "tiles": ["https://buildings.waypoint.invalid/{z}/{x}/{y}.pbf"], "minzoom": 14, "maxzoom": 14,
+                  "attribution": "Google Open Buildings, Microsoft, Overture Maps Foundation"}
+MORE_HEIGHT = 6  # metres: a house of two floors; their real height is not known
+READ = 6  # least contrast between a name on the map and its outline
 REGULAR, BOLD, ITALIC = ["Noto Sans Regular"], ["Noto Sans Bold"], ["Noto Sans Italic"]
 
 NAME = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]
@@ -62,10 +70,12 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     tertiary = mix(major, minor, 0.5)
     service = mix(minor, land, 0.35)
     fam = {f: sprites.family_color(f, m) for f in cat.FAMILIES}
-    text = {f: mix(c, ink, 0.34) for f, c in fam.items()}
-    water_ink = mix(mix(water, away, 0.55), ink, 0.35)
+    ink = legible(ink, halo, 9)
+    text = {f: legible(mix(c, ink, 0.34), halo, READ) for f, c in fam.items()}
+    water_ink = legible(mix(mix(water, away, 0.55), ink, 0.35), halo, READ)
 
-    halo_paint = {"text-halo-color": halo, "text-halo-width": 1.5, "text-halo-blur": 0.3}
+    # A solid outline, not a soft one: names stay readable wherever they fall, on a bright road as on dark ground.
+    halo_paint = {"text-halo-color": halo, "text-halo-width": 1.8, "text-halo-blur": 0}
 
     def fill(id_, layer, color, flt=None, minz=0, opacity=1.0, **paint):
         d = {"id": id_, "type": "fill", "source": "omt", "source-layer": layer, "minzoom": minz,
@@ -87,7 +97,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         d = {"id": id_, "type": "symbol", "source": "omt", "source-layer": layer, "minzoom": minz, "maxzoom": maxz,
              "filter": ["all", HAS_NAME, flt] if flt else HAS_NAME,
              "layout": {"text-field": NAME, "text-font": font, "text-size": size, "text-max-width": 8, "text-padding": 3, **layout},
-             "paint": {"text-color": color, **halo_paint, **(paint or {})}}
+             "paint": {"text-color": legible(color, halo, READ), **halo_paint, **(paint or {})}}
         if sort is not None:
             d["layout"]["symbol-sort-key"] = sort
         return d
@@ -97,6 +107,8 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
 
     # --- Ground: what covers the land -------------------------------------------------------------------------------
     built = mix(land, building, 0.45)
+    # Rivers and lakes that dry up between monsoons.
+    seasonal = ["==", ["get", "intermittent"], 1]
     layers += [
         fill("land-residential", "landuse", built, is_in("class", "residential", "suburb", "neighbourhood", "quarter"), 6,
              zoom((6, 0.35), (11, 0.7), (15, 0.35))),
@@ -119,10 +131,12 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
          "paint": {"hillshade-exaggeration": zoom((4, 0.5), (10, 0.38), (14, 0.22), (16, 0.0)),
                    "hillshade-shadow-color": mix(land, "#000000", 0.6), "hillshade-accent-color": mix(land, "#000000", 0.35),
                    "hillshade-highlight-color": mix(land, "#FFFFFF", 0.35 if dark else 0.8)}},
-        fill("water", "water", water, ["!=", ["get", "brunnel"], "tunnel"]),
-        line("water-edge", ["!=", ["get", "brunnel"], "tunnel"], mix(water, shade if not dark else away, 0.16), [(8, 0.4), (16, 1.6)], 8, "water"),
-        line("waterway", ["all", ["!=", ["get", "brunnel"], "tunnel"], is_in("class", "river", "canal")], water, [(6, 0.6), (12, 2.2), (17, 14)], 6, "waterway"),
-        line("waterway-small", ["all", ["!=", ["get", "brunnel"], "tunnel"], is_in("class", "stream", "drain", "ditch")], water, [(12, 0.5), (17, 3.5)], 12, "waterway"),
+        fill("water", "water", water, ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!", seasonal]]),
+        fill("water-seasonal", "water", mix(land, water, 0.42), ["all", ["!=", ["get", "brunnel"], "tunnel"], seasonal], 8),
+        line("water-edge", ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!", seasonal]], mix(water, shade if not dark else away, 0.16), [(8, 0.4), (16, 1.6)], 8, "water"),
+        line("waterway", ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!", seasonal], is_in("class", "river", "canal")], water, [(6, 0.6), (12, 2.2), (17, 14)], 6, "waterway"),
+        line("waterway-small", ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!", seasonal], is_in("class", "stream", "drain", "ditch")], water, [(12, 0.5), (17, 3.5)], 12, "waterway"),
+        line("waterway-seasonal", ["all", ["!=", ["get", "brunnel"], "tunnel"], seasonal], mix(land, water, 0.7), [(9, 0.5), (12, 1.2), (17, 5)], 9, "waterway", "butt", dash=[3, 2]),
         fill("aeroway", "aeroway", mix(land, fam["transit"], 0.10), is_in("class", "aerodrome", "apron", "heliport"), 10, 0.9),
         line("runway", is_in("class", "runway"), mix(land, away, 0.30 if dark else 0.0) if dark else "#FFFFFF", [(10, 1.6), (14, 14), (17, 46)], 10, "aeroway", "butt"),
         line("taxiway", is_in("class", "taxiway"), mix(land, away, 0.2) if dark else "#FFFFFF", [(12, 0.8), (15, 5), (18, 16)], 12, "aeroway"),
@@ -132,7 +146,10 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     roof = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 0, building, 60, mix(building, away, 0.10), 200, mix(building, away, 0.22)]
     flat = fill("building", "building", building, None, 13, zoom((13, 0.0), (14, 0.75), (15.2, 1.0)))
     flat["paint"]["fill-outline-color"] = mix(building, shade if not dark else away, 0.13)
-    layers.append(flat)
+    more = json.loads(json.dumps(flat))
+    more.update({"id": "building-more", "source": "buildings", "minzoom": 14})
+    more["paint"]["fill-opacity"] = zoom((14, 0.0), (14.4, 0.75), (15.2, 1.0))
+    layers += [more, flat]
 
     # --- Roads -------------------------------------------------------------------------------------------------------
     tunnel, bridge = ["==", ["get", "brunnel"], "tunnel"], ["==", ["get", "brunnel"], "bridge"]
@@ -161,6 +178,8 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         line("tunnel", ["all", tunnel, drivable], mix(land, minor, 0.45), [(12, 1.0), (15, 5.6), (18, 21)], 12, cap="butt"),
         line("ferry", is_in("class", "ferry"), mix(water, away, 0.4), [(6, 0.7), (14, 1.4)], 6, dash=[4, 3]),
         fill("pedestrian", "transportation", mix(minor, land, 0.45), ["all", ["==", ["geometry-type"], "Polygon"], is_in("class", "path", "minor", "service")], 14, 0.8),
+        fill("pier", "transportation", mix(land, minor, 0.5), ["all", ["==", ["geometry-type"], "Polygon"], is_in("class", "pier")], 13),
+        line("pier-line", ["all", ["==", ["geometry-type"], "LineString"], is_in("class", "pier")], mix(land, minor, 0.5), [(13, 0.8), (18, 7)], 13, cap="butt"),
         line("path-casing", ["all", is_in("class", "path"), ["==", ["geometry-type"], "LineString"], ["!=", ["get", "brunnel"], "tunnel"]], land, [(15, 1.6), (18, 5)], 15.2, opacity=0.7),
         line("path", ["all", is_in("class", "path"), ["==", ["geometry-type"], "LineString"], ["!=", ["get", "brunnel"], "tunnel"]],
              mix(minor, contour, 0.75) if not dark else mix(minor, away, 0.12), [(14.5, 0.6), (18, 2.4)], 14.8, dash=[2, 1.4]),
@@ -169,6 +188,12 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         layers.append(line(f"road-{id_}-casing", ["all", ground, flt], casing, cased(width), max(minz, 6), cap="butt" if id_ == "service" else "round"))
     for id_, flt, color, _, width, minz in kinds:
         layers.append(line(f"road-{id_}", ["all", ground, flt], color, width, minz, dash=dash if id_ == "minor" else None))
+    # What a road is like: a broken line down the middle of unpaved ones, private ones fade into the ground.
+    layers += [
+        line("road-unpaved", ["all", ground, ["==", ["get", "surface"], "unpaved"], is_in("class", "minor", "service", "track", "tertiary", "secondary", "primary")],
+             mix(contour, "#A9794A", 0.5), [(14, 0.7), (16, 1.6), (18, 3.2)], 14, cap="butt", dash=[3, 3], opacity=0.75),
+        line("road-private", ["all", ground, ["==", ["get", "access"], "no"], is_in("class", "minor", "service", "track")], land, [(15, 3.6), (16, 6.4), (18, 17)], 15, cap="butt", opacity=0.45),
+    ]
     rail = mix(ink, land, 0.52)
     main_track = ["all", is_in("class", "rail"), ["!", ["has", "service"]], ["!=", ["get", "brunnel"], "tunnel"]]
     metro = ["all", is_in("class", "transit"), ["!", ["has", "service"]]]
@@ -176,6 +201,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         line("rail-yard", ["all", is_in("class", "rail", "transit"), ["has", "service"], ["!=", ["get", "brunnel"], "tunnel"]], rail, [(14.5, 0.4), (18, 1.4)], 14.8, opacity=0.4),
         line("rail", main_track, rail, [(8, 0.6), (13, 0.7), (16, 1.6), (18, 2.6)], 8, opacity=0.7),
         line("rail-ties", main_track, rail, [(15.4, 3), (17, 6), (19, 10)], 15.4, dash=[0.16, 1.8], opacity=0.55),
+        line("cable-car", is_in("class", "aerialway"), rail, [(12, 0.8), (17, 1.8)], 12, dash=[6, 2], opacity=0.8),
         line("metro-tunnel", ["all", metro, tunnel], fam["transit"], [(11, 0.9), (16, 2.4)], 11, dash=[3, 2], opacity=0.45),
         line("metro", ["all", metro, ["!=", ["get", "brunnel"], "tunnel"]], fam["transit"], [(11, 1.0), (16, 2.8)], 11, opacity=0.7),
     ]
@@ -197,6 +223,9 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     layers += [
         border("border-state", 4, mix(ink, land, 0.55), [(4, 0.6), (10, 1.4)], 4, [3, 2]),
         border("border-country", 2, mix(ink, land, 0.32), [(1, 0.8), (6, 1.6), (10, 2.6)], 1, None),
+        {"id": "building-more-3d", "type": "fill-extrusion", "source": "buildings", "source-layer": "building", "minzoom": 15,
+         "paint": {"fill-extrusion-color": building, "fill-extrusion-opacity": zoom((15, 0.0), (15.8, 0.82 if not dark else 0.88)),
+                   "fill-extrusion-height": zoom((15, 0), (16, MORE_HEIGHT)), "fill-extrusion-vertical-gradient": True}},
         {"id": "building-3d", "type": "fill-extrusion", "source": "omt", "source-layer": "building", "minzoom": 15,
          "filter": ["!", ["has", "hide_3d"]],
          "paint": {"fill-extrusion-color": roof, "fill-extrusion-opacity": zoom((15, 0.0), (15.8, 0.82 if not dark else 0.88)),
@@ -234,16 +263,18 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
     major_poi = [i for i, d in cat.ICONS.items() if d["z"] <= 14.5]
     big = ["match", icon, major_poi, True, False]
     layers += [
-        {"id": "housenumber", "type": "symbol", "source": "omt", "source-layer": "housenumber", "minzoom": 17.4,
+        {"id": "housenumber", "type": "symbol", "source": "omt", "source-layer": "housenumber", "minzoom": 16.6,
          "layout": {"text-field": ["get", "housenumber"], "text-font": REGULAR, "text-size": 10, "text-padding": 4},
-         "paint": {"text-color": mix(ink, building, 0.4), "text-halo-color": building, "text-halo-width": 1}},
+         "paint": {"text-color": legible(mix(ink, building, 0.4), building, READ), "text-halo-color": building, "text-halo-width": 1}},
+        label("aeroway-ref", "aeroway", ["all", ["has", "ref"], is_in("class", "runway", "taxiway")], zoom((13, 9), (17, 13)), mix(ink, land, 0.25), BOLD, 13.5,
+              **{"text-field": ["get", "ref"], "symbol-placement": "line", "symbol-spacing": 260, "text-max-width": 99}),
         app_places("poi-places", "places", zoom((15, 10.5), (18, 11.5)), zoom((15, 0.64), (17, 0.76), (19, 1.0)), REGULAR, 2),
         # Everything, street level.
         poi("poi-all", 17, [["!", big]], 11.5, zoom((17, 0.78), (19, 1.0)), pad=1),
         # One step out: only what has earned its zoom, thinned by local rank.
         poi("poi-street", 15, [["!", big], ["<=", first, 16.5], ["<=", rank, ["step", Z, 30, 16, 150]]], 11, zoom((15, 0.68), (17, 0.78)), pad=4),
-        label("road-name-small", "transportation_name", is_in("class", "minor", "service", "track", "path"), zoom((15, 10.5), (18, 12.5)), mix(ink, land, 0.12),
-              minz=15, **{"symbol-placement": "line", "symbol-spacing": 260, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name-small", "transportation_name", is_in("class", "minor", "service", "track", "path"), zoom((15, 11), (18, 13.5)), mix(ink, land, 0.12),
+              minz=15, paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 260, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
         label("water-name-line", "water_name", ["==", ["geometry-type"], "LineString"], zoom((10, 11), (16, 14)), water_ink, ITALIC, 10,
               **{"symbol-placement": "line", "symbol-spacing": 340, "text-letter-spacing": 0.12, "text-max-width": 99}),
         label("waterway-name", "waterway", is_in("class", "river", "canal"), zoom((12, 11), (17, 13.5)), water_ink, ITALIC, 12,
@@ -251,10 +282,10 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         label("park-name", "park", None, zoom((11, 10.5), (16, 12.5)), text["outdoor"], minz=11.5, sort=rank),
         label("peak", "mountain_peak", ["<=", rank, 4], 11, mix(ink, land, 0.2), minz=10, sort=rank,
               **{"text-field": ["concat", "▲\n", NAME, ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""]]}),
-        label("road-name", "transportation_name", is_in("class", "tertiary", "secondary"), zoom((13, 10.5), (17, 13)), ink, minz=13,
-              **{"symbol-placement": "line", "symbol-spacing": 300, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
-        label("road-name-major", "transportation_name", is_in("class", "primary", "trunk", "motorway"), zoom((12, 11), (17, 14)), ink, minz=12.2,
-              **{"symbol-placement": "line", "symbol-spacing": 320, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name", "transportation_name", is_in("class", "tertiary", "secondary"), zoom((13, 11), (17, 14.5)), ink, BOLD, 13,
+              paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 300, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
+        label("road-name-major", "transportation_name", is_in("class", "primary", "trunk", "motorway"), zoom((12, 11.5), (17, 15.5)), ink, BOLD, 12.2,
+              paint={"text-halo-width": 2.3}, **{"symbol-placement": "line", "symbol-spacing": 320, "text-max-angle": 30, "text-rotation-alignment": "map", "text-max-width": 99}),
         poi("poi-landmark", 12, [big, [">=", ["zoom"], 12], ["<=", rank, 60]], zoom((12, 10.5), (16, 12.5)), zoom((12, 0.7), (16, 0.95)), pad=6),
     ]
     # Landmarks also wait for their own zoom (stations first, then malls, fuel, parks...).
@@ -277,6 +308,8 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
                            "text-field": ["get", "ref"], "text-font": BOLD, "text-size": zoom((6, 9), (14, 10.5)), "text-padding": 12, "icon-padding": 12},
                 "paint": {"text-color": color}}
 
+    layers.append(label("junction-name", "transportation_name", ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "subclass"], "junction"]], zoom((12, 10), (16, 12)), ink, BOLD, 12.5,
+                        **{"text-field": ["coalesce", ["get", "ref"], ["get", "name:latin"], ["get", "name"]]}))
     ref2 = ["slice", ["get", "ref"], 0, 2]
     national = ["match", ref2, ["NH", "NE", "AH"], True, False]
     state = ["match", ref2, ["SH"], True, False]
@@ -319,6 +352,7 @@ def style(theme: dict, m: dict | None = None, variant: str | None = None, sprite
         "version": 8, "name": f"Waypoint {theme['name']}" + (f" ({variant})" if variant else ""), "metadata": meta,
         "sources": {
             "omt": TILES,
+            "buildings": MORE_BUILDINGS,
             "terrain": TERRAIN_SOURCE,
             "places": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "attribution": "Overture Maps Foundation"},
             "results": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
@@ -346,12 +380,14 @@ def outputs_for(theme: dict, folder: pathlib.Path) -> list[tuple[pathlib.Path, d
     return [(path, style(theme, m, variant, prefix + sprite), m, sprite) for path, variant, m, sprite in out]
 
 
-def offline_style() -> dict:
+def offline_style(buildings: bool = True) -> dict:
     """The shared tiles and every font the worlds use, with no pictures or colours: those are in the app already."""
     fonts = [{"id": f"font-{i}", "type": "symbol", "source": "omt", "source-layer": "place", "layout": {"text-field": ["get", "name"], "text-font": font}}
              for i, font in enumerate((REGULAR, BOLD, ITALIC))]
-    return {"version": 8, "name": "Waypoint offline download", "sources": {"omt": TILES, "terrain": TERRAIN_SOURCE}, "glyphs": GLYPHS,
-            "layers": [{"id": "hills", "type": "hillshade", "source": "terrain"}, *fonts]}
+    return {"version": 8, "name": "Waypoint offline download", "glyphs": GLYPHS,
+            "sources": {"omt": TILES, "terrain": TERRAIN_SOURCE, **({"buildings": MORE_BUILDINGS} if buildings else {})},
+            "layers": [{"id": "hills", "type": "hillshade", "source": "terrain"},
+                       *([{"id": "building-more", "type": "fill", "source": "buildings", "source-layer": "building"}] if buildings else []), *fonts]}
 
 
 def main() -> None:
@@ -374,11 +410,11 @@ def main() -> None:
             drawn.add(sprite)
             path.write_text(text, encoding="utf-8", newline="\n")
             print("wrote", path.relative_to(ROOT), f"{len(text) // 1024} KB")
-    text = dumps(offline_style())
-    if not check:
-        OFFLINE.write_text(text, encoding="utf-8", newline="\n")
-    elif not OFFLINE.exists() or OFFLINE.read_text(encoding="utf-8") != text:
-        stale.append(str(OFFLINE))
+    for path, text in ((OFFLINE_OLD, dumps(offline_style(False))), (OFFLINE, dumps(offline_style()))):
+        if not check:
+            path.write_text(text, encoding="utf-8", newline="\n")
+        elif not path.exists() or path.read_text(encoding="utf-8") != text:
+            stale.append(str(path))
     if stale:
         print("Out of date (run tools/themegen/generate.py):", *stale, sep="\n  ")
         sys.exit(1)

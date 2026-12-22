@@ -5,24 +5,30 @@ import android.app.Application
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import io.github.jeelnadaa.waypoint.AppGraph
+import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.data.MapAppearance
+import io.github.jeelnadaa.waypoint.core.data.Settings
 import io.github.jeelnadaa.waypoint.core.map.MapPlace
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.VisibleArea
-import io.github.jeelnadaa.waypoint.core.search.GeoBox
-import io.github.jeelnadaa.waypoint.ui.toMapPlace
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
+import io.github.jeelnadaa.waypoint.core.model.TrafficIncident
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.search.GeoBox
+import io.github.jeelnadaa.waypoint.core.search.PlaceCategory
 import io.github.jeelnadaa.waypoint.core.themes.SunTimes
 import io.github.jeelnadaa.waypoint.navigation.NavState
 import io.github.jeelnadaa.waypoint.ui.PlayerChange
+import io.github.jeelnadaa.waypoint.ui.label
+import io.github.jeelnadaa.waypoint.ui.toMapPlace
 import io.github.jeelnadaa.waypoint.ui.toMarker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The app side of Android Auto: the same settings, places, search, routing and navigation session as the phone. */
@@ -50,17 +57,21 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         .stateIn(scope, SharingStarted.WhileSubscribed(3_000), null)
 
     override val world: StateFlow<CarWorld> = combine(
-        graph.settings.settings.map { Triple(it.themeId, it.mapAppearance, if (it.trafficEnabled) it.trafficApiKey.ifBlank { io.github.jeelnadaa.waypoint.BuildConfig.TOMTOM_TRAFFIC_KEY }.trim().takeIf { k -> k.isNotEmpty() } else null) }.distinctUntilChanged(),
-        player.map { p -> p?.point?.let { (it.lat * 2).toInt() to (it.lon * 2).toInt() } }.distinctUntilChanged(),
+        graph.settings.settings.map { s ->
+            val key = graph.tomTomKey(s)
+            Look(s.themeId, s.mapAppearance, key.takeIf { s.trafficEnabled }, key.takeIf { s.satellite })
+        }.distinctUntilChanged(),
+        // Dusk can come in the middle of a trip.
+        player.map { p -> SunTimes.isNight(System.currentTimeMillis(), p?.point) }.distinctUntilChanged(),
         graph.packsChanged.map { Unit }.let { f -> flow { emit(Unit); emitAll(f) } },
-    ) { (id, appearance, trafficKey), _, _ ->
-        val t = graph.themes.byId(id)
-        val night = when (appearance) {
+    ) { look, _, _ ->
+        val t = graph.themes.byId(look.themeId)
+        val night = when (look.appearance) {
             MapAppearance.DAY -> false
             MapAppearance.NIGHT -> true
             MapAppearance.AUTO -> SunTimes.isNight(System.currentTimeMillis(), player.value?.point)
         }
-        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(night), t.lexicon, trafficKey)
+        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(night), t.lexicon, look.trafficKey, look.satelliteKey)
     }.stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
 
     override val trip: StateFlow<CarTrip?> = graph.navigation.state.map { it?.toCar() }
@@ -82,7 +93,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         var found = emptyList<Place>()
         // On a trip "petrol pump" means the ones ahead, not the one just passed.
         val nav = graph.navigation.state.value
-        val asked = io.github.jeelnadaa.waypoint.core.search.PlaceCategory.parse(query)?.takeIf { it.area == null }
+        val asked = PlaceCategory.parse(query)?.takeIf { it.area == null }
         if (nav != null && asked != null && nav.route.points.size >= 2) {
             withTimeoutOrNull(5_000) {
                 found = graph.hybridSearch.along(asked.category, io.github.jeelnadaa.waypoint.core.model.RoadLine(nav.route.points), nav.guidance?.progress?.distanceAlong ?: 0.0, onlineAllowed = true).map { it.place }
@@ -97,6 +108,12 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         val lat = (area.north - area.south) * 0.35
         val lon = (area.east - area.west) * 0.35
         return graph.hybridSearch.onMap(GeoBox(area.south - lat, area.west - lon, area.north + lat, area.east + lon), area.zoom).map { it.place.toMapPlace(it.rank) }
+    }
+
+    override val incidents: StateFlow<List<TrafficIncident>> = graph.trafficSigns.incidents
+
+    override fun lookAt(area: VisibleArea) {
+        if (world.value.trafficApiKey != null) graph.trafficSigns.lookAt(area)
     }
 
     override suspend fun routesTo(destination: Place): List<Route> {
@@ -118,22 +135,60 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override fun toggleMute() = graph.setMuted(!graph.muted.value)
 
-    override fun addStop(place: Place) {
-        val nav = graph.navigation.state.value ?: return
-        scope.launch {
-            val here = here() ?: nav.route.points.firstOrNull() ?: return@launch
-            val updatedRemaining = buildList {
-                addAll(nav.remainingStops.dropLast(1))
-                add(RouteStop(place.point, place.name))
-                add(nav.remainingStops.last())
-            }
-            val routes = runCatching {
-                graph.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, units.value)
-            }.getOrNull() ?: return@launch
-            val newRoute = routes.firstOrNull() ?: return@launch
-            graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
-            graph.places.addRecent(place)
-        }
+    override fun addStop(place: Place, onProblem: (String) -> Unit) = change(onProblem) { graph.trips.addStop(place, player.value?.point, units.value) }
+
+    override fun removeStop(stop: RouteStop, onProblem: (String) -> Unit) = change(onProblem) { graph.trips.removeStop(stop, player.value?.point, units.value) }
+
+    override fun goFirstTo(stop: RouteStop, onProblem: (String) -> Unit) = change(onProblem) {
+        val at = graph.navigation.state.value?.remainingStops?.indexOf(stop) ?: -1
+        if (at <= 0) "" else graph.trips.moveStop(stop, -at, player.value?.point, units.value)
+    }
+
+    private fun change(onProblem: (String) -> Unit, what: suspend () -> String?) {
+        scope.launch { what()?.takeIf { it.isNotEmpty() }?.let(onProblem) }
+    }
+
+    override val recents: StateFlow<List<Place>> = graph.places.state.map { it.recents }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override val quickSearches: List<CarQuickSearch>
+        get() = listOf(PlaceCategory.FUEL, PlaceCategory.FOOD, PlaceCategory.ATM, PlaceCategory.PARKING, PlaceCategory.TOILET, PlaceCategory.CHARGING, PlaceCategory.PHARMACY, PlaceCategory.HOSPITAL)
+            .map { CarQuickSearch(app.getString(it.label()), it.words.first()) }
+
+    override suspend fun worlds(): List<CarChoice> {
+        val now = world.value.id
+        return graph.themes.all().map { CarChoice(it.id, it.manifest.name, it.id == now) }
+    }
+
+    override suspend fun voices(): List<CarChoice> {
+        val s = graph.settings.settings.first()
+        val own = !s.voiceFollowsTheme
+        return listOf(CarChoice(WORLDS_OWN, app.getString(R.string.voice_of_world), !own)) +
+            graph.voices.all().map { CarChoice(it.id, it.manifest.name, own && it.id == s.voiceId) } +
+            CarChoice(Settings.PHONE_VOICE, app.getString(R.string.voice_phone), own && s.voiceId == Settings.PHONE_VOICE)
+    }
+
+    override suspend fun chooseWorld(id: String) = graph.useWorld(id)
+
+    override suspend fun chooseVoice(id: String) {
+        if (id != WORLDS_OWN) graph.settings.setVoice(id)
+        graph.settings.setVoiceFollowsTheme(id == WORLDS_OWN)
+    }
+
+    override val appearance: StateFlow<CarAppearance> = graph.settings.settings.map { CarAppearance.valueOf(it.mapAppearance.name) }
+        .stateIn(scope, SharingStarted.Eagerly, CarAppearance.AUTO)
+
+    override suspend fun setAppearance(a: CarAppearance) { graph.settings.setMapAppearance(MapAppearance.valueOf(a.name)) }
+
+    override suspend fun openTrip(): String? = withContext(Dispatchers.IO) { graph.tripMemory.load() }
+        ?.takeIf { !graph.navigation.active }?.let { it.stops.last().name.ifBlank { world.value.lexicon.one("destination") } }
+
+    override suspend fun continueTrip(): Boolean {
+        val open = withContext(Dispatchers.IO) { graph.tripMemory.load() } ?: return false
+        val stops = listOf(RouteStop(here() ?: return false)) + open.routeStops
+        val routes = graph.route(stops, open.mode, units.value)
+        graph.trips.start(routes.firstOrNull() ?: return false, stops, open.mode, routes.drop(1))
+        return true
     }
 
     override fun switchRoute(index: Int) {
@@ -157,6 +212,14 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             alternativeDeltas = alternativeDeltas,
             nextStopName = if (hasNext) remainingStops.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: lexicon.one("stop") else null,
             hasNextStop = hasNext,
+            stops = remainingStops,
         )
+    }
+
+    /** What of the settings the car map shows. */
+    private data class Look(val themeId: String?, val appearance: MapAppearance, val trafficKey: String?, val satelliteKey: String?)
+
+    private companion object {
+        const val WORLDS_OWN = ""
     }
 }

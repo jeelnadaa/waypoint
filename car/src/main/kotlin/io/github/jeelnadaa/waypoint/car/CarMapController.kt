@@ -26,15 +26,34 @@ class CarMapController {
     private val _pin = MutableStateFlow<GeoPoint?>(null)
     /** Destination marker while previewing. */
     val pin: StateFlow<GeoPoint?> = _pin.asStateFlow()
+    /** The zoom the driver chose while the map follows; null leaves it to the speed and the next turn. */
+    private val _zoom = MutableStateFlow<Double?>(null)
+    val zoom: StateFlow<Double?> = _zoom.asStateFlow()
     private var token = 0L
+    private var done = 0L
+    private var zoomNow = 17.0
+    private var before = FollowMode.FOLLOW
+
+    /** The map did this request. Fingers may report faster than it draws, so what still waits is added up. */
+    fun handled(request: CameraRequest?) { request?.let { done = it.token } }
+
+    /** Where the camera came to rest. */
+    fun rested(zoom: Double) { zoomNow = zoom }
 
     fun panBy(dxPx: Float, dyPx: Float) {
         _follow.value = FollowMode.NONE
-        _camera.value = CameraRequest.PanBy(dxPx, dyPx, ++token)
+        val waiting = (_camera.value as? CameraRequest.PanBy)?.takeIf { it.token > done }
+        _camera.value = CameraRequest.PanBy(dxPx + (waiting?.dxPx ?: 0f), dyPx + (waiting?.dyPx ?: 0f), ++token)
     }
 
+    /** While following, the camera moves every frame and would swallow a zoom of its own: it is told what to aim for. */
     fun zoomBy(delta: Double) {
-        _camera.value = CameraRequest.ZoomBy(delta, ++token)
+        if (_follow.value != FollowMode.NONE) {
+            _zoom.value = ((_zoom.value ?: zoomNow) + delta).coerceIn(4.0, 20.0)
+            return
+        }
+        val waiting = (_camera.value as? CameraRequest.ZoomBy)?.takeIf { it.token > done }
+        _camera.value = CameraRequest.ZoomBy(delta + (waiting?.delta ?: 0.0), ++token)
     }
 
     /** Pinch: the car reports a scale factor; the map zooms in powers of two. */
@@ -43,18 +62,22 @@ class CarMapController {
     }
 
     fun recenter(headingUp: Boolean) {
+        _zoom.value = null
         _follow.value = if (headingUp) FollowMode.HEADING_UP else FollowMode.FOLLOW
     }
 
     fun showPreview(routes: List<Route>, destination: GeoPoint) {
+        if (_pin.value == null) before = _follow.value
         _preview.value = routes
         _pin.value = destination
         _follow.value = FollowMode.NONE
-        val points = routes.firstOrNull()?.points ?: listOf(destination)
+        val points = routes.flatMap { it.points }.ifEmpty { listOf(destination) }
         _camera.value = CameraRequest.Fit(points, ++token)
     }
 
+    /** Back to where the map was: a preview that led to nothing must not leave the driver looking at it. */
     fun clearPreview() {
+        if (_pin.value != null && _follow.value == FollowMode.NONE) _follow.value = before
         _preview.value = emptyList()
         _pin.value = null
     }
