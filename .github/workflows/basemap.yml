@@ -9,9 +9,6 @@ on:
         description: "Region id from tools/routing/regions.json"
         required: false
         default: "india"
-  push:
-    branches: [india-buildings]
-    paths: [".github/workflows/basemap.yml", "tools/basemap/**"]
   schedule:
     - cron: "23 1 12 * *"   # monthly: fresh OpenStreetMap data
 

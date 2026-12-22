@@ -153,6 +153,24 @@ class TourTest {
         drive(600.0, 800.0)
         shot("9_drive_frontier_night")
 
+        // A world that is not on the phone: downloaded and put on in the middle of the trip, with its own voice.
+        vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)
+        vm.showQuick(true)
+        val theme = io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME
+        val voice = io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE
+        until("the list of worlds") { state.packs.find(theme, "neon") != null }
+        shot("10_quick_more_worlds")
+        if (state.packs.find(theme, "neon")?.installed != true) vm.getAndUse(state.packs.find(theme, "neon")!!) else vm.selectWorld("neon", finish = false)
+        until("the downloaded world is on", 90) { state.theme?.id == "neon" }
+        until("its voice is here", 120) { state.packs.find(voice, "netrunner")?.installed == true }
+        vm.showQuick(false)
+        drive(800.0, 950.0)
+        check(state.nav != null) { "the trip ended with the download" }
+        shot("11_drive_neon")
+        vm.showStops(true)
+        shot("12_stops")
+        vm.showStops(false)
+
         vm.endTrip()
         until("the end of the trip") { state.nav == null }
         vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)

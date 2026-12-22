@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -90,7 +91,7 @@ fun WpSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 
 /** Square or round floating button (48 dp+). */
 @Composable
-fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Wp.tokens.onSurface, size: Dp = 50.dp) {
+fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Wp.tokens.onSurface, size: Dp = 50.dp, caption: String? = null) {
     val t = Wp.tokens
     Box(
         modifier = modifier
@@ -102,7 +103,11 @@ fun WpIconButton(icon: ImageVector, contentDescription: String, onClick: () -> U
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (caption == null) 22.dp else 20.dp))
+            // Said out loud by contentDescription already.
+            if (caption != null) Text(caption, style = WpType.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = t.onSurface, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        }
     }
 }
 

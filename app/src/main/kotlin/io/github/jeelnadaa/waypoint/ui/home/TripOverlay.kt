@@ -67,6 +67,8 @@ import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.delayAhead
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.navigation.NavState
+import io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import io.github.jeelnadaa.waypoint.feature.game.HeatMeter
@@ -171,6 +173,7 @@ private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.
                 nav?.rerouting == true -> Banner(WpIcons.Route, Wp.lex("rerouting", 1), null, accent = true)
                 g?.arrived == true -> Banner(WpIcons.Flag, Wp.lex("arrived", 1), nav.remainingStops.lastOrNull()?.name, accent = true)
                 g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then, vm.drivesOnLeft, g.lanes) }
+                g != null -> nav.lastStretch()?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, null, vm.drivesOnLeft, g.lanes) }
             }
             // A clearly quicker way gets a banner; every other way is listed below and on the map.
             val better = nav?.alternativeDeltas?.withIndex()?.minByOrNull { it.value }?.takeIf { it.value <= RouteLines.WORTH_SWITCHING_S }
@@ -202,7 +205,7 @@ private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.
                 )
             }
             WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
-            WpIconButton(WpIcons.Layers, stringResource(R.string.map_and_voice), { vm.showQuick(true) })
+            WpIconButton(WpIcons.Layers, stringResource(R.string.map_and_voice), { vm.showQuick(true) }, caption = stringResource(R.string.world))
             WpIconButton(WpIcons.Compass, stringResource(R.string.driving_hud), vm::toggleHud)
             if (state.follow != io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP) {
                 // Shown only after the map was moved by hand.
@@ -457,6 +460,13 @@ private fun HeatMeterBar(level: Int) {
     }
 }
 
+/** No turn left before the next stop: then the stop itself is what comes next. */
+private fun NavState.lastStretch(): UpcomingManeuver? {
+    val g = guidance ?: return null
+    val stop = remainingStops.firstOrNull() ?: return null
+    return UpcomingManeuver(Maneuver(type = 4, instruction = "", streetNames = listOf(stop.name).filter { it.isNotBlank() }, lengthMeters = 0.0, timeSeconds = 0.0, beginShapeIndex = 0), g.nextStopDistanceRemaining)
+}
+
 /** The trip in a small window over another app: the next turn, and when it ends. Nothing to press. */
 @Composable
 fun FloatingTrip(state: AppUiState, vm: MainViewModel) {
@@ -465,7 +475,7 @@ fun FloatingTrip(state: AppUiState, vm: MainViewModel) {
     val g = state.nav?.guidance
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth().background(t.surface).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val next = g?.next
+            val next = g?.next ?: state.nav?.lastStretch()
             when {
                 g?.arrived == true -> Text(Wp.lex("arrived", 1), style = WpType.title, color = t.accent, maxLines = 2)
                 state.nav?.rerouting == true || next == null -> Text(Wp.lex(if (next == null) "start_navigation" else "rerouting", 1), style = WpType.title, color = t.onSurface, maxLines = 2)
@@ -473,7 +483,7 @@ fun FloatingTrip(state: AppUiState, vm: MainViewModel) {
                     TurnTile(next.maneuver, 44, vm.drivesOnLeft)
                     Column(Modifier.weight(1f)) {
                         Text(Format.distance(next.distanceMeters, units), style = WpType.display(24.sp, bold = true), color = t.onSurface, maxLines = 1)
-                        Text(next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction, style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction.ifBlank { Wp.lex("destination", 1) }, style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

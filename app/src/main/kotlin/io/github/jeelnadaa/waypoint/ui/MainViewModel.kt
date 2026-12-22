@@ -136,7 +136,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.map { s -> Pair(s.saved.map { it.kind }.toSet(), s.tokens.lexicon) }.distinctUntilChanged()
             .onEach { withContext(Dispatchers.IO) { AppShortcuts.publish(getApplication(), _state.value.saved, it.second) } }.launchIn(viewModelScope)
-        if (!BuildConfig.DEBUG) checkForUpdate(silent = true)
+        if (!BuildConfig.DEBUG) { checkForUpdate(silent = true); updatePacks() }
     }
 
     private suspend fun tokensFor(pack: ThemePack): WpTokens = tokenCache[pack.id] ?: withContext(Dispatchers.IO) {
@@ -179,8 +179,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE -> _state.update { it.copy(voices = graph.voices.all()) }
             io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME -> {
                 val packs = graph.themes.all()
+                tokenCache.clear() // an update may have brought new colours
                 packs.forEach { tokensFor(it) }
-                _state.update { it.copy(themes = packs, tokensByTheme = tokenCache.toMap()) }
+                _state.update { s ->
+                    val now = packs.firstOrNull { it.id == s.theme?.id }
+                    s.copy(themes = packs, tokensByTheme = tokenCache.toMap(), theme = now ?: s.theme, tokens = now?.let { tokenCache[it.id] } ?: s.tokens)
+                }
             }
         }
     }
@@ -231,7 +235,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun showQuick(on: Boolean) = _state.update { it.copy(quickOpen = on) }
+    fun showQuick(on: Boolean) {
+        _state.update { it.copy(quickOpen = on) }
+        val p = graph.packs.state.value
+        if (on && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
+    }
+
+    /** The world or voice tapped last while it was still downloading: it comes on as soon as it is here. */
+    private var wantedPack: String? = null
+
+    /** Downloads a world or voice and switches to it, also in the middle of a trip. */
+    fun getAndUse(entry: io.github.jeelnadaa.waypoint.core.packs.PackEntry) {
+        wantedPack = entry.info.key
+        viewModelScope.launch {
+            graph.packs.install(entry.info).join()
+            if (wantedPack != entry.info.key || graph.packs.state.value.find(entry.info.kind, entry.info.id)?.installed != true) return@launch
+            wantedPack = null
+            when (entry.info.kind) {
+                io.github.jeelnadaa.waypoint.core.packs.PackKind.THEME -> selectWorld(entry.info.id, finish = false)
+                io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE -> { chooseVoice(entry.info.id); previewVoice(entry.info.id) }
+            }
+        }
+    }
+
+    /** Worlds and voices already on the phone get their new versions by themselves on Wi-Fi. */
+    private fun updatePacks() = viewModelScope.launch {
+        if (graph.settings.settings.first().autoDownloadUpdates && isUnmeteredNetwork()) graph.packs.updateInstalled()
+    }
 
     // --- Trip: stops, going on, the small window -------------------------------------------------------
 
@@ -320,6 +350,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // --- Worlds -------------------------------------------------------------------------------------
 
     fun selectWorld(id: String, finish: Boolean) {
+        wantedPack = null
         viewModelScope.launch {
             val pack = graph.themes.byId(id)
             val tokens = tokensFor(pack)
@@ -974,6 +1005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseVoice(id: String) = viewModelScope.launch {
+        wantedPack = null
         graph.settings.setVoice(id)
         graph.settings.setVoiceFollowsTheme(false)
     }
