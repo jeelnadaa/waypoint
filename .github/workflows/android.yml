@@ -12,7 +12,7 @@ on:
     branches: ['**']
     tags-ignore: ['**']
     # The web page is not the app: changing only it must not send phones an update.
-    paths-ignore: ['site/**']
+    paths-ignore: ['site/**', 'wrangler.jsonc']
   pull_request:
   workflow_dispatch:
 

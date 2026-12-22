@@ -18,6 +18,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
   - **Page:** scrolling drives through a 3D New Delhi; eleven worlds change city, font, words and voice; missed-turn demo, flight mode, car and film sections. The download page shows the newest version from GitHub and a QR code.
   - **Film:** 51 seconds, wide and upright, 60 frames per second, own score and the app's own voices.
   - **Tested:** 320 to 1440 px wide, keyboard, reduced motion, no 3D graphics, contrast and labels by script. **Not tested:** real phones, Safari and Firefox. The film's sound was measured (loudness, voices recognised), **not heard**.
+  - **Cloudflare from GitHub:** the first builds failed because they ran in the top folder; a `wrangler.jsonc` there now builds and deploys `site/`. Checked with a trial deploy of a fresh copy on Windows, **not on Cloudflare itself**.
   - **Not deployed:** the owner publishes it (`site/README.md`).
 - 2026-12-22 — **Walking back, recalibration and travel times** (owner report from 0.1.34):
   - **The arrow stuck when walking back:** the rule against rolling backwards on small GPS errors never let go. Two new tests fail on the old code. The arrow also always pointed forward along the route above 1.5 m/s. Now it returns and turns around, and the route is worked out anew (SPEC.md §4.1, §7.1).

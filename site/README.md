@@ -25,12 +25,14 @@ In the worker's *Settings → Build*:
 
 | Setting | Value |
 |---|---|
-| Root directory | `site` (without it: "Could not detect a directory containing static files") |
+| Root directory | empty or `site`, both work |
 | Build command | empty |
 | Deploy command | `npx wrangler deploy` |
 | Build variable `SITE_URL` | the site's address, once known |
 
 The worker's name there must be the `name` in `wrangler.jsonc` (`waypoint`).
+
+The `wrangler.jsonc` in the top folder of the repository is for deploys that start there; keep it in step with the one here.
 
 To look at it first: `npx wrangler dev`.
 
