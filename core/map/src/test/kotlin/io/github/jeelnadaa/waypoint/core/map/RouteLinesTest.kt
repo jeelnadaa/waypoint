@@ -39,6 +39,14 @@ class RouteLinesTest {
         assertThat(line.jams[1].points).hasSize(6)
     }
 
+    @Test fun alternativesAreNotDrawnBehindThePlayer() {
+        val here = GeoPoint(4.5 * step, 0.0)
+        val other = Route(listOf(RouteLeg(pts.take(8) + GeoPoint(7 * step, 10 * step) + pts.last(), 2400.0, 230.0, emptyList())), 2400.0, 230.0, TravelMode.DRIVE)
+        val alt = RouteLines.trip(route, guidanceAt(here), listOf(other), listOf(30.0)).single { !it.primary }
+        assertThat(Geo.distance(alt.points.first(), here)).isLessThan(2.0)
+        assertThat(alt.points.last()).isEqualTo(pts.last())
+    }
+
     @Test fun whileDrivingTheFirstStretchIsLeftToTheMovingArrow() {
         val here = GeoPoint(4.5 * step, 0.0)
         val line = RouteLines.trip(route, guidanceAt(here), emptyList(), emptyList(), speedMps = 15.0).single()

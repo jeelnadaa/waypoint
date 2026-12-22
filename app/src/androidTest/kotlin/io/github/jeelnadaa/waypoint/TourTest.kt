@@ -86,7 +86,7 @@ class TourTest {
         vm.onLocationPermission(true)
         until("position on the map") { stand(start); vm.player.value?.fix?.point?.let { Geo.distance(it, start) < 50 } == true }
         until("the app counts as online") { state.online }
-        compose.waitForIdle()
+        until("the map opens where the player is") { state.visibleArea?.let { Geo.distance(it.center, start) < 1_500 && it.zoom > 14 } == true }
         shot("1_home")
 
         vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))

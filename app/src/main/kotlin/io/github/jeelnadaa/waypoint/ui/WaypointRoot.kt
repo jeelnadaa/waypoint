@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
 import io.github.jeelnadaa.waypoint.core.designsystem.WaypointTheme
@@ -24,6 +25,26 @@ import io.github.jeelnadaa.waypoint.ui.search.SearchScreen
 import io.github.jeelnadaa.waypoint.ui.settings.OfflineMapsScreen
 import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
+
+/** Clock and battery stay readable: dark on a light map or world, white on a dark one. */
+@Composable
+private fun SystemBars(state: AppUiState) {
+    val window = androidx.activity.compose.LocalActivity.current?.window ?: return
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lightWorld = Wp.tokens.surface.luminance() > 0.5f
+    val mode = state.mapMode
+    val lightTop = when {
+        state.screen != Screen.Map || (mode is MapMode.Trip && mode.hud) -> lightWorld
+        state.settings?.satellite == true -> false
+        else -> !state.mapIsNight
+    }
+    androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightTop
+            isAppearanceLightNavigationBars = lightWorld
+        }
+    }
+}
 
 @Composable
 fun WaypointRoot(vm: MainViewModel) {
@@ -47,6 +68,7 @@ fun WaypointRoot(vm: MainViewModel) {
 
     if (!state.ready) return
     WaypointTheme(state.tokens) {
+        SystemBars(state)
         Box(Modifier.fillMaxSize().background(Wp.tokens.surface)) {
             // The map stays composed under every screen: switching back is instant.
             HomeScreen(

@@ -79,7 +79,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     ready = true, themes = packs, theme = theme, tokens = tokens, settings = settings,
                     screen = if (settings.themeId == null) Screen.WorldPicker(firstRun = true) else Screen.Map,
-                    follow = if (settings.lastCamera == null) FollowMode.FOLLOW else FollowMode.NONE,
+                    // Like every map app: open where you are. The last view only fills the time until GPS answers.
+                    follow = FollowMode.FOLLOW,
                     locationGranted = locationGranted.value,
                 )
             }
