@@ -350,7 +350,9 @@ voices/<id>/
 ### 6.4 Model choice
 **ElevenLabs** (since 2026-12-22, owner's paid Starter plan, which includes a commercial licence). Each character's voice is *designed from a written description* (Voice Design), the way the character should sound in its world; nothing is cloned. The description is in the character's `character.yaml` and `SOURCE.md`. Sage uses a stock library voice. Lines are spoken by `eleven_v4` (Sergeant, Sage) or `eleven_v4_turbo` (half the credits), directed with style tags. The key is read from the `ELEVENLABS_API_KEY` environment variable and never stored in the repo. The app still only plays finished clips.
 - Each line gets up to 3 takes; Whisper must hear the exact words, otherwise the best take is kept and reported. Radio, bit-crush and similar effects are applied afterwards.
-- A line can be written in two parts, `"{Dist}. | Turn left."`: each distance and each instruction is recorded once and they are joined with a short breath. A full pack in metric and imperial (364 lines) needs 64 recordings, 600–1,300 credits. Sage is still metric only.
+- A line can be written in two parts, `"{Dist}. | Turn left."`: each distance and each instruction is recorded once and they are joined with a short breath. A full pack in metric and imperial (364 lines) needs 64 recordings, 600–1,300 credits; metric only (about 199 lines) needs 53. Netrunner, Builder, Arcade, Captain and Sage are metric only.
+- Whisper checks each recording by itself and only the bad ones are made again, so one stutter does not spoil the 22 lines that share it. `tempo` in `character.yaml` speaks a slow voice faster at the same pitch, without new recordings.
+- Every line is brought to the same loudness after its effect. Every direction contains the plain word (left, right, exit, roundabout), whatever the character adds.
 - Every world has its own light room effect (radio with a click, car, chorus for the AI, arcade hall, temple hall, ship, wind). Directions must stay clear over road noise.
 - Local open models (Qwen3-TTS, Chatterbox, Kokoro) remain as adapters, for lines without credits.
 
