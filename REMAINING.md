@@ -1,6 +1,6 @@
 # What's left
 
-Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the running log. Update both when an item is done.
+Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the running log. Update both when an item is done.
 
 ## Needs the owner
 
@@ -18,7 +18,8 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
-4. **Optional: Oracle instance access.** Only useful for an online routing server of our own.
+4. **Put the web page online:** `cd site`, `npm install`, `npx wrangler login`, `npx wrangler deploy` ([site/README.md](site/README.md)). Watch the film with sound once first, and open the page on a real phone.
+5. **Optional: Oracle instance access.** Only useful for an online routing server of our own.
 
 ## Engineering, when wanted
 

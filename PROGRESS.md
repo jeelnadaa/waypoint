@@ -13,6 +13,12 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **A search survives a lost request:** the online half asked once and then gave up until you typed again; it now asks a second time. Found when the emulator tour got no answer for "india gate" (the log does not show why). New test.
+- 2026-12-23 — **Landing page, download page and film** (`site/`, SPEC.md §14):
+  - **Page:** scrolling drives through a 3D New Delhi; eleven worlds change city, font, words and voice; missed-turn demo, flight mode, car and film sections. The download page shows the newest version from GitHub and a QR code.
+  - **Film:** 51 seconds, wide and upright, 60 frames per second, own score and the app's own voices.
+  - **Tested:** 320 to 1440 px wide, keyboard, reduced motion, no 3D graphics, contrast and labels by script. **Not tested:** real phones, Safari and Firefox. The film's sound was measured (loudness, voices recognised), **not heard**.
+  - **Not deployed:** the owner publishes it (`site/README.md`).
 - 2026-12-22 — **Walking back, recalibration and travel times** (owner report from 0.1.34):
   - **The arrow stuck when walking back:** the rule against rolling backwards on small GPS errors never let go. Two new tests fail on the old code. The arrow also always pointed forward along the route above 1.5 m/s. Now it returns and turns around, and the route is worked out anew (SPEC.md §4.1, §7.1).
   - **Wrong direction on foot:** only the compass was used. Steady walking now corrects it.
@@ -21,6 +27,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
   - **Bike means motorbike:** new mode; the bicycle is now "Cycle". An earlier choice of Bike stays the bicycle.
   - **Search no longer offers downloads;** they are in Settings, Offline maps, now the second section there.
   - **Tested:** 363 unit tests, lint clean, screens reviewed. **Not tested:** a real walk or drive.
+- 2026-12-22 — **The map stayed small and stretched after the small window** (found in the pictures of 0.1.53, which has this fault): the map engine asks for the size of its surface once, sometimes before Android has made it larger. It is now told again when the window has settled. The tour measures how sharp the map is before and after, and waits for whole car maps. In one run a car picture had lost its map again although the test passed; the likely cause was the same repeated message when a map first appears, so it is now sent only after a real change of size, and the tour fails when a drawn car map goes empty. **Not tested:** a real phone.
 - 2026-12-22 — **The emulator tour stopped two releases, both times because of the test itself:** it came back from the small window with a start intent that first closed the app. It now returns the way a person does. Car pictures wait until the streets have loaded. Pushes that change only `site/` no longer build and release the app (SPEC.md §9).
 - 2026-12-22 — **Found in the emulator pictures:** arrow and pins were drawn at a third of their size on car screens (their picture carried the phone's density); the map could stay black after coming back from the small window until something moved. Both fixed; the tour now fails on an empty map. The tour's own clean-up also failed although the app had closed.
 - 2026-12-22 — **The car map fits landscape screens** (SPEC.md §4 Phase 3): sizes, positions and the arrow's place depend on the free part of the screen. Tests for six cases; the emulator tour draws three screen sizes. **Not tested:** a real car.

@@ -100,6 +100,7 @@ tools/routing    offline routing tiles per region (routing-tiles.yml)
 tools/packs      pack zips
 tools/voicegen   character voices
 tools/ci         emulator test run with internet access
+site/            landing page, download page and film (Cloudflare; see site/README.md)
 version.properties   major/minor version; the patch number comes from CI
 ```
 

@@ -41,16 +41,32 @@ internal object Shots {
         return IntArray(w * h).also { shot.getPixels(it, 0, w, w, h * 2, w, h) }.toSet().size
     }
 
-    /** Saves what was drawn into [reader] (the car's screen) and returns how many different colours it has; 0 when nothing new was drawn. */
-    fun save(name: String, reader: android.media.ImageReader): Int {
-        val image = reader.acquireLatestImage() ?: return 0
+    /** The strongest steps between neighbouring points of the map (99.9th percentile of 0..255): 120 and more when sharp, about 60 when enlarged. */
+    fun sharpnessOfTheMap(): Int {
+        val shot = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }.copy(Bitmap.Config.ARGB_8888, false)
+        val left = shot.width / 18
+        val w = shot.width * 3 / 4
+        val top = shot.height / 4
+        val h = shot.height * 3 / 8
+        val pixels = IntArray(w * h).also { shot.getPixels(it, 0, w, left, top, w, h) }
+        val grey = IntArray(w * h) { val c = pixels[it]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 }
+        val steps = IntArray(w * (h - 1)) { kotlin.math.abs(grey[it + w] - grey[it]) }.also { it.sort() }
+        return steps[(steps.size * 0.999).toInt()]
+    }
+
+    /** Saves what was drawn into [reader] (the car's screen) and returns how many percent of its upper half are more than bare ground; 0 when nothing new was drawn. */
+    fun save(name: String, reader: android.media.ImageReader): Int? {
+        val image = reader.acquireLatestImage() ?: return null
         val plane = image.planes[0]
         val wide = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
         wide.copyPixelsFromBuffer(plane.buffer)
         val shot = Bitmap.createBitmap(wide, 0, 0, image.width, image.height)
         image.close()
         File(dir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return IntArray(shot.width * shot.height).also { shot.getPixels(it, 0, shot.width, 0, 0, shot.width, shot.height) }.toSet().size
+        val pixels = IntArray(shot.width * (shot.height / 2)).also { shot.getPixels(it, 0, shot.width, 0, 0, shot.width, shot.height / 2) }
+        val ground = pixels.asList().groupingBy { it }.eachCount().maxBy { it.value }.key
+        fun far(a: Int, b: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) } > 12
+        return pixels.count { far(it, ground) } * 100 / pixels.size
     }
 
     /** The slow emulator's launcher often "isn't responding"; its dialog would cover every picture. */

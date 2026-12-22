@@ -1,0 +1,783 @@
+[
+ {
+  "id": "tactical",
+  "name": "Tactical Ops",
+  "line": "Military radar. Amber objectives on a green tactical grid.",
+  "displayScale": 1.0,
+  "ui": {
+   "dark": true,
+   "surface": "#0B120E",
+   "surface2": "#16241C",
+   "onSurface": "#E3F5E9",
+   "onSurfaceDim": "#93B5A0",
+   "accent": "#FFB020",
+   "onAccent": "#1A1000",
+   "line": "#24392C",
+   "border": "#2A4434",
+   "borderWidth": 1,
+   "radius": 8,
+   "corners": "cut"
+  },
+  "map": {
+   "land": "#121D17",
+   "water": "#0E3547",
+   "park": "#17382A",
+   "building": "#1F3027",
+   "roadMinor": "#33493D",
+   "roadMajor": "#47705A",
+   "highway": "#7FB894",
+   "highwayCasing": "#0A1510",
+   "label": "#BFE3CC",
+   "labelHalo": "#0C1510",
+   "poiShape": "hex",
+   "arrow": "chevron",
+   "route": "#FFB020",
+   "routeCasing": "#3A2600",
+   "routeAlt": "#8FA89A",
+   "player": "#FFB020",
+   "playerStroke": "#0B0F0D",
+   "traffic": {
+    "free": "#38E07A",
+    "moderate": "#FFB020",
+    "heavy": "#FF6B2B",
+    "severe": "#FF3B4E"
+   }
+  },
+  "words": {
+   "saved_places": "Waypoints",
+   "home": "HQ",
+   "work": "Ops Center",
+   "destination": "Objective",
+   "stop": "Checkpoint",
+   "start_navigation": "Move out",
+   "arrived": "Objective complete",
+   "search_hint": "Locate target",
+   "rerouting": "Re-tasking",
+   "xp": "Rank"
+  },
+  "voice": {
+   "id": "sergeant",
+   "name": "Sergeant",
+   "about": "Tactical Ops · gravel-voiced commander on the radio",
+   "lines": {
+    "depart": "Move out. Eyes open.",
+    "reroute": "We're off course. Re-tasking.",
+    "arrive": "Objective complete. Good work, soldier.",
+    "speeding": "Check your speed.",
+    "chatter": "Long stretch ahead. Stay alert."
+   }
+  },
+  "line_em": 7.6
+ },
+ {
+  "id": "street",
+  "name": "Street City",
+  "line": "A 90s west-coast sandbox at dusk. Slate streets, sunset orange.",
+  "displayScale": 1.08,
+  "ui": {
+   "dark": true,
+   "surface": "#141820",
+   "surface2": "#222936",
+   "onSurface": "#F4F1EA",
+   "onSurfaceDim": "#AAB2C0",
+   "accent": "#FF9F43",
+   "onAccent": "#1C0E00",
+   "line": "#2C3340",
+   "border": "#2C3340",
+   "borderWidth": 1,
+   "radius": 18,
+   "corners": "round"
+  },
+  "map": {
+   "land": "#1C212B",
+   "water": "#10303D",
+   "park": "#1B3328",
+   "building": "#232935",
+   "roadMinor": "#2E3542",
+   "roadMajor": "#4C5568",
+   "highway": "#D9DEE7",
+   "highwayCasing": "#12151B",
+   "label": "#9AA4B5",
+   "labelHalo": "#1C212B",
+   "poiShape": "circle",
+   "arrow": "dart",
+   "route": "#FF9F43",
+   "routeCasing": "#3D1E00",
+   "routeAlt": "#7D8799",
+   "player": "#FF9F43",
+   "playerStroke": "#FFFFFF",
+   "traffic": {
+    "free": "#4ADE80",
+    "moderate": "#F59E0B",
+    "heavy": "#F97316",
+    "severe": "#EF4444"
+   }
+  },
+  "words": {
+   "saved_places": "Safehouses",
+   "home": "The Crib",
+   "work": "The Job",
+   "destination": "The Drop",
+   "stop": "Pit stop",
+   "start_navigation": "Let's roll",
+   "arrived": "Made it",
+   "search_hint": "Find a spot",
+   "rerouting": "Switchin' it up",
+   "xp": "Rep"
+  },
+  "voice": {
+   "id": "hustler",
+   "name": "Hustler",
+   "about": "Street City · cocky West Coast homie",
+   "lines": {
+    "depart": "Let's roll, homie.",
+    "reroute": "Nah, that ain't it. Switchin' it up.",
+    "arrive": "Made it. Told you, I know these streets.",
+    "speeding": "Ay, slow it down.",
+    "chatter": "Windows down, music up. We good."
+   }
+  },
+  "line_em": 6.48
+ },
+ {
+  "id": "frontier",
+  "name": "Frontier",
+  "line": "Parchment and ink. Dotted trails, dried-red ink for the route.",
+  "displayScale": 0.9,
+  "ui": {
+   "dark": false,
+   "surface": "#F3E8CF",
+   "surface2": "#E6D6B0",
+   "onSurface": "#2E2115",
+   "onSurfaceDim": "#6B5536",
+   "accent": "#A2321F",
+   "onAccent": "#FFF4E2",
+   "line": "#CDB98C",
+   "border": "#6B4A23",
+   "borderWidth": 2,
+   "radius": 6,
+   "corners": "notch"
+  },
+  "map": {
+   "land": "#E6D4AA",
+   "water": "#86AEA8",
+   "park": "#BDC28E",
+   "building": "#D9C596",
+   "roadMinor": "#C2A673",
+   "roadMajor": "#8F6B3B",
+   "highway": "#6B4521",
+   "highwayCasing": "#4A2F14",
+   "label": "#4E3620",
+   "labelHalo": "#E6D4AA",
+   "poiShape": "square",
+   "arrow": "needle",
+   "route": "#A2321F",
+   "routeCasing": "#F3E8CF",
+   "routeAlt": "#8B7656",
+   "player": "#A2321F",
+   "playerStroke": "#F3E8CF",
+   "routeDash": [
+    0.1,
+    2
+   ],
+   "traffic": {
+    "free": "#6B8E4E",
+    "moderate": "#C78A28",
+    "heavy": "#B5502A",
+    "severe": "#8B2318"
+   }
+  },
+  "words": {
+   "saved_places": "Hideouts",
+   "home": "Homestead",
+   "work": "Ranch",
+   "destination": "Bounty",
+   "stop": "Watering hole",
+   "start_navigation": "Ride out",
+   "arrived": "Bounty claimed",
+   "search_hint": "Scout the land",
+   "rerouting": "Changin' trails",
+   "xp": "Notoriety"
+  },
+  "voice": {
+   "id": "outlaw",
+   "name": "Outlaw",
+   "about": "Frontier · whiskey-worn old outlaw",
+   "lines": {
+    "depart": "Ride out, partner.",
+    "reroute": "Well, shoot. Lost the trail. Changin' trails.",
+    "arrive": "Bounty claimed. Reckon you earned a drink.",
+    "speeding": "Easy there. You'll wear out the horse.",
+    "chatter": "Long quiet road ahead. Just how I like it."
+   }
+  },
+  "line_em": 8.69
+ },
+ {
+  "id": "neon",
+  "name": "Neon Grid",
+  "line": "Glowing cyan highways and magenta objectives on a midnight grid.",
+  "displayScale": 0.9,
+  "ui": {
+   "dark": true,
+   "surface": "#0A0C14",
+   "surface2": "#151A30",
+   "onSurface": "#E8FBFF",
+   "onSurfaceDim": "#93A8BE",
+   "accent": "#00E5FF",
+   "onAccent": "#00161A",
+   "line": "#1F2A44",
+   "border": "#1F3A55",
+   "borderWidth": 1,
+   "radius": 4,
+   "corners": "cut"
+  },
+  "map": {
+   "land": "#0A0C16",
+   "water": "#081530",
+   "park": "#0B2B25",
+   "building": "#151D3C",
+   "roadMinor": "#233263",
+   "roadMajor": "#345AC0",
+   "highway": "#00E5FF",
+   "highwayCasing": "#002A33",
+   "label": "#B5E3FF",
+   "labelHalo": "#0A0C16",
+   "poiShape": "diamond",
+   "arrow": "blade",
+   "routeGlow": true,
+   "route": "#FF2BD6",
+   "routeCasing": "#2B0024",
+   "routeAlt": "#4A6FB8",
+   "player": "#FF2BD6",
+   "playerStroke": "#FFFFFF",
+   "traffic": {
+    "free": "#00E5A3",
+    "moderate": "#FFE600",
+    "heavy": "#FF6E27",
+    "severe": "#FF1E6E"
+   }
+  },
+  "words": {
+   "saved_places": "Nodes",
+   "home": "Home Node",
+   "work": "Corp Node",
+   "destination": "Target",
+   "stop": "Relay",
+   "start_navigation": "Jack in",
+   "arrived": "Connection established",
+   "search_hint": "Query the grid",
+   "rerouting": "Recalculating path",
+   "xp": "Data"
+  },
+  "voice": {
+   "id": "netrunner",
+   "name": "Netrunner",
+   "about": "Neon Grid · an AI that has seen every camera in the city",
+   "lines": {
+    "depart": "Jack in. I'm in.",
+    "reroute": "You ignored me. Recalculating path.",
+    "arrive": "Connection established. Try not to leave a trace.",
+    "speeding": "You're exceeding the limit. They'll notice.",
+    "chatter": "No traces. No traffic. Beautiful."
+   }
+  },
+  "line_em": 8.93
+ },
+ {
+  "id": "blockworld",
+  "name": "Blockworld",
+  "line": "Crisp voxel meadow, timber roads and bright yellow trails.",
+  "displayScale": 0.85,
+  "ui": {
+   "dark": true,
+   "surface": "#2E2418",
+   "surface2": "#45362A",
+   "onSurface": "#FFF6E0",
+   "onSurfaceDim": "#D8C6A0",
+   "accent": "#7BD84A",
+   "onAccent": "#10240A",
+   "line": "#5A4733",
+   "border": "#120C06",
+   "borderWidth": 3,
+   "radius": 0,
+   "corners": "pixel"
+  },
+  "map": {
+   "land": "#5FA342",
+   "water": "#3D74E0",
+   "park": "#3B7A28",
+   "building": "#9E9B92",
+   "roadMinor": "#C9A86A",
+   "roadMajor": "#AE8A4E",
+   "highway": "#8C8C8C",
+   "highwayCasing": "#4A4A4A",
+   "label": "#13240C",
+   "labelHalo": "#DCEFC9",
+   "poiShape": "pixel",
+   "arrow": "pixel",
+   "route": "#FFE14D",
+   "routeCasing": "#2A2205",
+   "routeAlt": "#E8E2C8",
+   "player": "#FFFFFF",
+   "playerStroke": "#13240C",
+   "traffic": {
+    "free": "#5CE65C",
+    "moderate": "#FFE14D",
+    "heavy": "#FF8C24",
+    "severe": "#E53935"
+   }
+  },
+  "words": {
+   "saved_places": "Spawn Points",
+   "home": "Base",
+   "work": "Workshop",
+   "destination": "Goal",
+   "stop": "Wayblock",
+   "start_navigation": "Let's go",
+   "arrived": "Goal reached",
+   "search_hint": "Find a block",
+   "rerouting": "New path",
+   "xp": "XP"
+  },
+  "voice": {
+   "id": "builder",
+   "name": "Builder",
+   "about": "Blockworld · tiny, squeaky, very excited builder",
+   "lines": {
+    "depart": "Yay! Let's go!",
+    "reroute": "Uh oh, wrong way! New path!",
+    "arrive": "Goal reached! High five!",
+    "speeding": "Too fast! My hat's flying off!",
+    "chatter": "Ooh, look at all those houses!"
+   }
+  },
+  "line_em": 10.88
+ },
+ {
+  "id": "retro",
+  "name": "Retro 8-bit",
+  "line": "Arcade navy streets, pixel gold highways and coral high-score routes.",
+  "displayScale": 0.62,
+  "ui": {
+   "dark": true,
+   "surface": "#14122B",
+   "surface2": "#25214D",
+   "onSurface": "#FFFFFF",
+   "onSurfaceDim": "#BDB8EA",
+   "accent": "#FFCC00",
+   "onAccent": "#1A1400",
+   "line": "#37326B",
+   "border": "#FFFFFF",
+   "borderWidth": 2,
+   "radius": 0,
+   "corners": "pixel"
+  },
+  "map": {
+   "land": "#1C1838",
+   "water": "#2466FF",
+   "park": "#16704A",
+   "building": "#2C2758",
+   "roadMinor": "#352F68",
+   "roadMajor": "#5B4FC4",
+   "highway": "#FFCC00",
+   "highwayCasing": "#3A2E00",
+   "label": "#E0DBFF",
+   "labelHalo": "#14122B",
+   "poiShape": "pixel",
+   "arrow": "pixel",
+   "route": "#FF4D6D",
+   "routeCasing": "#3A0010",
+   "routeAlt": "#8D86D9",
+   "player": "#FF4D6D",
+   "playerStroke": "#FFFFFF",
+   "traffic": {
+    "free": "#00F08A",
+    "moderate": "#FFCC00",
+    "heavy": "#FF6F3C",
+    "severe": "#FF2957"
+   }
+  },
+  "words": {
+   "saved_places": "Save Points",
+   "home": "Start",
+   "work": "Stage 2",
+   "destination": "Goal",
+   "stop": "Bonus",
+   "start_navigation": "Press Start",
+   "arrived": "Stage clear",
+   "search_hint": "Search",
+   "rerouting": "Continue?",
+   "xp": "Points"
+  },
+  "voice": {
+   "id": "arcade",
+   "name": "Arcade",
+   "about": "Retro 8-bit · big-stage arcade announcer",
+   "lines": {
+    "depart": "Press Start! Here we go!",
+    "reroute": "Ooh, missed it! Continue?",
+    "arrive": "Stage clear! New high score!",
+    "speeding": "Too fast! Speed penalty!",
+    "chatter": "Clear track ahead! Keep that combo!"
+   }
+  },
+  "line_em": 16.0
+ },
+ {
+  "id": "fantasy",
+  "name": "Fantasy Realm",
+  "line": "Illuminated parchment chart with royal violet quest lines and gold trim.",
+  "displayScale": 0.96,
+  "ui": {
+   "dark": true,
+   "surface": "#1C1728",
+   "surface2": "#2C2542",
+   "onSurface": "#F5E9C8",
+   "onSurfaceDim": "#C4B48F",
+   "accent": "#E2B857",
+   "onAccent": "#2A1C05",
+   "line": "#3C3256",
+   "border": "#8C7340",
+   "borderWidth": 1,
+   "radius": 12,
+   "corners": "notch"
+  },
+  "map": {
+   "land": "#E9DCBC",
+   "water": "#7AA3C7",
+   "park": "#8FA867",
+   "building": "#D8C6A0",
+   "roadMinor": "#C6AE80",
+   "roadMajor": "#8B6A42",
+   "highway": "#5E3E20",
+   "highwayCasing": "#3A2510",
+   "label": "#3B2A18",
+   "labelHalo": "#F4EAD0",
+   "poiShape": "hex",
+   "arrow": "blade",
+   "routeGlow": true,
+   "route": "#6E3AA8",
+   "routeCasing": "#F4EAD0",
+   "routeAlt": "#9C8A68",
+   "player": "#6E3AA8",
+   "playerStroke": "#F4EAD0",
+   "traffic": {
+    "free": "#4F9A65",
+    "moderate": "#D4A13E",
+    "heavy": "#B85A34",
+    "severe": "#8E243B"
+   }
+  },
+  "words": {
+   "saved_places": "Waystones",
+   "home": "Keep",
+   "work": "Guild Hall",
+   "destination": "Quest",
+   "stop": "Shrine",
+   "start_navigation": "Begin quest",
+   "arrived": "Quest complete",
+   "search_hint": "Seek a place",
+   "rerouting": "The path shifts",
+   "xp": "Renown"
+  },
+  "voice": {
+   "id": "sage",
+   "name": "Sage",
+   "about": "Fantasy Realm · dramatic wizard narrator",
+   "lines": {
+    "depart": "Begin quest, traveler.",
+    "reroute": "Fear not. The path shifts.",
+    "arrive": "Quest complete. Well traveled.",
+    "speeding": "Steady your pace, traveler.",
+    "chatter": "Calm skies and open road ahead."
+   }
+  },
+  "line_em": 9.26
+ },
+ {
+  "id": "ashlands",
+  "name": "Ashlands",
+  "line": "After the end. Rusted highways, dust and hazard yellow.",
+  "displayScale": 0.95,
+  "ui": {
+   "dark": true,
+   "surface": "#1A1712",
+   "surface2": "#2B261D",
+   "onSurface": "#F1E6CF",
+   "onSurfaceDim": "#BFAF8F",
+   "accent": "#F2C230",
+   "onAccent": "#1C1600",
+   "line": "#3D3527",
+   "border": "#6E5A2E",
+   "borderWidth": 2,
+   "radius": 4,
+   "corners": "cut"
+  },
+  "map": {
+   "land": "#1F1B15",
+   "water": "#24403F",
+   "park": "#2E3520",
+   "building": "#352D22",
+   "roadMinor": "#453B2D",
+   "roadMajor": "#6B5538",
+   "highway": "#B9682A",
+   "highwayCasing": "#1A0F06",
+   "label": "#F1E6CF",
+   "labelHalo": "#15110C",
+   "poiShape": "square",
+   "arrow": "chevron",
+   "route": "#F2C230",
+   "routeCasing": "#2E2300",
+   "routeAlt": "#9A8B6E",
+   "player": "#F2C230",
+   "playerStroke": "#15110C",
+   "traffic": {
+    "free": "#8DB255",
+    "moderate": "#F2C230",
+    "heavy": "#F07B2A",
+    "severe": "#D63A2A"
+   }
+  },
+  "words": {
+   "saved_places": "Shelters",
+   "home": "Bunker",
+   "work": "The Grind",
+   "destination": "Safe zone",
+   "stop": "Supply run",
+   "start_navigation": "Keep moving",
+   "arrived": "Still alive",
+   "search_hint": "Scavenge the area",
+   "rerouting": "Finding another way",
+   "xp": "Survival"
+  },
+  "voice": {
+   "id": "scavenger",
+   "name": "Scavenger",
+   "about": "Ashlands · hoarse survivor who trusts no road",
+   "lines": {
+    "depart": "Keep moving. Stay low.",
+    "reroute": "Road's gone. Finding another way.",
+    "arrive": "Still alive. That's a good day.",
+    "speeding": "Slow down. Fuel's worth more than blood.",
+    "chatter": "Quiet out here. Too quiet."
+   }
+  },
+  "line_em": 7.73
+ },
+ {
+  "id": "inkblade",
+  "name": "Ink Blade",
+  "line": "Brush and paper. Black ink roads and one stroke of vermilion.",
+  "displayScale": 0.95,
+  "ui": {
+   "dark": false,
+   "surface": "#F6F2E9",
+   "surface2": "#E8E1D2",
+   "onSurface": "#1B1A18",
+   "onSurfaceDim": "#5A5449",
+   "accent": "#B3261E",
+   "onAccent": "#FFF6EE",
+   "line": "#CFC6B4",
+   "border": "#1B1A18",
+   "borderWidth": 2,
+   "radius": 2,
+   "corners": "round"
+  },
+  "map": {
+   "land": "#EFE9DB",
+   "water": "#B4C5C9",
+   "park": "#D0D7BC",
+   "building": "#DDD4C2",
+   "roadMinor": "#FFFFFF",
+   "roadMajor": "#D3C8B1",
+   "highway": "#6A6459",
+   "highwayCasing": "#1B1A18",
+   "label": "#1B1A18",
+   "labelHalo": "#F8F4EB",
+   "poiShape": "circle",
+   "arrow": "blade",
+   "route": "#C22B20",
+   "routeCasing": "#FFF8F0",
+   "routeAlt": "#827A6B",
+   "player": "#C22B20",
+   "playerStroke": "#FFF8F0",
+   "traffic": {
+    "free": "#5E8C61",
+    "moderate": "#C79A2B",
+    "heavy": "#C9602B",
+    "severe": "#8E1B1B"
+   }
+  },
+  "words": {
+   "saved_places": "Dojos",
+   "home": "Hearth",
+   "work": "The Duty",
+   "destination": "Final gate",
+   "stop": "Tea house",
+   "start_navigation": "Begin the path",
+   "arrived": "The path is complete",
+   "search_hint": "Seek a place",
+   "rerouting": "The path bends",
+   "xp": "Honor"
+  },
+  "voice": {
+   "id": "swordmaster",
+   "name": "Sword Master",
+   "about": "Ink Blade · calm old master of the sword",
+   "lines": {
+    "depart": "Begin the path.",
+    "reroute": "Every road teaches. The path bends.",
+    "arrive": "The path is complete. You walked it well.",
+    "speeding": "Too fast. Breathe.",
+    "chatter": "An empty road. A quiet mind."
+   }
+  },
+  "line_em": 8.0
+ },
+ {
+  "id": "deeporbit",
+  "name": "Deep Orbit",
+  "line": "A starship chart. Violet dark, pale lanes and a warm engine trail.",
+  "displayScale": 0.74,
+  "ui": {
+   "dark": true,
+   "surface": "#0B0E1A",
+   "surface2": "#171C30",
+   "onSurface": "#EEF2FF",
+   "onSurfaceDim": "#A3ADCC",
+   "accent": "#FF8A5C",
+   "onAccent": "#210A00",
+   "line": "#262D4A",
+   "border": "#4A5480",
+   "borderWidth": 1,
+   "radius": 20,
+   "corners": "round"
+  },
+  "map": {
+   "land": "#0E1222",
+   "water": "#1B2A5E",
+   "park": "#17343C",
+   "building": "#1E2444",
+   "roadMinor": "#2E3763",
+   "roadMajor": "#4A5690",
+   "highway": "#8E9BD6",
+   "highwayCasing": "#080A14",
+   "label": "#EAEEFF",
+   "labelHalo": "#090C17",
+   "poiShape": "circle",
+   "arrow": "dart",
+   "route": "#FF8A5C",
+   "routeCasing": "#2B0E02",
+   "routeAlt": "#7E8AC4",
+   "player": "#FF8A5C",
+   "playerStroke": "#FFFFFF",
+   "traffic": {
+    "free": "#4FE0B0",
+    "moderate": "#FFD25C",
+    "heavy": "#FF8A3C",
+    "severe": "#FF3D6B"
+   },
+   "routeGlow": true
+  },
+  "words": {
+   "saved_places": "Stations",
+   "home": "Homeworld",
+   "work": "Command deck",
+   "destination": "Landing site",
+   "stop": "Docking port",
+   "start_navigation": "Launch",
+   "arrived": "Touchdown",
+   "search_hint": "Scan the sector",
+   "rerouting": "Plotting a new course",
+   "xp": "Light years"
+  },
+  "voice": {
+   "id": "shipmind",
+   "name": "Shipmind",
+   "about": "Deep Orbit · impeccably polite starship computer",
+   "lines": {
+    "depart": "Launch. All systems nominal.",
+    "reroute": "That was not the plan. Plotting a new course.",
+    "arrive": "Touchdown. A pleasure, as always.",
+    "speeding": "You are exceeding the limit. I would advise against it.",
+    "chatter": "No obstacles detected. How peaceful."
+   }
+  },
+  "line_em": 9.69
+ },
+ {
+  "id": "blacktide",
+  "name": "Black Tide",
+  "line": "A smuggler's sea chart. Teal water, old gold and a red dashed course.",
+  "displayScale": 1.12,
+  "ui": {
+   "dark": true,
+   "surface": "#10242B",
+   "surface2": "#1B3841",
+   "onSurface": "#F7EBD0",
+   "onSurfaceDim": "#B9C2AE",
+   "accent": "#F0B84B",
+   "onAccent": "#1E1402",
+   "line": "#2B4B54",
+   "border": "#A97B3B",
+   "borderWidth": 2,
+   "radius": 10,
+   "corners": "notch"
+  },
+  "map": {
+   "land": "#EAD9B0",
+   "water": "#5FAAB0",
+   "park": "#A9B776",
+   "building": "#D9C491",
+   "roadMinor": "#FBF0D3",
+   "roadMajor": "#C9A468",
+   "highway": "#A8753A",
+   "highwayCasing": "#3A240D",
+   "label": "#2E1F0C",
+   "labelHalo": "#F8EED2",
+   "poiShape": "diamond",
+   "arrow": "needle",
+   "route": "#A81C26",
+   "routeCasing": "#F9EED2",
+   "routeAlt": "#7C6843",
+   "player": "#A81C26",
+   "playerStroke": "#F9EED2",
+   "traffic": {
+    "free": "#3F8F5A",
+    "moderate": "#D49A22",
+    "heavy": "#C65A25",
+    "severe": "#7E1420"
+   },
+   "routeDash": [
+    2,
+    1.2
+   ]
+  },
+  "words": {
+   "saved_places": "Coves",
+   "home": "Home port",
+   "work": "The Docks",
+   "destination": "Treasure",
+   "stop": "Port of call",
+   "start_navigation": "Set sail",
+   "arrived": "Land ho",
+   "search_hint": "Search the charts",
+   "rerouting": "Changing course",
+   "xp": "Doubloons"
+  },
+  "voice": {
+   "id": "captain",
+   "name": "Captain",
+   "about": "Black Tide · roaring old pirate captain",
+   "lines": {
+    "depart": "Set sail, ye scurvy dogs!",
+    "reroute": "Blast! Wrong way! Changing course!",
+    "arrive": "Land ho! The treasure be ours!",
+    "speeding": "Slow her down, or we'll hit the rocks!",
+    "chatter": "Fair winds and open road!"
+   }
+  },
+  "line_em": 5.85
+ }
+]

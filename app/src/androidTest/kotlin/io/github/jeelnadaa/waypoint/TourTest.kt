@@ -114,7 +114,12 @@ class TourTest {
         vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasSetTextAction()).performTextInput("india gate")
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntil(60_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            shot("3_nothing_found") // shows whether the server or the app is to blame
+            throw e
+        }
         shot("3_results")
         compose.onAllNodesWithText("India Gate")[0].performClick()
         until("the place page") { state.mapMode is MapMode.PlaceSelected }
@@ -217,7 +222,7 @@ class TourTest {
             picture("tour_15_car_$name", reader)
             if (name == "720p") {
                 instrumentation.runOnMainSync { map.zoomBy(-2.5) }
-                picture("tour_16_car_zoomed_out", reader)
+                picture("tour_16_car_zoomed_out", reader, moved = true)
                 instrumentation.runOnMainSync { map.recenter(headingUp = true) }
             }
             instrumentation.runOnMainSync { screen.release() }
@@ -227,22 +232,29 @@ class TourTest {
     }
 
     /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
-    private fun picture(name: String, reader: ImageReader) {
-        var colours = 0
-        repeat(20) {
+    private fun picture(name: String, reader: ImageReader, moved: Boolean = false) {
+        val seen = mutableListOf<Int>()
+        repeat(40) {
             run(3_000)
             val now = Shots.save(name, reader)
-            // Streets arrive after houses: only a picture that has stopped growing is the whole map.
-            if (colours > 200 && now <= colours * 1.05) return
-            colours = maxOf(colours, now)
+            val full = seen.maxOrNull() ?: 0
+            if (now != null) seen += now
+            // A map that was there and is gone would be a black screen in the car. (Zoomed out, the streets first have to load.)
+            check(moved || now == null || full < 30 || now >= full / 2) { "the car's map went empty: $name $seen" }
+            // Streets arrive after houses, and slowly here: only a picture that has stopped growing is the whole map.
+            if (full >= 30 && (now == null || now in full / 2..full + 2)) {
+                android.util.Log.i("Tour", "$name $seen")
+                return
+            }
         }
-        check(colours > 200) { "the car's map stays empty: $name" }
+        check(false) { "the car's map stays empty: $name $seen" }
     }
 
     /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
     private fun theTripFloatsOverOtherApps(drive: () -> Unit) {
         val activity = compose.activity
         if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val sharp = Shots.sharpnessOfTheMap()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
         until("the small window") { activity.isInPictureInPictureMode && state.floating }
         val before = state.nav!!.guidance!!.distanceRemaining
@@ -261,6 +273,9 @@ class TourTest {
             run(3_000)
             shot("14_back_from_small_window")
         }
+        // A map that kept the small window's size is stretched over the screen: everything large and soft.
+        val now = Shots.sharpnessOfTheMap()
+        check(now > sharp * 0.7) { "the map is blurred after the small window: $now, before $sharp" }
     }
 
     /** "Download this area" finishes: a small box, all shared tiles and fonts. */

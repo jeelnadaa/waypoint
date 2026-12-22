@@ -1,0 +1,14 @@
+{
+  "bpm": 120, "duration": 51,
+  "worlds": [[0, "plain"], [2, "tactical"], [5, "street"], [7, "neon"], [9, "name"], [12, "tactical"], [14, "street"], [15, "frontier"], [16, "neon"], [17, "blockworld"], [18, "retro"], [19, "fantasy"], [20, "inkblade"], [21, "blacktide"], [22, "tactical"], [24, "neon"], [25.5, "deeporbit"], [27.5, "blacktide"], [30, "retro"], [32, "frontier"], [34, "neon"], [36.5, "tactical"], [38, "street"], [39, "blockworld"], [40, "inkblade"], [41, "retro"], [42, "fantasy"], [42.5, "ashlands"], [43, "deeporbit"], [43.5, "neon"], [44, "tactical"], [46, "frontier"], [47, "neon"], [48, "inkblade"], [49, "tactical"]],
+  "voices": [
+    { "t": 2.35, "id": "tactical", "voice": "sergeant", "line": "depart", "text": "Move out. Eyes open." },
+    { "t": 5.2, "id": "street", "voice": "hustler", "line": "depart", "text": "Let's roll, homie." },
+    { "t": 7.15, "id": "neon", "voice": "netrunner", "line": "depart", "text": "Jack in. I'm in." },
+    { "t": 24.15, "id": "neon", "voice": "netrunner", "line": "reroute", "to": 1.3, "text": "You ignored me." },
+    { "t": 25.6, "id": "deeporbit", "voice": "shipmind", "line": "reroute", "to": 1.95, "text": "That was not the plan." },
+    { "t": 27.65, "id": "blacktide", "voice": "captain", "line": "reroute", "to": 2.2, "text": "Blast! Wrong way!" },
+    { "t": 30.1, "id": "retro", "voice": "arcade", "line": "reroute", "text": "Ooh, missed it! Continue?" },
+    { "t": 44.35, "id": "tactical", "voice": "sergeant", "line": "arrive", "to": 1.6, "text": "Objective complete." }
+  ]
+}

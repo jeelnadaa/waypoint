@@ -539,3 +539,11 @@ How:
 - Compose: stable/immutable UI models, `derivedStateOf` for scroll-driven state, no work in composition, lazy lists with keys.
 - StrictMode in debug builds; any disk or network on the main thread fails the debug build's tests.
 - Macrobenchmark startup and frame-timing tests run in CI on the emulator when Phase 1.5 adds them; regressions over 10% fail the build.
+
+## 14. Web page and film
+- `site/` holds a landing page, a download page and a film. The owner publishes it on Cloudflare with `wrangler deploy`; nothing deploys it automatically.
+- **Idea:** scrolling drives the arrow along one real route in New Delhi (Connaught Place to India Gate) through a 3D city made from open map data. Choosing a world changes the whole page: city, colours, font, corners, words and voice. The film drives the same road.
+- **One source:** worlds, words and voices are copied from the app's packs by `site/tools/assets.py`, never written by hand. The download button always leads to the newest GitHub Release.
+- **Honest:** no invented numbers, ratings or quotes. Phone and car screens are the app's own drawing; the page says which pictures are drawn for the page.
+- **Rules:** no sound before the visitor asks for it, "reduce motion" is respected, everything works by keyboard and without 3D graphics, no tracking, no cookies. The content rules in AGENTS.md §7 apply here too. Satoshi is fetched at build time.
+- Every file stays under 25 MiB (Cloudflare's limit).

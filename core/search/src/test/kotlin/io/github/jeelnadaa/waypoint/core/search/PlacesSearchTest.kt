@@ -285,10 +285,19 @@ class PlacesSearchTest {
         assertThat(steps[1].places.map { it.name }).containsExactly("India Gate", "India Gate Colony").inOrder()
     }
 
+    @Test fun aLostRequestIsRepeatedOnce() = runTest {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().body("{\"features\":[{\"geometry\":{\"coordinates\":[77.2297,28.6135]},\"properties\":{\"osm_type\":\"N\",\"osm_id\":10,\"name\":\"India Gate\",\"osm_value\":\"monument\"}}]}").build())
+        val last = HybridSearch(PhotonClient(server.url("").toString().trimEnd('/'), http)) { emptyList() }.search("india gate", cp, onlineAllowed = true).toList().last()
+        assertThat(last.places.map { it.name }).containsExactly("India Gate")
+        assertThat(last.onlineFailed).isFalse()
+        assertThat(server.requestCount).isEqualTo(2)
+    }
+
     @Test fun offlineOrBrokenServerStillFindsLocalPlaces() = runTest {
         val search = hybrid(database(*delhi))
         assertThat(search.search("khan", cp, onlineAllowed = false).toList().single().places).hasSize(2)
-        server.enqueue(MockResponse.Builder().code(500).build())
+        repeat(2) { server.enqueue(MockResponse.Builder().code(500).build()) }
         val last = search.search("khan", cp, onlineAllowed = true).toList().last()
         assertThat(last.onlineFailed).isTrue()
         assertThat(last.places).hasSize(2)
