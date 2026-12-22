@@ -104,7 +104,7 @@ The player arrow always points where the phone is facing, also when standing sti
 - **Heading cone:** a soft cone in the theme's player colour in front of the arrow. Its width shows compass accuracy (narrow when accurate, wide when unreliable). Low accuracy for more than a few seconds shows a one-line "wave your phone in a figure 8" hint.
 - Sensors are registered only while the map is visible (lifecycle-aware) at `SENSOR_DELAY_UI`, so the compass costs no battery in the background.
 - **Gliding (`PlayerGlide`):** a fix comes once a second; the arrow is drawn on every frame. Between fixes it carries on at the speed driven. During a trip it moves along the route's own line, round every bend, so sideways GPS error disappears; what a new fix corrects is blended in over about a second, and the arrow never rolls backwards. In a tunnel it carries on for up to 10 s. It leaves the line as soon as two fixes in a row point down another road. Arrow, camera and the first stretch of the route line are drawn in the same frame.
-- **Impossible fixes (`FixFilter`):** a jump the phone cannot have made at its speed, and vague fixes while good ones arrive, are ignored (at most five in a row). While standing, the position is held.
+- **Impossible fixes (`FixFilter`):** a jump the phone cannot have made at its speed, and vague fixes while good ones arrive, are ignored (at most five in a row). While standing, the position is held. A position more than 65 m from the road (150 m with a vague GPS) never counts as arriving or as reaching a stop.
 
 ### 4.2 Offline maps (Phase 1)
 - **Ambient cache:** every tile the map has shown stays cached (MapLibre ambient cache, 250 MB, least-recently-used eviction). Areas you have seen work offline.
