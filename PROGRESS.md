@@ -6,23 +6,22 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 
 ## In progress
 
-**On branch `india-buildings`, not on `main` yet (2026-12-22):**
-- Done and unit-tested there (275 tests, 0 failures; emulator tests not run yet): stops added during a trip are never lost and say when they fail; two quick ones both stay; pass-through stops are ticked off; a plan between two chosen places does not wait for GPS; quicker search on the India file (needs the rebuilt places file for full speed).
-- `tools/buildings` + `buildings.yml` (SPEC.md §5.3) build India's missing buildings into the `buildings` pre-release. Check that every block and the catalog finished. Remove the workflow's temporary `push` trigger before merging.
-- `core/map/.../Buildings.kt` (list, download, squares in view) compiles but has no tests and is not used yet.
-
 - Nothing.
 
 ## Next
 
-1. Planner: tap any row to change it, the start included (search, "your position", or choose on the map); "Distance" on a place page to a second place (road and straight line); when the start is not where you are, the button offers to start from your position. `SearchTarget` in `AppState.kt` needs the new targets.
-2. Buildings in the app: `BUILDINGS_URL`, `AppGraph`, `MapOverlays.setBuildings`, `WaypointMap` (phone and car), Settings section, download with a map area, credits, tests, an emulator picture. Check `pmtiles://` from a file and from GitHub.
-3. Smaller map details: unpaved and toll roads, seasonal water, taxiway numbers, house numbers sooner.
-4. Merge to `main`, check the release, delete `india-buildings` and `preview-all-out`.
-
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-22 — **Voices, readability, new worlds** (owner: the voices do not match their worlds, white text is hard to read, more game worlds, change world and voice mid-route):
+  - **Voices:** ten characters have a new voice designed from a written description and a new script, with a sound of their own (radio click, car, arcade hall, wind...) and the same loudness in every world. Six speak metric and imperial (364 lines); Netrunner, Builder, Arcade, Captain and Sage metric only (194–199 lines), because the month's ElevenLabs credits ran out (67 of 40,000 left, back on 2027-01-22). Sage keeps its stock voice, two lines redone. Every direction now says the plain word (left, exit, roundabout). Whisper confirms every recording but two Arcade exits (it writes "5th") and Builder's hummed "doo doo doo"; nine joined lines are up to 0.2 s over the 5.6 s limit. Previews were chosen by measurement (words understood, pitch, pace), **not by ear: the owner has to judge them.**
+  - **Readable text:** names on the map have a solid outline and at least 6:1 contrast, numbers and labels on coloured grounds pick a readable colour, the spoken-line panel uses the world's own colours, and the status bar has a ground. New tests check every world by day and by night.
+  - **Four new worlds:** Ashlands, Ink Blade, Deep Orbit, Black Tide (downloadable), each with map, words, font and voice.
+  - **Mid-route:** the button during a trip is now labelled "World"; worlds and voices that are not on the phone can be downloaded and put on from there. Packs on the phone update themselves on Wi-Fi.
+  - **Tested on the emulator:** a world and a voice downloaded and put on during a trip, the stops sheet, a downloaded country drawn without internet, all 11 worlds by day and night, the small window. On a slow runner the map test photographed the place before; it now waits until the camera has arrived.
+- 2026-12-22 — **Trips can be changed, continued and seen from other apps:** move, remove and add stops while driving; continue a trip that was cut short; small window with the next turn; shortcuts on the app icon; backup of saved places, also from Google Takeout. Fixed on the way: a failed accident request could crash the app; accident requests used about 5,000 of TomTom's 2,500 free lookups a month at two hours of driving a day, now about 700.
+- 2026-12-22 — **All of India on the phone** (SPEC.md §4.2, §5.3): base map (2.1 GB), buildings OpenStreetMap does not have (4.3 GB), roads and places, in one download. Built by `basemap.yml` and `buildings.yml`; both ran completely.
+- 2026-12-22 — **Any two places:** the start of a plan can be any place or a point on the map; distance between two places; stops added during a trip are never lost and say when they fail; pass-through stops are ticked off.
 - 2026-12-22 — **The branch `feat/remaining-features-and-fixes` was reviewed and rebuilt on `main`.** Kept: stop reordering, lanes, speed limits, day/night, extra worlds, car additions. Replaced: map styles (dots and text only, no pictures), the text search index (first two letters, no categories), traffic (coloured lines only, no effect on times), voices (flat, repeated wording), and "x min faster" labels, which compared a new route with the *whole* trip instead of what was left of it.
   - **Map:** 21 generated styles with badges for 82 kinds of place, landmarks first, 3D buildings, terrain, land use, metro, one-way arrows, shields. Every world has its own badge shape, arrow, corners and route line.
   - **Places:** `tools/places` + `places.yml`: SQLite/FTS5 from Overture Maps and OpenStreetMap. On the real Delhi data (298,000 places) searches take 3–30 ms. The test on that data found and fixed: near junk hiding well-known places, "karims" not finding "Karim's", metro stations labelled wrongly, large places mapped as relations missing, and Hindi queries failing.
@@ -94,6 +93,8 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-22 — Voices are designed from a description (ElevenLabs Voice Design) instead of stock voices, because the stock ones did not fit their worlds. Distances and instructions are recorded separately and joined: 64 recordings instead of 364, so imperial fits too.
+- 2026-12-22 — New worlds are downloads, not built in: the APK stays small.
 - 2026-12-22 — Voices: ElevenLabs `eleven_v4` stock voices on the owner's Starter plan replace the local models; metric only, to spend the credits on more careful takes. No cloning.
 - 2026-12-22 — Search data: Overture Maps + OpenStreetMap in SQLite with the bundled driver (`androidx.sqlite`), because Android's own SQLite does not promise FTS5. Replaces `WPSI1`. Hosted on the `places` pre-release.
 - 2026-12-22 — Traffic, incidents and satellite come from TomTom with the owner's own key, entered in the app. No key, no traffic; nothing is estimated or faked.

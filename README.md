@@ -1,13 +1,15 @@
 # Waypoint
 
-A personal Android GPS app that makes the real world look and sound like an open-world video game map: seven worlds, each with its own map, shapes, words and voice, on top of a complete everyday navigation app.
+A personal Android GPS app that makes the real world look and sound like an open-world video game map: eleven worlds, each with its own map, shapes, words and voice, on top of a complete everyday navigation app.
 
 Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAINING.md).
 
 ## Features
 
 **The map**
-- Seven original worlds, by day and by night. Built in: **Tactical Ops**, **Street City**, **Frontier**. Downloadable: **Neon Grid**, **Blockworld**, **Retro 8-bit**, **Fantasy Realm**.
+- Eleven original worlds, by day and by night. Built in: **Tactical Ops**, **Street City**, **Frontier**. Downloadable: **Neon Grid**, **Blockworld**, **Retro 8-bit**, **Fantasy Realm**, **Ashlands** (after the end), **Ink Blade** (brush and paper), **Deep Orbit** (starship chart), **Black Tide** (pirate sea chart).
+- Nearly every building in India, including the ones OpenStreetMap does not have, also while navigating and offline.
+- Names are readable in every world, day and night: automatic tests check the contrast of all of them.
 - Shops, restaurants, stations, temples, ATMs and about 80 other kinds of place, each with its own badge; 3D buildings, terrain shading, land use, metro lines, one-way arrows, house numbers.
 - Every world has its own badge shape, player arrow, panel corners, route line and wording ("Saved places" are Hideouts in Frontier, Waypoints in Tactical Ops).
 - Tap anything on the map to open its page: opening hours, call, website, directions, save, share.
@@ -20,15 +22,18 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Speak instead of typing. Your parked car is remembered after a drive.
 
 **Navigation**
-- Driving, walking and cycling, up to 8 stops (drag to reorder), avoid tolls, highways or ferries.
+- Driving, walking and cycling, up to 8 stops (drag to reorder), avoid tolls, highways or ferries. Start anywhere, not only where you are.
+- "Distance" on any place page: by road and in a straight line to any other place.
+- Change a running trip: tap the destination to move, remove or add stops. A trip that was cut short can be continued.
+- The next turn stays on screen in a small window when you open another app. Long-press the app icon for home, work, the parked car or fuel.
 - Alternatives on the map with the time they save or cost from where you are; tap one to take it, also while driving.
 - Lane guidance, speed limits, roundabout exits, an arrow painted on the road at the next turn, a camera that adapts to speed.
 - Offline routing on the phone for downloaded regions.
-- **Layers button, also mid-trip:** change world, voice, day/night, traffic or satellite without interrupting guidance.
-- **Live traffic** (optional): ETAs and routes with real traffic, jams on your route, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone.
+- **World button, also mid-trip:** change world, voice, day/night, traffic or satellite without interrupting guidance. Worlds and voices you do not have yet are downloaded from there with one tap.
+- **Live traffic** (optional): ETAs and routes with real traffic, jams on your route, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone. The free plan is enough for hours of driving every day.
 
 **Voices**
-- Seven original characters, recorded with ElevenLabs stock voices (licensed, not clones of anyone): Sergeant, Hustler, Outlaw, Netrunner, Builder, Arcade, Sage. The voice follows the world unless you pick one.
+- Eleven original characters, one per world: Sergeant, Hustler, Outlaw, Netrunner, Builder, Arcade, Sage, Scavenger, Sword Master, Shipmind, Captain. Ten are designed from a written description with ElevenLabs, Sage uses one of its stock voices; none is a clone of anyone. The voice follows the world unless you pick one.
 
 **Android Auto**
 - The same themed map, search, saved places, route choice with traffic delays, lanes, turn cards and voice in the car. Phone and car share one trip.
@@ -41,7 +46,8 @@ Not included, because no open data exists for it: reviews, photos of places, liv
 1. On your phone, open the repo's **Releases** page and download `app-release.apk` from the latest release.
 2. Open it and allow "Install unknown apps" when Android asks.
 3. After that the app updates itself: it shows a banner when a new release appears, and you confirm the install.
-4. For full offline use: Settings → Offline maps → download **Places** and **Offline routing** for India (several hundred MB each, use Wi-Fi), and the map of your area.
+4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own.
+5. Backup: the saved places screen can save them to a file, and bring in "Saved Places.json" from Google Takeout.
 
 For Android Auto with a sideloaded app: in the Android Auto app settings, tap the version number repeatedly to unlock developer settings, then enable **Unknown sources**. Open Waypoint on the phone once first and allow location; the car cannot show that dialog.
 
@@ -69,9 +75,10 @@ To run the search tests against a real places file, set `WAYPOINT_PLACES_DB` to 
 ## Voices
 ```powershell
 cd tools/voicegen
-# ELEVENLABS_API_KEY must be set as a user environment variable; about 4,000 credits per character
-python -m voicegen build outlaw --model elevenlabs --units metric
-python -m voicegen build outlaw --model elevenlabs --units metric --only "arrive/now#0"   # redo one line
+# ELEVENLABS_API_KEY must be set as a user environment variable; 600 to 1,300 credits per character
+$env:ELEVENLABS_MODEL = "eleven_v4_turbo"   # half the credits
+python -m voicegen build outlaw --model elevenlabs --takes 2 --batch-size 64
+python -m voicegen build outlaw --model elevenlabs --only "arrive/now#0"   # redo one line
 ```
 
 ## Repo layout
@@ -85,6 +92,8 @@ car/             Android Auto
 packs/           downloadable worlds and voices
 tools/themegen   map styles and badge sheets for every world
 tools/places     places database per region (places.yml)
+tools/basemap    base map of a whole country (basemap.yml)
+tools/buildings  buildings OpenStreetMap does not have (buildings.yml)
 tools/routing    offline routing tiles per region (routing-tiles.yml)
 tools/packs      pack zips
 tools/voicegen   character voices
@@ -93,4 +102,4 @@ version.properties   major/minor version; the patch number comes from CI
 ```
 
 ## Credits
-Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom. Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.
+Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0). Extra buildings: Google Open Buildings and Microsoft, through Overture Maps (ODbL). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom. Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.

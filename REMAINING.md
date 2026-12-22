@@ -5,12 +5,14 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 ## Needs the owner
 
 1. **TomTom key** (free, no card): create one at <https://developer.tomtom.com>, paste it in Settings → Traffic and satellite key. Until then there is no live traffic and no satellite view.
-2. **Download on Wi-Fi:** Settings → Offline maps → Places (India) and Offline routing (India).
+2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. If India's places were downloaded before 2026-12-22, update them there.
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
-   - [ ] The seven new voices, through the phone and the car speakers
-   - [ ] India search and routing in airplane mode
+   - [ ] The voices, through the phone and the car speakers: do they fit their worlds? They were chosen by measurement, not by ear
+   - [ ] The small window: start a trip, go to the home screen
+   - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
+   - [ ] India's map, buildings, search and routing in airplane mode
    - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first)
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
@@ -24,7 +26,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 | Places for more countries | Add a region to `tools/routing/regions.json`, run `places.yml` and `routing-tiles.yml` |
 | Speed-camera warnings | OpenStreetMap has few in India; needs a decision on the data source |
 | Satellite and layers in the car | The car follows the phone's world; it has no layers button of its own |
-| Imperial voice lines | Packs are metric only; imperial is read by the phone's voice (about 4,000 credits per character) |
+| Imperial lines for Netrunner, Builder, Arcade, Captain and Sage | They read miles with the phone's voice; about 80 credits each (Sage more), possible from 2027-01-22 |
 | Baseline profile and macrobenchmark | SPEC.md §13; can run on CI's emulator |
 | Deprecation cleanup | `MapLibreMap.setPadding`, `MessageTemplate.Builder.setHeaderAction` |
 
@@ -35,5 +37,7 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 ## Known limits
 - Reviews, photos of places, live busyness and Street View do not exist as open data. The place page links to the website instead.
 - Place data is only as good as Overture and OpenStreetMap: some shops are missing, closed or a little off.
-- The drawn map is offline only for areas you downloaded or have looked at.
+- Outside India the drawn map is offline only for areas you downloaded or have looked at.
+- Heights of the extra buildings are unknown: all are drawn 5 m high.
+- Single houses with their numbers are mostly not in open data: long-press and save as Home.
 - The driving side is taken from the mobile network's country, not from the map position.
