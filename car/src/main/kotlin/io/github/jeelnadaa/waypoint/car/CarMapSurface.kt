@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,11 +77,14 @@ class CarMapSurface(
     private var presentation: Presentation? = null
     private var owner: SurfaceOwner? = null
     private var size = Triple(0, 0, 160)
+    private var visible: Rect? = null
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
         val surface = container.surface ?: return
         release()
         size = Triple(container.width, container.height, container.dpi)
+        // The car may resize the screen (split view) without telling the free part again.
+        visible?.let(::onVisibleAreaChanged)
         val dm = context.getSystemService(DisplayManager::class.java)
         val vd = dm.createVirtualDisplay(
             "waypoint-car-map", container.width, container.height, container.dpi, surface,
@@ -103,7 +107,9 @@ class CarMapSurface(
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
+        visible = Rect(visibleArea)
         val (w, h, dpi) = size
+        if (w == 0 || h == 0) return
         map.setVisibleArea(visibleArea.left, visibleArea.top, visibleArea.right, visibleArea.bottom, w, h, dpi)
     }
 
@@ -179,7 +185,8 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     val places by produceState(emptyList<MapPlace>(), area) { area?.let { value = host.placesOnMap(it) } }
     val markers = remember(t?.stops, t?.route, pin, saved) { carMarkers(t, pin, saved) }
     LaunchedEffect(camera) { map.handled(camera) }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = CarLayout.of(maxWidth, maxHeight, padding, driving = t != null && follow == FollowMode.HEADING_UP)
         WaypointMap(
             styleUri = world.styleUri,
             colors = world.colors,
@@ -191,7 +198,7 @@ private fun CarMap(host: CarHost, map: CarMapController) {
             cameraRequest = camera,
             initialCenter = player?.point,
             initialZoom = 16.0,
-            contentPadding = padding,
+            contentPadding = layout.padding,
             onMapClick = {},
             onMapLongClick = {},
             onCameraIdle = { a ->
@@ -212,13 +219,11 @@ private fun CarMap(host: CarHost, map: CarMapController) {
             modifier = Modifier.fillMaxSize(),
         )
         if (t != null && !t.arrived) {
-            Row(
+            CarSpeed(
+                speed, t.guidance, units, world.colors, layout,
                 // Above the map's copyright line.
                 Modifier.align(Alignment.BottomStart).padding(padding).padding(start = 12.dp, bottom = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CarSpeed(speed, t.guidance, units, world.colors)
-            }
+            )
         }
     }
 }
@@ -235,22 +240,32 @@ internal fun carMarkers(trip: CarTrip?, pin: GeoPoint?, saved: List<SavedPlace>)
 
 /** Your speed, red above the limit, and the limit where it is known. */
 @Composable
-private fun CarSpeed(mps: Double, g: GuidanceState?, units: Units, colors: MapOverlayColors) {
+private fun CarSpeed(mps: Double, g: GuidanceState?, units: Units, colors: MapOverlayColors, layout: CarLayout, modifier: Modifier) {
+    val k = layout.scale
     val perKmh = if (units == Units.METRIC) 1.0 else 0.621371
     val over = g?.isSpeeding == true
     val red = Color(0xFFC5221F)
-    val shape = RoundedCornerShape(8.dp)
-    Column(
-        Modifier.size(64.dp).background(if (over) red else Color(colors.surface), shape).border(1.dp, Color(colors.border), shape),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        val ink = if (over) Color.White else Color(colors.onSurface)
-        BasicText((mps * 3.6 * perKmh).roundToInt().toString(), style = TextStyle(color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold))
-        BasicText(stringResource(if (units == Units.METRIC) R.string.car_kmh else R.string.car_mph), style = TextStyle(color = ink, fontSize = 12.sp))
-    }
-    g?.speedLimitKmh?.let { limit ->
-        Box(Modifier.size(60.dp).background(Color(0xFFF6F6F6), CircleShape).border(5.dp, red, CircleShape), contentAlignment = Alignment.Center) {
-            BasicText((limit * perKmh).roundToInt().toString(), style = TextStyle(color = Color(0xFF111111), fontSize = 22.sp, fontWeight = FontWeight.Bold))
+    val shape = RoundedCornerShape(8.dp * k)
+    val speed = @Composable {
+        Column(
+            Modifier.size(64.dp * k).background(if (over) red else Color(colors.surface), shape).border(1.dp, Color(colors.border), shape),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            val ink = if (over) Color.White else Color(colors.onSurface)
+            BasicText((mps * 3.6 * perKmh).roundToInt().toString(), style = TextStyle(color = ink, fontSize = 26.sp * k, fontWeight = FontWeight.Bold))
+            BasicText(stringResource(if (units == Units.METRIC) R.string.car_kmh else R.string.car_mph), style = TextStyle(color = ink, fontSize = 12.sp * k))
         }
+    }
+    val limit = @Composable {
+        g?.speedLimitKmh?.let {
+            Box(Modifier.size(60.dp * k).background(Color(0xFFF6F6F6), CircleShape).border(5.dp * k, red, CircleShape), contentAlignment = Alignment.Center) {
+                BasicText((it * perKmh).roundToInt().toString(), style = TextStyle(color = Color(0xFF111111), fontSize = 22.sp * k, fontWeight = FontWeight.Bold))
+            }
+        }
+    }
+    if (layout.stacked) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { limit(); speed() }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { speed(); limit() }
     }
 }

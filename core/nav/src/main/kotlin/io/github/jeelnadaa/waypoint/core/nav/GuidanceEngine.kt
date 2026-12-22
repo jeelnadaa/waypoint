@@ -73,6 +73,8 @@ data class GuidanceState(
     val nextStopDistanceRemaining: Double = distanceRemaining,
     /** Remaining time along the active leg until the next stop. */
     val nextStopSecondsRemaining: Double = secondsRemaining,
+    /** What the route's own times say is left, without the pace of this trip: for comparing with other routes. */
+    val plannedSecondsRemaining: Double = secondsRemaining,
 )
 
 data class GuidanceUpdate(val state: GuidanceState, val events: List<GuidanceEvent>, val rerouteNeeded: Boolean)
@@ -104,6 +106,9 @@ class GuidanceEngine(
     private var startDistance: Double? = null
     private var offRoute = false
     private var lastReroute = Long.MIN_VALUE / 2
+    /** The farthest point of the route reached, and how many fixes in a row lie well behind it. */
+    private var farthest: Double? = null
+    private var backFixes = 0
     private var arriveSoonDone = false
     private var arrived = false
     private val stopsReached = HashSet<Int>()
@@ -113,6 +118,7 @@ class GuidanceEngine(
     private var lastChatterAt = Long.MIN_VALUE / 2
     private var lastGuidanceAt: Long = clock()
     private var attributes: RouteAttributes = route.attributes
+    private val pace = TripPace()
 
     init {
         load(route)
@@ -133,6 +139,15 @@ class GuidanceEngine(
         lastGuidanceAt = clock()
     }
 
+    /** Forget where on the route the driver was: the next position alone decides. What was announced stays said. */
+    fun rematch() {
+        lastAlong = null
+        startDistance = null
+        farthest = null
+        backFixes = 0
+        offSince = null
+    }
+
     /** Attach road attributes (speed limits, turn lanes) fetched asynchronously without resetting guidance. */
     fun updateAttributes(newAttributes: RouteAttributes) {
         attributes = newAttributes
@@ -150,6 +165,8 @@ class GuidanceEngine(
         road = pts.takeIf { it.size >= 2 }?.let(::RoadLine)
         lastAlong = null
         startDistance = null
+        farthest = null
+        backFixes = 0
         cumulative = DoubleArray(pts.size)
         for (i in 1 until pts.size) cumulative[i] = cumulative[i - 1] + Geo.distance(pts[i - 1], pts[i])
         timeline = r.timeline()
@@ -172,12 +189,14 @@ class GuidanceEngine(
         val p = match.progress
         // A GPS jump far from the road also has a nearest point on it, often its very end. That is no arrival.
         val near = match.nearestDistance <= max(NEAR_M, 1.5 * accuracyMeters).coerceAtMost(NEAR_MAX_M)
+        val previousAlong = lastAlong
         if (near || lastAlong == null) lastAlong = p.distanceAlong
         val total = cumulative.last()
         val remaining = (total - p.distanceAlong).coerceAtLeast(0.0)
 
         // Off route and rerouting.
-        val reroute = !arrived && leftTheRoute(position, match, course, accuracyMeters, now)
+        val back = !arrived && turnedBack(p.distanceAlong, previousAlong, near, course, accuracyMeters, now)
+        val reroute = back || (!arrived && leftTheRoute(position, match, course, accuracyMeters, now))
         if (reroute) {
             if (!offRoute) events += GuidanceEvent(GuidanceEventType.REROUTING)
             offRoute = true
@@ -271,8 +290,10 @@ class GuidanceEngine(
         val nextStopEnd = legEnds.getOrElse(legIdx) { total }
         val nextStopDist = (nextStopEnd - p.distanceAlong).coerceAtLeast(0.0)
         val nowAt = timeAt(p.distanceAlong)
-        val seconds = ((timeline.lastOrNull() ?: 0.0) - nowAt).coerceAtLeast(0.0)
-        val nextStopSeconds = (timeAt(nextStopEnd) - nowAt).coerceAtLeast(0.0)
+        pace.moved(now, nowAt.takeIf { near && !offRoute && !arrived }, speed)
+        val planned = ((timeline.lastOrNull() ?: 0.0) - nowAt).coerceAtLeast(0.0)
+        val seconds = pace.adjust(planned)
+        val nextStopSeconds = pace.adjust((timeAt(nextStopEnd) - nowAt).coerceAtLeast(0.0))
         return GuidanceUpdate(
             GuidanceState(
                 next = next,
@@ -289,6 +310,7 @@ class GuidanceEngine(
                 currentLegIndex = legIdx,
                 nextStopDistanceRemaining = nextStopDist,
                 nextStopSecondsRemaining = nextStopSeconds,
+                plannedSecondsRemaining = planned,
             ),
             events,
             reroute,
@@ -331,6 +353,24 @@ class GuidanceEngine(
         }
         return offFixes >= 3 && now - since >= patience && now - lastReroute >= REROUTE_EVERY_MS &&
             Geo.distance(offFrom ?: position, position) >= MOVED_AWAY_M
+    }
+
+    /**
+     * True when the way just travelled is being travelled back slowly, on foot or in a queue: too slow for a GPS
+     * direction, which [leftTheRoute] goes by.
+     */
+    private fun turnedBack(along: Double, previous: Double?, near: Boolean, course: Double?, accuracyMeters: Double, now: Long): Boolean {
+        if (!near) return false
+        val top = farthest
+        // A leap back is the other lane of the same street being matched, not a way walked.
+        val leap = previous != null && previous - along > max(TURNED_BACK_M, 1.5 * accuracyMeters) * 0.8
+        if (top == null || along >= top || course != null || leap) {
+            farthest = along
+            backFixes = 0
+            return false
+        }
+        backFixes = if (top - along >= max(TURNED_BACK_M, 1.5 * accuracyMeters)) backFixes + 1 else 0
+        return backFixes >= 3 && now - lastReroute >= REROUTE_EVERY_MS
     }
 
     /** Seconds from the start of the route to [meters] along it. */
@@ -384,6 +424,7 @@ class GuidanceEngine(
         const val BACKWARDS_DEG = 140.0
         const val BACKWARDS_AFTER_MS = 8_000L
         const val MOVED_AWAY_M = 20.0
+        const val TURNED_BACK_M = 30.0
         const val REROUTE_EVERY_MS = 10_000L
         const val BACK_ON_ROUTE_M = 25.0
         const val ARRIVED_M = 25.0

@@ -72,7 +72,7 @@ class ValhallaClient(
         response.use {
             val text = it.body.string()
             if (!it.isSuccessful) throw RoutingException(errorMessage(text) ?: "Routing failed (${it.code})")
-            return parse(text, mode)
+            return parse(text, mode).map(RoadTimes::online)
         }
     }
 
@@ -109,7 +109,7 @@ class ValhallaClient(
         }
         put("costing", mode.valhallaCosting)
         val avoid = options()
-        if (mode == TravelMode.DRIVE && avoid != RouteOptions()) putJsonObject("costing_options") {
+        if (mode.motor && avoid != RouteOptions()) putJsonObject("costing_options") {
             putJsonObject(mode.valhallaCosting) {
                 // 0 = only when there is no other way.
                 if (avoid.avoidTolls) put("use_tolls", 0)
@@ -127,6 +127,8 @@ class ValhallaClient(
     companion object {
         const val MAX_STOPS = 8
         const val MAX_LOCATIONS = MAX_STOPS + 2
+        /** Valhalla counts the roads around, 0 to 15. */
+        private const val CITY_DENSITY = 8.0
         private val json = Json { ignoreUnknownKeys = true }
 
         fun parse(body: String, mode: TravelMode): List<Route> {
@@ -192,6 +194,9 @@ class ValhallaClient(
                     add("edge.turn_lanes")
                     add("edge.begin_shape_index")
                     add("edge.end_shape_index")
+                    add("edge.length")
+                    add("edge.road_class")
+                    add("edge.density")
                 }
             }
         }.toString()
@@ -208,7 +213,12 @@ class ValhallaClient(
                 val laneCount = e["lane_count"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..12 }
                 val wayId = e["way_id"]?.jsonPrimitive?.longOrNull
                 val lanes = parseTurnLanes(e["turn_lanes"])
-                EdgeAttribute(begin, end, limit, advisory, laneCount, lanes, wayId)
+                EdgeAttribute(
+                    begin, end, limit, advisory, laneCount, lanes, wayId,
+                    lengthMeters = e.num("length")?.times(1000),
+                    roadClass = e["road_class"]?.jsonPrimitive?.contentOrNull,
+                    urban = (e.num("density") ?: 0.0) >= CITY_DENSITY,
+                )
             }
             RouteAttributes(edges)
         }.getOrDefault(RouteAttributes())

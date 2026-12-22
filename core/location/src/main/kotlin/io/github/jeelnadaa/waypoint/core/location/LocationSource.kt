@@ -19,7 +19,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** GPS fixes from the fused provider, falling back to the platform LocationManager without Play services. */
 class LocationSource(private val context: Context) {
@@ -29,13 +32,18 @@ class LocationSource(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]). */
-    fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = flow {
-        val filter = FixFilter()
-        rawFixes(intervalMs).collect { raw -> filter.accept(raw)?.let { emit(it) } }
-    }
+    fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = steadyFixes(_recalibrations, SilenceWatch.LIMITS_MS) { fresh -> rawFixes(intervalMs, fresh) }
+
+    private val _recalibrations = MutableStateFlow(0)
+
+    /** Counts up with every [recalibrate]; the compass starts over with it. */
+    val recalibrations: StateFlow<Int> = _recalibrations.asStateFlow()
+
+    /** Forget every position so far and ask the GPS anew. */
+    fun recalibrate() = _recalibrations.update { it + 1 }
 
     @SuppressLint("MissingPermission")
-    private fun rawFixes(intervalMs: Long): Flow<LocationFix> = callbackFlow {
+    private fun rawFixes(intervalMs: Long, fresh: Boolean): Flow<LocationFix> = callbackFlow {
         if (!hasPermission()) {
             close()
             return@callbackFlow
@@ -59,13 +67,14 @@ class LocationSource(private val context: Context) {
             listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
                 .forEach { provider ->
-                    lm.getLastKnownLocation(provider)?.let { trySend(it.toFix()) }
+                    if (!fresh) lm.getLastKnownLocation(provider)?.let { trySend(it.toFix()) }
                     lm.requestLocationUpdates(provider, intervalMs, 0f, listener, Looper.getMainLooper())
                 }
         }
 
         if (fused != null) {
-            fused.lastLocation.addOnSuccessListener { it?.let { loc -> trySend(loc.toFix()) } }
+            // The last known position is a quick start, but exactly what a new beginning must not trust.
+            if (!fresh) fused.lastLocation.addOnSuccessListener { it?.let { loc -> trySend(loc.toFix()) } }
             fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
                 .addOnFailureListener { startPlatform() }
         } else {

@@ -19,6 +19,8 @@ internal object MarkerBitmaps {
 
     private inline fun draw(widthDp: Int, heightDp: Int, density: Float, block: Canvas.() -> Unit): Bitmap {
         val bmp = Bitmap.createBitmap((widthDp * density).toInt(), (heightDp * density).toInt(), Bitmap.Config.ARGB_8888)
+        // The map sizes pictures by their own density; left alone that is the phone's, and on a car's screen they shrink.
+        bmp.density = (density * 160).toInt()
         Canvas(bmp).apply { scale(density, density) }.block()
         return bmp
     }

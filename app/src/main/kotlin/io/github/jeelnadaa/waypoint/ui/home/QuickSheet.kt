@@ -83,6 +83,7 @@ fun QuickSheet(state: AppUiState, vm: MainViewModel) {
         WpSheet(Modifier.align(Alignment.BottomCenter).clickable(remember { MutableInteractionSource() }, indication = null) {}) {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars)) {
                 if (state.nav != null && state.nav.guidance?.arrived != true) ShareArrival(state, state.nav, vm)
+                WpListRow(stringResource(R.string.recalibrate), subtitle = stringResource(R.string.recalibrate_sub), leading = { WpIconTile(WpIcons.Locate, size = 40.dp) }, onClick = vm::recalibrate)
                 WpSectionHeader(stringResource(R.string.world))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.themes.forEach { WorldTile(it, it.id == state.theme?.id, state) { vm.selectWorld(it.id, finish = false) } }

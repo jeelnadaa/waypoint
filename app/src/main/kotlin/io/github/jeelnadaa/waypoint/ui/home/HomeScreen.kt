@@ -120,6 +120,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             is MapMode.Trip -> TripOverlay(state, player, mode, vm)
         }
         if (state.quickOpen) QuickSheet(state, vm)
+        state.calibration?.let { PositionSheet(it, player, state.settings?.units ?: io.github.jeelnadaa.waypoint.core.model.Units.METRIC, vm::recalibrate, vm::closeCalibration) }
         if (state.stopsOpen && nav != null && nav.guidance?.arrived != true) {
             TripStopsSheet(
                 nav.remainingStops, state.stopsBusy, vm::moveTripStop, vm::removeTripStop,

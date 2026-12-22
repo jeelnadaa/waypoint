@@ -33,6 +33,14 @@ internal object Shots {
         return pixels.contentHashCode()
     }
 
+    /** How many different colours the middle of the screen has; an empty map has one or two. */
+    fun coloursOnTheMap(): Int {
+        val shot = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }.copy(Bitmap.Config.ARGB_8888, false)
+        val w = shot.width / 3
+        val h = shot.height / 5
+        return IntArray(w * h).also { shot.getPixels(it, 0, w, w, h * 2, w, h) }.toSet().size
+    }
+
     /** Saves what was drawn into [reader] (the car's screen) and returns how many different colours it has; 0 when nothing new was drawn. */
     fun save(name: String, reader: android.media.ImageReader): Int {
         val image = reader.acquireLatestImage() ?: return 0

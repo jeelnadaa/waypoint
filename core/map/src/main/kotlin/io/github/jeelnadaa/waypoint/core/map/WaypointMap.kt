@@ -90,6 +90,10 @@ fun WaypointMap(
         MapView(context).apply {
             onCreate(null)
             contentDescription = "Map"
+            // A new size (small window and back, a car's screen) comes with an empty surface, and a map at rest draws nothing.
+            addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
+                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) getMapAsync { it.triggerRepaint() } }, wait)
+            }
         }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -342,6 +346,8 @@ fun WaypointMap(
         }
     }
 }
+
+private val REDRAW_AFTER_MS = listOf(0L, 400L, 1_500L)
 
 private class Follow(val player: PlayerMarker?, val road: List<GeoPoint>?, val mode: FollowMode, val zoom: Double?)
 

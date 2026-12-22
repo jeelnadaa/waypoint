@@ -210,7 +210,6 @@ fun SearchScreen(
                         },
                     )
                 }
-                item { PlacesOffer(state, near, vm) }
                 item {
                     WpSectionHeader(stringResource(R.string.explore))
                     CategoryGrid { c, label -> if (target == SearchTarget.DESTINATION) vm.showCategory(c) else query = label }
@@ -234,8 +233,6 @@ fun SearchScreen(
                     }
                 }
             } else {
-                // Without the region's places a home area or a chowk is often not found: say what would find it.
-                item { PlacesOffer(state, near, vm) }
                 if (ahead.isEmpty() && (found.onlineFailed || !state.online)) item {
                     Text(
                         stringResource(if (state.searchAreas.installed.isNotEmpty()) R.string.search_offline_index_hint else R.string.search_offline_hint),
@@ -244,6 +241,10 @@ fun SearchScreen(
                 }
                 if (found.places.isEmpty()) item {
                     Text(stringResource(if (found.complete) R.string.no_results else R.string.searching), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(20.dp))
+                    // A home area or a chowk is often only in the downloaded places: say where those are.
+                    if (found.complete && state.searchAreas.installed.isEmpty()) {
+                        Text(stringResource(R.string.no_results_download), style = WpType.small, color = t.onSurfaceDim, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
+                    }
                 }
                 if (found.places.size > 1 && target == SearchTarget.DESTINATION) item {
                     WpListRow(
@@ -287,22 +288,4 @@ private fun CategoryGrid(onPick: (PlaceCategory, String) -> Unit) {
         }
         if (!all) WpListRow(stringResource(R.string.more_kinds), leading = { Icon(WpIcons.Plus, null, tint = t.accent) }, onClick = { all = true })
     }
-}
-
-/** Offers the places database of the region the owner is in, until it is on the phone. */
-@Composable
-private fun PlacesOffer(state: AppUiState, near: GeoPoint?, vm: MainViewModel) {
-    val e = near?.let { p -> state.searchAreas.entries.firstOrNull { it.area.contains(p) } } ?: return
-    if (e.installed) return
-    val size = Formatter.formatShortFileSize(LocalContext.current, e.area.downloadSize)
-    val progress = e.progress
-    WpBanner(
-        icon = WpIcons.Download,
-        title = stringResource(R.string.places_offer, e.area.name),
-        subtitle = if (progress != null) stringResource(R.string.downloading, (progress * 100).toInt())
-        else stringResource(R.string.places_offer_sub, NumberFormat.getIntegerInstance().format(e.area.count), size),
-        action = if (progress != null) null else stringResource(R.string.places_offer_get),
-        onAction = { vm.installSearchArea(e) },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-    )
 }

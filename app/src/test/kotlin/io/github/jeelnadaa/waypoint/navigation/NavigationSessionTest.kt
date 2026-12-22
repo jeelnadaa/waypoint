@@ -74,6 +74,32 @@ class NavigationSessionTest {
         assertThat(session.state.value!!.rerouting).isFalse()
     }
 
+    @Test fun walkingBackFindsANewWayFromHereWithoutADirection() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val requests = mutableListOf<List<RouteStop>>()
+        val session = NavigationSession(this, router = { s, _, _ -> requests += s; listOf(route()) }, say = {}, clock = { now })
+        session.start(route(), stops, TravelMode.WALK, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        val meters = (0..100).map { it * 1.3 } + (0..40).map { 130 - it * 1.3 }
+        for (m in meters) { if (requests.isEmpty()) session.onFix(fix(m / 111_195.0, 0.0, now, speed = 1.3, bearing = if (now < 101_000) 0.0 else 180.0)); now += 1000 }
+        assertThat(requests).hasSize(1)
+        assertThat(requests.single().first().headingDeg).isNull()
+        assertThat(requests.single().first().point.lat * 111_195).isWithin(20.0).of(95.0)
+    }
+
+    @Test fun recalibratingFarFromTheRouteFindsANewOneAtOnce() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        var asked = 0
+        val session = NavigationSession(this, router = { _, _, _ -> asked++; listOf(route()) }, say = {}, clock = { now })
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(fix(0.004, 0.0, now)); now += 1000
+        session.rematch()
+        session.onFix(fix(0.0041, 0.0, now, speed = 0.0, bearing = null)); now += 1000 // still on it: nothing to do
+        assertThat(asked).isEqualTo(0)
+        session.rematch()
+        session.onFix(fix(0.0041, 0.002, now, speed = 0.0, bearing = null)) // 220 m beside it
+        assertThat(asked).isEqualTo(1)
+    }
+
     @Test fun aPassedThroughStopIsDoneAndNoRerouteLeadsBackToIt() = runTest(UnconfinedTestDispatcher()) {
         var now = 0L
         val session = NavigationSession(this, router = { _, _, _ -> error("no reroute expected") }, say = {}, clock = { now })

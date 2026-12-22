@@ -85,7 +85,7 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
             if (!state.locationGranted) {
                 WpBanner(WpIcons.Locate, stringResource(R.string.location_off_title), stringResource(R.string.location_off_body), stringResource(R.string.allow), onRequestLocation)
             } else if (player?.heading?.needsCalibration == true) {
-                WpBanner(WpIcons.Compass, stringResource(R.string.calibrate_compass), null, null, {})
+                WpBanner(WpIcons.Compass, stringResource(R.string.calibrate_compass), null, stringResource(R.string.recalibrate_action), vm::recalibrate)
             }
             if (!state.online) {
                 WpBanner(WpIcons.Wifi, stringResource(R.string.offline_title), stringResource(R.string.offline_body), null, {})

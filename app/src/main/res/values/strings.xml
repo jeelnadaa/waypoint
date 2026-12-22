@@ -17,6 +17,19 @@
     <string name="location_off_body">Allow location to see where you are.</string>
     <string name="allow">Allow</string>
     <string name="calibrate_compass">Compass unsure: wave your phone in a figure 8</string>
+    <string name="recalibrate">Recalibrate position</string>
+    <string name="recalibrate_sub">GPS and compass start again from zero</string>
+    <string name="recalibrate_action">Recalibrate</string>
+    <string name="position_finding">Finding you again</string>
+    <string name="position_found">Position found</string>
+    <string name="position_weak">GPS is weak here</string>
+    <string name="position_gps">GPS</string>
+    <string name="position_gps_waiting">Waiting for a fresh position</string>
+    <string name="position_accurate">Accurate to %1$s</string>
+    <string name="position_vague">Only accurate to %1$s: go outside or away from tall buildings</string>
+    <string name="position_compass">Compass</string>
+    <string name="position_compass_good">Working. Walking a few steps corrects it too</string>
+    <string name="position_again">Try again</string>
     <string name="offline_title">Offline</string>
     <string name="offline_body">Map, saved places and themes still work.</string>
     <string name="no_saved_yet">Long-press the map or search to save your first place.</string>
@@ -24,6 +37,7 @@
 
     <!-- Search -->
     <string name="recent">Recent</string>
+    <string name="no_results_download">Home areas, chowks and small shops are in the downloaded places: Settings, Offline maps.</string>
     <string name="search_offline_hint">Offline: showing your saved and recent places only.</string>
     <string name="no_results">No places found</string>
     <string name="search_attribution">Places © OpenStreetMap contributors, Overture Maps Foundation · Online search by Photon</string>
@@ -44,7 +58,8 @@
     <string name="your_position">Your position</string>
     <string name="mode_drive">Drive</string>
     <string name="mode_walk">Walk</string>
-    <string name="mode_bike">Bike</string>
+    <string name="mode_motorbike">Bike</string>
+    <string name="mode_bike">Cycle</string>
     <string name="add_stop">Add %1$s</string>
     <string name="remove_stop">Remove %1$s</string>
     <string name="move_up">Move up</string>
@@ -149,7 +164,7 @@
     <string name="voice_follows_world">Voice follows world</string>
 
     <string name="offline_maps">Offline maps</string>
-    <string name="offline_maps_sub">Download areas to use without internet</string>
+    <string name="offline_maps_sub">Map, buildings, roads and places to use without internet</string>
     <string name="auto_download_updates">Download updates on Wi-Fi</string>
     <string name="check_updates">Check for updates</string>
     <string name="version">Version %1$s</string>
@@ -311,9 +326,6 @@
     <string name="satellite">Satellite</string>
     <string name="satellite_sub">Aerial photos under the roads and names</string>
     <string name="map_and_voice">World, voice and map</string>
-    <string name="places_offer">Every place in %1$s</string>
-    <string name="places_offer_sub">%1$s places on your map and in search, also offline · %2$s</string>
-    <string name="places_offer_get">Download</string>
     <string name="route_options">Route options</string>
     <string name="best_order">Put stops in the best order</string>
     <string name="avoid_tolls">Avoid tolls</string>

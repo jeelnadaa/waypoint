@@ -213,7 +213,7 @@ class AppGraph(
             clock = clock,
             game = game,
             attributeLookup = { route -> router.attributes(route) },
-            trafficLookup = { route -> if (route.mode == io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE) traffic.onRoute(route) else null },
+            trafficLookup = { route -> if (route.mode.motor) traffic.onRoute(route) else null },
         )
     }
 

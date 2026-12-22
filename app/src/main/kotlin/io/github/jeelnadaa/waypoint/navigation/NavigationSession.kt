@@ -116,6 +116,7 @@ class NavigationSession(
         altRefreshJob?.cancel()
         attrJob?.cancel()
         engine = null
+        rematching = false
         director = null
         lastFix = null
         _state.value = null
@@ -169,10 +170,21 @@ class NavigationSession(
         if (newRoute.attributes.isEmpty) fetchAttributes(newRoute)
     }
 
+    private var rematching = false
+
+    /** The next fix is matched to the route as if it were the first; off the route, a new way is found at once. */
+    fun rematch() {
+        if (engine == null) return
+        rematching = true
+        lastFix = null
+    }
+
     fun onFix(fix: LocationFix) {
         val e = engine ?: return
         lastFix = fix
         val now = clock()
+        val fresh = rematching.also { rematching = false }
+        if (fresh) e.rematch()
         val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble(), fix.bearingDeg)
         tracker?.onFix(fix.point, fix.accuracyMeters.toDouble(), fix.speedMps)
         val heat = tracker?.onSpeedSample(fix.speedMps, update.state.speedLimitKmh, now) ?: 0
@@ -200,7 +212,8 @@ class NavigationSession(
         }
         dropPassedThrough(update.state)
         _state.update { it?.copy(guidance = update.state, heatLevel = heat) }
-        if (update.rerouteNeeded) {
+        val lost = fresh && !update.state.arrived && (update.state.progress?.offRouteDistance ?: 0.0) > maxOf(GuidanceEngine.OFF_ROUTE_MIN_M, 1.5 * fix.accuracyMeters)
+        if (update.rerouteNeeded || lost) {
             reroute(fix)
         } else {
             dropPassedAlternatives(fix)
@@ -259,17 +272,21 @@ class NavigationSession(
             }
             // Valhalla returns alternatives only for single-destination trips (SPEC.md §7).
             if (s.remainingStops.size != 1) return@launch
-            val from = RouteStop(fix.point, headingDeg = fix.bearingDeg)
+            val from = startAt(fix, s.mode)
             val fetched = runCatching { router(listOf(from) + s.remainingStops, s.mode, units) }.getOrNull() ?: return@launch
             _state.update { cur ->
                 if (cur == null || cur.rerouting || cur.guidance?.arrived == true) return@update cur
                 val alts = RouteAlternatives.distinctAlternatives(cur.route, fetched)
                 // The new routes start here, so they compare with what is left of this one, not with all of it.
-                val left = cur.guidance?.secondsRemaining ?: cur.route.durationSeconds
+                val left = cur.guidance?.plannedSecondsRemaining ?: cur.route.durationSeconds
                 cur.copy(alternatives = alts, alternativeDeltas = alts.map { it.durationSeconds - left })
             }
         }
     }
+
+    /** On foot any direction is as good as another, and slowly moving its GPS direction is noise. */
+    private fun startAt(fix: LocationFix, mode: TravelMode) =
+        RouteStop(fix.point, headingDeg = fix.bearingDeg?.takeIf { mode != TravelMode.WALK && (fix.speedMps ?: 0.0) >= GuidanceEngine.COURSE_MIN_MPS })
 
     private fun reroute(fix: LocationFix) {
         val s = _state.value ?: return
@@ -277,7 +294,7 @@ class NavigationSession(
         altRefreshJob?.cancel()
         _state.update { it?.copy(rerouting = true, rerouteError = null, alternatives = emptyList(), alternativeDeltas = emptyList()) }
         rerouteJob = scope.launch {
-            val from = RouteStop(fix.point, headingDeg = fix.bearingDeg)
+            val from = startAt(fix, s.mode)
             val result = runCatching { router(listOf(from) + s.remainingStops, s.mode, units) }
             result.onSuccess { routes ->
                 val r = routes.firstOrNull() ?: return@onSuccess

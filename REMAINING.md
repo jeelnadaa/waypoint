@@ -8,12 +8,13 @@ Short list of open work as of 2026-12-22. [PROGRESS.md](PROGRESS.md) is the runn
 2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. If India's places were downloaded before 2026-12-22, update them there.
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
+   - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
    - [ ] The voices, through the phone and the car speakers: do they fit their worlds? They were chosen by measurement, not by ear
    - [ ] The small window: start a trip, go to the home screen
    - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
    - [ ] India's map, buildings, search and routing in airplane mode
-   - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first): how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at a car's screen size on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
+   - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first): how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next

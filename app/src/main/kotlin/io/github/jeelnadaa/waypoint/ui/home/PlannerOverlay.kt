@@ -239,16 +239,16 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel,
                 WpSegmented(
                     options = TravelMode.entries,
                     selected = mode.mode,
-                    label = { stringResource(when (it) { TravelMode.DRIVE -> R.string.mode_drive; TravelMode.WALK -> R.string.mode_walk; TravelMode.BIKE -> R.string.mode_bike }) },
-                    icon = { when (it) { TravelMode.DRIVE -> WpIcons.Car; TravelMode.WALK -> WpIcons.Walk; TravelMode.BIKE -> WpIcons.Bike } },
+                    label = { stringResource(when (it) { TravelMode.DRIVE -> R.string.mode_drive; TravelMode.MOTORBIKE -> R.string.mode_motorbike; TravelMode.WALK -> R.string.mode_walk; TravelMode.BIKE -> R.string.mode_bike }) },
+                    icon = { when (it) { TravelMode.DRIVE -> WpIcons.Car; TravelMode.MOTORBIKE -> WpIcons.Motorbike; TravelMode.WALK -> WpIcons.Walk; TravelMode.BIKE -> WpIcons.Bike } },
                     onSelect = vm::setTravelMode,
                     modifier = Modifier.weight(1f),
                 )
-                if (mode.mode == TravelMode.DRIVE) {
+                if (mode.mode.motor) {
                     SmallIcon(WpIcons.Tune, stringResource(R.string.route_options), tint = if (options != RouteOptions()) t.accent else t.onSurfaceDim) { optionsOpen = !optionsOpen }
                 }
             }
-            if (optionsOpen && mode.mode == TravelMode.DRIVE) Column {
+            if (optionsOpen && mode.mode.motor) Column {
                 WpSwitchRow(stringResource(R.string.avoid_tolls), options.avoidTolls, { vm.setRouteOptions(options.copy(avoidTolls = it)) })
                 WpSwitchRow(stringResource(R.string.avoid_highways), options.avoidHighways, { vm.setRouteOptions(options.copy(avoidHighways = it)) })
                 WpSwitchRow(stringResource(R.string.avoid_ferries), options.avoidFerries, { vm.setRouteOptions(options.copy(avoidFerries = it)) })

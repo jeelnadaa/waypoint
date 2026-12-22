@@ -1,6 +1,7 @@
 package io.github.jeelnadaa.waypoint.core.location
 
 import io.github.jeelnadaa.waypoint.core.model.Geo
+import kotlin.math.abs
 
 enum class HeadingSource { NONE, COMPASS, GPS_COURSE }
 
@@ -36,7 +37,11 @@ class HeadingFusion(
     private var usingGps = false
     private var lastCompassAccuracy: Double? = null
     private var unreliableSince: Long? = null
-    private var lastGpsBearing: Double? = null
+    /** The last GPS directions while on foot, newest last: one alone is noise, several that agree are the way walked. */
+    private val walked = ArrayDeque<Double>()
+    private var lastCompass: Double? = null
+    /** When the compass first spoke after the last fix (GPS time is another clock); null right after one. */
+    private var gpsSince: Long? = null
 
     var state = HeadingState(0.0, HeadingSource.NONE, DEFAULT_CONE, false)
         private set
@@ -44,6 +49,10 @@ class HeadingFusion(
     /** [azimuthTrueDeg] is already corrected for declination and display rotation. */
     fun onCompass(azimuthTrueDeg: Double, accuracyDeg: Double?, timeMs: Long): HeadingState {
         lastCompassAccuracy = accuracyDeg
+        lastCompass = Geo.normalizeDegrees(azimuthTrueDeg)
+        // Without news from the GPS the compass takes over again.
+        val since = gpsSince ?: timeMs.also { gpsSince = it }
+        if (usingGps && timeMs - since > GPS_SILENT_MS) usingGps = false
         val unreliable = accuracyDeg == null || accuracyDeg > unreliableAccuracyDeg
         unreliableSince = if (unreliable) (unreliableSince ?: timeMs) else null
         if (!usingGps) apply(azimuthTrueDeg, HeadingSource.COMPASS, timeMs)
@@ -53,14 +62,28 @@ class HeadingFusion(
 
     fun onGps(bearingDeg: Double?, speedMps: Double?, timeMs: Long): HeadingState {
         val speed = speedMps ?: 0.0
-        usingGps = when {
-            bearingDeg == null -> false
-            usingGps -> speed >= exitGpsSpeedMps
-            else -> speed >= enterGpsSpeedMps
-        }
-        lastGpsBearing = bearingDeg
+        val driving = bearingDeg != null && speed >= (if (usingGps) exitGpsSpeedMps else enterGpsSpeedMps)
+        gpsSince = null
+        usingGps = driving || walking(bearingDeg, speed)
         if (usingGps && bearingDeg != null) apply(bearingDeg, HeadingSource.GPS_COURSE, timeMs)
         return state
+    }
+
+    /**
+     * On foot the compass leads, so the arrow turns with the phone. It is wrong near metal, uncalibrated or in a pocket:
+     * then steady walking one way for a few seconds corrects it.
+     */
+    private fun walking(bearingDeg: Double?, speed: Double): Boolean {
+        if (bearingDeg == null || speed < WALKING_MPS) {
+            walked.clear()
+            return false
+        }
+        walked.addLast(bearingDeg)
+        while (walked.size > WALKED_FIXES) walked.removeFirst()
+        if (walked.size < WALKED_FIXES || walked.any { abs(Geo.angleDelta(it, bearingDeg)) > WALKED_SPREAD_DEG }) return false
+        val compass = lastCompass ?: return true
+        val unsure = unreliableSince != null
+        return unsure || abs(Geo.angleDelta(compass, bearingDeg)) > (if (usingGps) COMPASS_AGREES_DEG else COMPASS_WRONG_DEG)
     }
 
     private fun apply(target: Double, source: HeadingSource, timeMs: Long) {
@@ -85,6 +108,12 @@ class HeadingFusion(
         unreliableSince?.let { timeMs - it >= calibrationHintAfterMs } ?: false
 
     companion object {
+        const val WALKING_MPS = 0.7
+        const val WALKED_FIXES = 4
+        const val WALKED_SPREAD_DEG = 35.0
+        const val COMPASS_WRONG_DEG = 50.0
+        const val COMPASS_AGREES_DEG = 25.0
+        const val GPS_SILENT_MS = 5_000L
         const val MIN_CONE = 30.0
         const val DEFAULT_CONE = 60.0
         const val MAX_CONE = 120.0
