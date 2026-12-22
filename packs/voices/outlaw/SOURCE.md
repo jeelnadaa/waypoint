@@ -1,9 +1,7 @@
 # Outlaw
 
-Original character voice. Generated with the `qwen3_custom` model (model voice `uncle_fu`), not cloned from any real person.
+Character voice performed by the ElevenLabs stock voice "Bill" (`eleven_v4`), generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.
 
-Voice style instruction: "A weathered, raspy older male frontier storyteller with dry warm humor, gravelly texture, and steady rustic cadence."
+Model license: ElevenLabs stock voice, commercial use covered by the owner's paid plan
 
-Model license: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-
-Script: tools/voicegen/characters/outlaw/character.yaml. Regenerate with `python -m voicegen build outlaw --model qwen3_custom`.
+Script: tools/voicegen/characters/outlaw/character.yaml. Regenerate with `python -m voicegen build outlaw --model elevenlabs`.

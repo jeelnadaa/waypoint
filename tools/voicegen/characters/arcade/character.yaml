@@ -4,14 +4,16 @@ theme: retro
 description: Retro 8-bit · hyped arcade announcer
 personality: High-energy classic arcade announcer, punchy exclamations, playful stage calls, crystal-clear timing for turns.
 fx: radio
-speed: 1.06
+speed: 1.08
 voices:
+  elevenlabs: "FGY2WhTYpPnrIDTdsKH5|Laura|energetic"
   kokoro: am_echo
   qwen3: voices/reference/arcade_qwen3.wav
   qwen3_custom: "vivian|A punchy, vibrant, upbeat retro arcade announcer with energetic broadcast clarity and playful excitement."
 design_prompt: "A punchy, vibrant, upbeat retro arcade announcer male voice with energetic broadcast clarity, crisp enthusiastic cadence, playful excitement without screaming, clear English diction."
 design_sample: "Player one ready! Stage loaded, lights are green, press start and chase that high score!"
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -38,14 +40,14 @@ lines:
     at: ["{Dist}, lean right!"]
     now: ["Lean right!"]
   sharp_left:
-    at: ["{Dist}, hard left combo!"]
+    at: ["{Dist}, hard left!"]
     now: ["Hard left!"]
   sharp_right:
-    at: ["{Dist}, hard right combo!"]
+    at: ["{Dist}, hard right!"]
     now: ["Hard right!"]
   uturn:
-    at: ["{Dist}, reverse run!"]
-    now: ["Turn around!"]
+    at: ["{Dist}, make a U-turn!"]
+    now: ["U-turn here!"]
   keep_left:
     at: ["{Dist}, stick left!"]
     now: ["Stick left!"]
@@ -53,16 +55,18 @@ lines:
     at: ["{Dist}, stick right!"]
     now: ["Stick right!"]
   exit_left:
-    at: ["{Dist}, warp exit left!"]
+    at: ["{Dist}, take the left exit!"]
     now: ["Exit left!"]
   exit_right:
-    at: ["{Dist}, warp exit right!"]
+    at: ["{Dist}, take the right exit!"]
     now: ["Exit right!"]
   merge:
     now: ["Merge in! Nice move!"]
   roundabout:
-    at: ["{Dist}, loop stage ahead!"]
-    now: ["Enter the loop!"]
+    at: ["{Dist}, roundabout ahead!"]
+    now: ["Into the roundabout!"]
+  roundabout_exit:
+    exits: ["Grab the {nth} exit!"]
   arrive_soon:
     now: ["Bonus zone! {lex:destination} straight ahead!"]
   arrive:

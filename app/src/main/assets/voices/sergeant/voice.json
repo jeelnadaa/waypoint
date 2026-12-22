@@ -5,8 +5,7 @@
  "theme": "tactical",
  "description": "Tactical Ops · strict radio drill sergeant",
  "units": [
-  "metric",
-  "imperial"
+  "metric"
  ],
  "lines": {
   "depart": {
@@ -86,72 +85,6 @@
     {
      "file": "clips/continue_5km_a.ogg",
      "text": "Hold course for five kilometres."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/continue_100ft_a.ogg",
-     "text": "Hold course for a hundred feet."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/continue_300ft_a.ogg",
-     "text": "Hold course for three hundred feet."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/continue_500ft_a.ogg",
-     "text": "Hold course for five hundred feet."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/continue_1000ft_a.ogg",
-     "text": "Hold course for a thousand feet."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/continue_0_25mi_a.ogg",
-     "text": "Hold course for a quarter mile."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/continue_0_5mi_a.ogg",
-     "text": "Hold course for half a mile."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/continue_0_75mi_a.ogg",
-     "text": "Hold course for three quarters of a mile."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/continue_1mi_a.ogg",
-     "text": "Hold course for one mile."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/continue_2mi_a.ogg",
-     "text": "Hold course for two miles."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/continue_3mi_a.ogg",
-     "text": "Hold course for three miles."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/continue_5mi_a.ogg",
-     "text": "Hold course for five miles."
     }
    ]
   },
@@ -275,116 +208,6 @@
      "file": "clips/turn_left_5km_b.ogg",
      "text": "Five kilometres out. Go left. Stay sharp."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/turn_left_100ft_a.ogg",
-     "text": "A hundred feet. Left turn."
-    },
-    {
-     "file": "clips/turn_left_100ft_b.ogg",
-     "text": "A hundred feet out. Go left. Stay sharp."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/turn_left_300ft_a.ogg",
-     "text": "Three hundred feet. Left turn."
-    },
-    {
-     "file": "clips/turn_left_300ft_b.ogg",
-     "text": "Three hundred feet out. Go left. Stay sharp."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/turn_left_500ft_a.ogg",
-     "text": "Five hundred feet. Left turn."
-    },
-    {
-     "file": "clips/turn_left_500ft_b.ogg",
-     "text": "Five hundred feet out. Go left. Stay sharp."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/turn_left_1000ft_a.ogg",
-     "text": "A thousand feet. Left turn."
-    },
-    {
-     "file": "clips/turn_left_1000ft_b.ogg",
-     "text": "A thousand feet out. Go left. Stay sharp."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/turn_left_0_25mi_a.ogg",
-     "text": "A quarter mile. Left turn."
-    },
-    {
-     "file": "clips/turn_left_0_25mi_b.ogg",
-     "text": "A quarter mile out. Go left. Stay sharp."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/turn_left_0_5mi_a.ogg",
-     "text": "Half a mile. Left turn."
-    },
-    {
-     "file": "clips/turn_left_0_5mi_b.ogg",
-     "text": "Half a mile out. Go left. Stay sharp."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/turn_left_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Left turn."
-    },
-    {
-     "file": "clips/turn_left_0_75mi_b.ogg",
-     "text": "Three quarters of a mile out. Go left. Stay sharp."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/turn_left_1mi_a.ogg",
-     "text": "One mile. Left turn."
-    },
-    {
-     "file": "clips/turn_left_1mi_b.ogg",
-     "text": "One mile out. Go left. Stay sharp."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/turn_left_2mi_a.ogg",
-     "text": "Two miles. Left turn."
-    },
-    {
-     "file": "clips/turn_left_2mi_b.ogg",
-     "text": "Two miles out. Go left. Stay sharp."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/turn_left_3mi_a.ogg",
-     "text": "Three miles. Left turn."
-    },
-    {
-     "file": "clips/turn_left_3mi_b.ogg",
-     "text": "Three miles out. Go left. Stay sharp."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/turn_left_5mi_a.ogg",
-     "text": "Five miles. Left turn."
-    },
-    {
-     "file": "clips/turn_left_5mi_b.ogg",
-     "text": "Five miles out. Go left. Stay sharp."
-    }
    ]
   },
   "turn_right": {
@@ -507,116 +330,6 @@
      "file": "clips/turn_right_5km_b.ogg",
      "text": "Right in five kilometres. Stay sharp."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/turn_right_100ft_a.ogg",
-     "text": "A hundred feet. Right turn."
-    },
-    {
-     "file": "clips/turn_right_100ft_b.ogg",
-     "text": "Right in a hundred feet. Stay sharp."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/turn_right_300ft_a.ogg",
-     "text": "Three hundred feet. Right turn."
-    },
-    {
-     "file": "clips/turn_right_300ft_b.ogg",
-     "text": "Right in three hundred feet. Stay sharp."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/turn_right_500ft_a.ogg",
-     "text": "Five hundred feet. Right turn."
-    },
-    {
-     "file": "clips/turn_right_500ft_b.ogg",
-     "text": "Right in five hundred feet. Stay sharp."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/turn_right_1000ft_a.ogg",
-     "text": "A thousand feet. Right turn."
-    },
-    {
-     "file": "clips/turn_right_1000ft_b.ogg",
-     "text": "Right in a thousand feet. Stay sharp."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/turn_right_0_25mi_a.ogg",
-     "text": "A quarter mile. Right turn."
-    },
-    {
-     "file": "clips/turn_right_0_25mi_b.ogg",
-     "text": "Right in a quarter mile. Stay sharp."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/turn_right_0_5mi_a.ogg",
-     "text": "Half a mile. Right turn."
-    },
-    {
-     "file": "clips/turn_right_0_5mi_b.ogg",
-     "text": "Right in half a mile. Stay sharp."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/turn_right_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Right turn."
-    },
-    {
-     "file": "clips/turn_right_0_75mi_b.ogg",
-     "text": "Right in three quarters of a mile. Stay sharp."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/turn_right_1mi_a.ogg",
-     "text": "One mile. Right turn."
-    },
-    {
-     "file": "clips/turn_right_1mi_b.ogg",
-     "text": "Right in one mile. Stay sharp."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/turn_right_2mi_a.ogg",
-     "text": "Two miles. Right turn."
-    },
-    {
-     "file": "clips/turn_right_2mi_b.ogg",
-     "text": "Right in two miles. Stay sharp."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/turn_right_3mi_a.ogg",
-     "text": "Three miles. Right turn."
-    },
-    {
-     "file": "clips/turn_right_3mi_b.ogg",
-     "text": "Right in three miles. Stay sharp."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/turn_right_5mi_a.ogg",
-     "text": "Five miles. Right turn."
-    },
-    {
-     "file": "clips/turn_right_5mi_b.ogg",
-     "text": "Right in five miles. Stay sharp."
-    }
    ]
   },
   "slight_left": {
@@ -690,72 +403,6 @@
     {
      "file": "clips/slight_left_5km_a.ogg",
      "text": "Five kilometres. Bear left."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/slight_left_100ft_a.ogg",
-     "text": "A hundred feet. Bear left."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/slight_left_300ft_a.ogg",
-     "text": "Three hundred feet. Bear left."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/slight_left_500ft_a.ogg",
-     "text": "Five hundred feet. Bear left."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/slight_left_1000ft_a.ogg",
-     "text": "A thousand feet. Bear left."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/slight_left_0_25mi_a.ogg",
-     "text": "A quarter mile. Bear left."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/slight_left_0_5mi_a.ogg",
-     "text": "Half a mile. Bear left."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/slight_left_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Bear left."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/slight_left_1mi_a.ogg",
-     "text": "One mile. Bear left."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/slight_left_2mi_a.ogg",
-     "text": "Two miles. Bear left."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/slight_left_3mi_a.ogg",
-     "text": "Three miles. Bear left."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/slight_left_5mi_a.ogg",
-     "text": "Five miles. Bear left."
     }
    ]
   },
@@ -831,72 +478,6 @@
      "file": "clips/slight_right_5km_a.ogg",
      "text": "Five kilometres. Bear right."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/slight_right_100ft_a.ogg",
-     "text": "A hundred feet. Bear right."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/slight_right_300ft_a.ogg",
-     "text": "Three hundred feet. Bear right."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/slight_right_500ft_a.ogg",
-     "text": "Five hundred feet. Bear right."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/slight_right_1000ft_a.ogg",
-     "text": "A thousand feet. Bear right."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/slight_right_0_25mi_a.ogg",
-     "text": "A quarter mile. Bear right."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/slight_right_0_5mi_a.ogg",
-     "text": "Half a mile. Bear right."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/slight_right_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Bear right."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/slight_right_1mi_a.ogg",
-     "text": "One mile. Bear right."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/slight_right_2mi_a.ogg",
-     "text": "Two miles. Bear right."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/slight_right_3mi_a.ogg",
-     "text": "Three miles. Bear right."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/slight_right_5mi_a.ogg",
-     "text": "Five miles. Bear right."
-    }
    ]
   },
   "sharp_left": {
@@ -970,72 +551,6 @@
     {
      "file": "clips/sharp_left_5km_a.ogg",
      "text": "Five kilometres. Hard left."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/sharp_left_100ft_a.ogg",
-     "text": "A hundred feet. Hard left."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/sharp_left_300ft_a.ogg",
-     "text": "Three hundred feet. Hard left."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/sharp_left_500ft_a.ogg",
-     "text": "Five hundred feet. Hard left."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/sharp_left_1000ft_a.ogg",
-     "text": "A thousand feet. Hard left."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/sharp_left_0_25mi_a.ogg",
-     "text": "A quarter mile. Hard left."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/sharp_left_0_5mi_a.ogg",
-     "text": "Half a mile. Hard left."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/sharp_left_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Hard left."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/sharp_left_1mi_a.ogg",
-     "text": "One mile. Hard left."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/sharp_left_2mi_a.ogg",
-     "text": "Two miles. Hard left."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/sharp_left_3mi_a.ogg",
-     "text": "Three miles. Hard left."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/sharp_left_5mi_a.ogg",
-     "text": "Five miles. Hard left."
     }
    ]
   },
@@ -1111,211 +626,79 @@
      "file": "clips/sharp_right_5km_a.ogg",
      "text": "Five kilometres. Hard right."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/sharp_right_100ft_a.ogg",
-     "text": "A hundred feet. Hard right."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/sharp_right_300ft_a.ogg",
-     "text": "Three hundred feet. Hard right."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/sharp_right_500ft_a.ogg",
-     "text": "Five hundred feet. Hard right."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/sharp_right_1000ft_a.ogg",
-     "text": "A thousand feet. Hard right."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/sharp_right_0_25mi_a.ogg",
-     "text": "A quarter mile. Hard right."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/sharp_right_0_5mi_a.ogg",
-     "text": "Half a mile. Hard right."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/sharp_right_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Hard right."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/sharp_right_1mi_a.ogg",
-     "text": "One mile. Hard right."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/sharp_right_2mi_a.ogg",
-     "text": "Two miles. Hard right."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/sharp_right_3mi_a.ogg",
-     "text": "Three miles. Hard right."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/sharp_right_5mi_a.ogg",
-     "text": "Five miles. Hard right."
-    }
    ]
   },
   "uturn": {
    "now": [
     {
      "file": "clips/uturn_now_a.ogg",
-     "text": "Turn around. Now."
+     "text": "U-turn. Now."
     }
    ],
    "50m": [
     {
      "file": "clips/uturn_50m_a.ogg",
-     "text": "Fifty metres. Prepare to turn around."
+     "text": "Fifty metres. Prepare for a U-turn."
     }
    ],
    "100m": [
     {
      "file": "clips/uturn_100m_a.ogg",
-     "text": "One hundred metres. Prepare to turn around."
+     "text": "One hundred metres. Prepare for a U-turn."
     }
    ],
    "200m": [
     {
      "file": "clips/uturn_200m_a.ogg",
-     "text": "Two hundred metres. Prepare to turn around."
+     "text": "Two hundred metres. Prepare for a U-turn."
     }
    ],
    "300m": [
     {
      "file": "clips/uturn_300m_a.ogg",
-     "text": "Three hundred metres. Prepare to turn around."
+     "text": "Three hundred metres. Prepare for a U-turn."
     }
    ],
    "500m": [
     {
      "file": "clips/uturn_500m_a.ogg",
-     "text": "Five hundred metres. Prepare to turn around."
+     "text": "Five hundred metres. Prepare for a U-turn."
     }
    ],
    "800m": [
     {
      "file": "clips/uturn_800m_a.ogg",
-     "text": "Eight hundred metres. Prepare to turn around."
+     "text": "Eight hundred metres. Prepare for a U-turn."
     }
    ],
    "1km": [
     {
      "file": "clips/uturn_1km_a.ogg",
-     "text": "One kilometre. Prepare to turn around."
+     "text": "One kilometre. Prepare for a U-turn."
     }
    ],
    "1.5km": [
     {
      "file": "clips/uturn_1_5km_a.ogg",
-     "text": "One and a half kilometres. Prepare to turn around."
+     "text": "One and a half kilometres. Prepare for a U-turn."
     }
    ],
    "2km": [
     {
      "file": "clips/uturn_2km_a.ogg",
-     "text": "Two kilometres. Prepare to turn around."
+     "text": "Two kilometres. Prepare for a U-turn."
     }
    ],
    "3km": [
     {
      "file": "clips/uturn_3km_a.ogg",
-     "text": "Three kilometres. Prepare to turn around."
+     "text": "Three kilometres. Prepare for a U-turn."
     }
    ],
    "5km": [
     {
      "file": "clips/uturn_5km_a.ogg",
-     "text": "Five kilometres. Prepare to turn around."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/uturn_100ft_a.ogg",
-     "text": "A hundred feet. Prepare to turn around."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/uturn_300ft_a.ogg",
-     "text": "Three hundred feet. Prepare to turn around."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/uturn_500ft_a.ogg",
-     "text": "Five hundred feet. Prepare to turn around."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/uturn_1000ft_a.ogg",
-     "text": "A thousand feet. Prepare to turn around."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/uturn_0_25mi_a.ogg",
-     "text": "A quarter mile. Prepare to turn around."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/uturn_0_5mi_a.ogg",
-     "text": "Half a mile. Prepare to turn around."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/uturn_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Prepare to turn around."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/uturn_1mi_a.ogg",
-     "text": "One mile. Prepare to turn around."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/uturn_2mi_a.ogg",
-     "text": "Two miles. Prepare to turn around."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/uturn_3mi_a.ogg",
-     "text": "Three miles. Prepare to turn around."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/uturn_5mi_a.ogg",
-     "text": "Five miles. Prepare to turn around."
+     "text": "Five kilometres. Prepare for a U-turn."
     }
    ]
   },
@@ -1391,72 +774,6 @@
      "file": "clips/keep_left_5km_a.ogg",
      "text": "Five kilometres. Keep left."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/keep_left_100ft_a.ogg",
-     "text": "A hundred feet. Keep left."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/keep_left_300ft_a.ogg",
-     "text": "Three hundred feet. Keep left."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/keep_left_500ft_a.ogg",
-     "text": "Five hundred feet. Keep left."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/keep_left_1000ft_a.ogg",
-     "text": "A thousand feet. Keep left."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/keep_left_0_25mi_a.ogg",
-     "text": "A quarter mile. Keep left."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/keep_left_0_5mi_a.ogg",
-     "text": "Half a mile. Keep left."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/keep_left_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Keep left."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/keep_left_1mi_a.ogg",
-     "text": "One mile. Keep left."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/keep_left_2mi_a.ogg",
-     "text": "Two miles. Keep left."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/keep_left_3mi_a.ogg",
-     "text": "Three miles. Keep left."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/keep_left_5mi_a.ogg",
-     "text": "Five miles. Keep left."
-    }
    ]
   },
   "keep_right": {
@@ -1530,72 +847,6 @@
     {
      "file": "clips/keep_right_5km_a.ogg",
      "text": "Five kilometres. Keep right."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/keep_right_100ft_a.ogg",
-     "text": "A hundred feet. Keep right."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/keep_right_300ft_a.ogg",
-     "text": "Three hundred feet. Keep right."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/keep_right_500ft_a.ogg",
-     "text": "Five hundred feet. Keep right."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/keep_right_1000ft_a.ogg",
-     "text": "A thousand feet. Keep right."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/keep_right_0_25mi_a.ogg",
-     "text": "A quarter mile. Keep right."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/keep_right_0_5mi_a.ogg",
-     "text": "Half a mile. Keep right."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/keep_right_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Keep right."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/keep_right_1mi_a.ogg",
-     "text": "One mile. Keep right."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/keep_right_2mi_a.ogg",
-     "text": "Two miles. Keep right."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/keep_right_3mi_a.ogg",
-     "text": "Three miles. Keep right."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/keep_right_5mi_a.ogg",
-     "text": "Five miles. Keep right."
     }
    ]
   },
@@ -1671,72 +922,6 @@
      "file": "clips/exit_left_5km_a.ogg",
      "text": "Five kilometres. Exit on the left."
     }
-   ],
-   "100ft": [
-    {
-     "file": "clips/exit_left_100ft_a.ogg",
-     "text": "A hundred feet. Exit on the left."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/exit_left_300ft_a.ogg",
-     "text": "Three hundred feet. Exit on the left."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/exit_left_500ft_a.ogg",
-     "text": "Five hundred feet. Exit on the left."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/exit_left_1000ft_a.ogg",
-     "text": "A thousand feet. Exit on the left."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/exit_left_0_25mi_a.ogg",
-     "text": "A quarter mile. Exit on the left."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/exit_left_0_5mi_a.ogg",
-     "text": "Half a mile. Exit on the left."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/exit_left_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Exit on the left."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/exit_left_1mi_a.ogg",
-     "text": "One mile. Exit on the left."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/exit_left_2mi_a.ogg",
-     "text": "Two miles. Exit on the left."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/exit_left_3mi_a.ogg",
-     "text": "Three miles. Exit on the left."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/exit_left_5mi_a.ogg",
-     "text": "Five miles. Exit on the left."
-    }
    ]
   },
   "exit_right": {
@@ -1810,72 +995,6 @@
     {
      "file": "clips/exit_right_5km_a.ogg",
      "text": "Five kilometres. Exit on the right."
-    }
-   ],
-   "100ft": [
-    {
-     "file": "clips/exit_right_100ft_a.ogg",
-     "text": "A hundred feet. Exit on the right."
-    }
-   ],
-   "300ft": [
-    {
-     "file": "clips/exit_right_300ft_a.ogg",
-     "text": "Three hundred feet. Exit on the right."
-    }
-   ],
-   "500ft": [
-    {
-     "file": "clips/exit_right_500ft_a.ogg",
-     "text": "Five hundred feet. Exit on the right."
-    }
-   ],
-   "1000ft": [
-    {
-     "file": "clips/exit_right_1000ft_a.ogg",
-     "text": "A thousand feet. Exit on the right."
-    }
-   ],
-   "0.25mi": [
-    {
-     "file": "clips/exit_right_0_25mi_a.ogg",
-     "text": "A quarter mile. Exit on the right."
-    }
-   ],
-   "0.5mi": [
-    {
-     "file": "clips/exit_right_0_5mi_a.ogg",
-     "text": "Half a mile. Exit on the right."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/exit_right_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Exit on the right."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/exit_right_1mi_a.ogg",
-     "text": "One mile. Exit on the right."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/exit_right_2mi_a.ogg",
-     "text": "Two miles. Exit on the right."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/exit_right_3mi_a.ogg",
-     "text": "Three miles. Exit on the right."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/exit_right_5mi_a.ogg",
-     "text": "Five miles. Exit on the right."
     }
    ]
   },
@@ -1959,71 +1078,43 @@
      "file": "clips/roundabout_5km_a.ogg",
      "text": "Five kilometres. Roundabout ahead."
     }
-   ],
-   "100ft": [
+   ]
+  },
+  "roundabout_exit": {
+   "1": [
     {
-     "file": "clips/roundabout_100ft_a.ogg",
-     "text": "A hundred feet. Roundabout ahead."
+     "file": "clips/roundabout_exit_1_a.ogg",
+     "text": "Take the first exit."
     }
    ],
-   "300ft": [
+   "2": [
     {
-     "file": "clips/roundabout_300ft_a.ogg",
-     "text": "Three hundred feet. Roundabout ahead."
+     "file": "clips/roundabout_exit_2_a.ogg",
+     "text": "Take the second exit."
     }
    ],
-   "500ft": [
+   "3": [
     {
-     "file": "clips/roundabout_500ft_a.ogg",
-     "text": "Five hundred feet. Roundabout ahead."
+     "file": "clips/roundabout_exit_3_a.ogg",
+     "text": "Take the third exit."
     }
    ],
-   "1000ft": [
+   "4": [
     {
-     "file": "clips/roundabout_1000ft_a.ogg",
-     "text": "A thousand feet. Roundabout ahead."
+     "file": "clips/roundabout_exit_4_a.ogg",
+     "text": "Take the fourth exit."
     }
    ],
-   "0.25mi": [
+   "5": [
     {
-     "file": "clips/roundabout_0_25mi_a.ogg",
-     "text": "A quarter mile. Roundabout ahead."
+     "file": "clips/roundabout_exit_5_a.ogg",
+     "text": "Take the fifth exit."
     }
    ],
-   "0.5mi": [
+   "6": [
     {
-     "file": "clips/roundabout_0_5mi_a.ogg",
-     "text": "Half a mile. Roundabout ahead."
-    }
-   ],
-   "0.75mi": [
-    {
-     "file": "clips/roundabout_0_75mi_a.ogg",
-     "text": "Three quarters of a mile. Roundabout ahead."
-    }
-   ],
-   "1mi": [
-    {
-     "file": "clips/roundabout_1mi_a.ogg",
-     "text": "One mile. Roundabout ahead."
-    }
-   ],
-   "2mi": [
-    {
-     "file": "clips/roundabout_2mi_a.ogg",
-     "text": "Two miles. Roundabout ahead."
-    }
-   ],
-   "3mi": [
-    {
-     "file": "clips/roundabout_3mi_a.ogg",
-     "text": "Three miles. Roundabout ahead."
-    }
-   ],
-   "5mi": [
-    {
-     "file": "clips/roundabout_5mi_a.ogg",
-     "text": "Five miles. Roundabout ahead."
+     "file": "clips/roundabout_exit_6_a.ogg",
+     "text": "Take the sixth exit."
     }
    ]
   },

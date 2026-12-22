@@ -116,8 +116,11 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
     )
     (out / "SOURCE.md").write_text(
         f"# {character['name']}\n\n"
-        f"Original character voice. Generated with the `{adapter_name}` model "
-        f"(model voice `{source_voice}`), not cloned from any real person.\n\n"
+        + (f"Character voice performed by the ElevenLabs stock voice \"{voice.split('|')[1]}\" (`{adapters.ElevenLabsAdapter.MODEL}`), "
+           f"generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.\n\n"
+           if adapter_name == "elevenlabs" else
+           f"Original character voice. Generated with the `{adapter_name}` model "
+           f"(model voice `{source_voice}`), not cloned from any real person.\n\n") +
         f"{design_note}"
         f"Model license: {character['licenses'].get(adapter_name, 'test adapter, not for release')}\n\n"
         f"Script: tools/voicegen/characters/{character['id']}/character.yaml. Regenerate with "
@@ -144,6 +147,8 @@ def build(char_dir: pathlib.Path, adapter_name: str, takes: int = 3, out_root: p
             "size_mb": round(clip_bytes / (1024 * 1024), 2),
             "avg_clip_s": round(total_audio_s / max(len(targets), 1), 2),
         }
+    if getattr(adapter, "credits", 0):
+        log(f"  credits spent so far in this run: {adapter.credits}")
     log(f"{character['id']}: {len(targets)} lines generated, {rejected} below the QA bar ({clip_bytes / (1024 * 1024):.2f} MB, {elapsed:.1f}s)")
     return manifest
 

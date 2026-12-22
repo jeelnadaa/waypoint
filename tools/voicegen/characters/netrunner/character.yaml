@@ -4,14 +4,16 @@ theme: neon
 description: Neon Grid · calm, slightly glitchy AI
 personality: Cool, synthetic calm with razor-sharp precision and faint digital poise. Never flustered; treats traffic like network latency.
 fx: radio
-speed: 1.0
+speed: 1.04
 voices:
+  elevenlabs: "pFZP5JQG7iQjIQuC4Bku|Lily|cool, precise"
   kokoro: af_heart
   qwen3: voices/reference/netrunner_qwen3.wav
   qwen3_custom: "serena|A cool, sleek, slightly detached female AI navigator with silky clarity, calm futuristic precision, and crisp articulation."
 design_prompt: "A cool, sleek, slightly detached female AI navigator voice with silky mid-range clarity, calm futuristic precision, minimal emotion, crisp articulation, and effortless poise."
 design_sample: "Grid link active. Optimal path compiled. Stay on the vector and keep your focus."
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -25,12 +27,12 @@ lines:
     at: ["Hold vector for {dist}."]
   turn_left:
     style: calm
-    at: ["{Dist}. Shift left.", "Left branch in {dist}."]
-    now: ["Shift left now.", "Left vector."]
+    at: ["{Dist}. Turn left.", "Left turn in {dist}."]
+    now: ["Turn left now.", "Left, now."]
   turn_right:
     style: calm
-    at: ["{Dist}. Shift right.", "Right branch in {dist}."]
-    now: ["Shift right now.", "Right vector."]
+    at: ["{Dist}. Turn right.", "Right turn in {dist}."]
+    now: ["Turn right now.", "Right, now."]
   slight_left:
     at: ["{Dist}. Angle left."]
     now: ["Angle left."]
@@ -38,14 +40,14 @@ lines:
     at: ["{Dist}. Angle right."]
     now: ["Angle right."]
   sharp_left:
-    at: ["{Dist}. Hard shift left."]
+    at: ["{Dist}. Sharp left."]
     now: ["Hard left now."]
   sharp_right:
-    at: ["{Dist}. Hard shift right."]
+    at: ["{Dist}. Sharp right."]
     now: ["Hard right now."]
   uturn:
-    at: ["{Dist}. Reverse vector."]
-    now: ["Reverse vector now."]
+    at: ["{Dist}. Make a U-turn."]
+    now: ["U-turn now."]
   keep_left:
     at: ["{Dist}. Hold left lane."]
     now: ["Hold left."]
@@ -53,16 +55,18 @@ lines:
     at: ["{Dist}. Hold right lane."]
     now: ["Hold right."]
   exit_left:
-    at: ["{Dist}. Off-ramp on the left."]
+    at: ["{Dist}. Exit on the left."]
     now: ["Exit left now."]
   exit_right:
-    at: ["{Dist}. Off-ramp on the right."]
+    at: ["{Dist}. Exit on the right."]
     now: ["Exit right now."]
   merge:
     now: ["Merge into stream."]
   roundabout:
-    at: ["{Dist}. Traffic loop ahead."]
-    now: ["Enter the loop."]
+    at: ["{Dist}. Roundabout ahead."]
+    now: ["Enter the roundabout."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit."]
   arrive_soon:
     now: ["{lex:destination} within three hundred metres."]
   arrive:

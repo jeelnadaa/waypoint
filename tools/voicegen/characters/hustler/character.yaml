@@ -4,8 +4,9 @@ theme: street
 description: Street City · laid-back, cocky
 personality: Relaxed, confident, a little cheeky. Talks like he has done this drive a thousand times.
 fx: room
-speed: 1.0
+speed: 1.04
 voices:
+  elevenlabs: "CwhRBWXzGAHq8TQ4Fs17|Roger|laid-back, smooth"
   kokoro: am_puck
   qwen3: voices/reference/hustler_qwen3.wav
   qwen3_custom: "aiden|A smooth, charismatic, laid-back young male voice with warm relaxed confident American cadence and clear diction."
@@ -13,6 +14,7 @@ voices:
 design_prompt: "A smooth, charismatic, laid-back young male voice with warm chest tone, confident smile in his voice, relaxed urban American cadence, clear diction and natural rhythm."
 design_sample: "Alright, we got the route locked in. Just cruise with me and we'll get there smooth."
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -42,8 +44,8 @@ lines:
     at: ["{Dist}, sharp right, watch it."]
     now: ["Sharp right!"]
   uturn:
-    at: ["{Dist}, we spinnin' it around."]
-    now: ["Flip it around."]
+    at: ["{Dist}, make a U-turn."]
+    now: ["U-turn, right here."]
   keep_left:
     at: ["{Dist}, stay left."]
     now: ["Stay left."]
@@ -59,8 +61,10 @@ lines:
   merge:
     now: ["Slide on in. Merge."]
   roundabout:
-    at: ["{Dist}, roundabout. Easy."]
+    at: ["{Dist}, roundabout comin' up."]
     now: ["Into the roundabout."]
+  roundabout_exit:
+    exits: ["You want the {nth} exit."]
   arrive_soon:
     now: ["{lex:destination} is right up here."]
   arrive:

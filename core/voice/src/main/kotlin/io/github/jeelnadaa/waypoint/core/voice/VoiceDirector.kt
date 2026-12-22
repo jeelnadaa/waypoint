@@ -27,6 +27,16 @@ class VoiceDirector(
     private val lastVariant = HashMap<String, String>()
     private val speaker = pack?.manifest?.name ?: "Guide"
 
+    /** Everything to say for [e], in order: at a roundabout the exit follows as its own line ("...", "Take the third exit."). */
+    fun utterancesFor(e: GuidanceEvent): List<Utterance> {
+        val main = utteranceFor(e) ?: return emptyList()
+        val exit = e.maneuver?.roundaboutExit
+        if (e.type != GuidanceEventType.MANEUVER || exit == null || VoiceEvents.forManeuverType(e.maneuver?.type ?: 0) != "roundabout") return listOf(main)
+        val clip = pack?.clips("roundabout_exit", exit.toString())?.firstOrNull()
+        // The phone's voice already names the exit in its own sentence.
+        return if (main.clip == null) listOf(main) else listOfNotNull(main, clip?.let { Utterance(it.text, pack!!.location.path(it.file), speaker) })
+    }
+
     fun utteranceFor(e: GuidanceEvent): Utterance? {
         if (e.type == GuidanceEventType.BACK_ON_ROUTE && pack?.clips("back_on_route", "now").isNullOrEmpty()) return null
         if (e.type == GuidanceEventType.CHATTER && pack?.clips("chatter", "now").isNullOrEmpty()) return null
@@ -53,6 +63,8 @@ object FallbackPhrases {
         "exit_left" to "take the exit on the left", "exit_right" to "take the exit on the right", "merge" to "merge",
         "roundabout" to "enter the roundabout", "ferry" to "board the ferry",
     )
+
+    private fun ordinal(n: Int) = listOf("first", "second", "third", "fourth", "fifth", "sixth").getOrElse(n - 1) { "${n}th" }
 
     fun distancePhrase(bucketKey: String, units: Units): String {
         val spoken = when {
@@ -85,7 +97,8 @@ object FallbackPhrases {
             GuidanceEventType.CHATTER -> "Steady on."
             GuidanceEventType.MANEUVER -> {
                 val action = ACTION[event] ?: "continue"
-                val onto = street?.let { " onto $it" }.orEmpty()
+                val exit = e.maneuver?.roundaboutExit?.takeIf { event == "roundabout" }?.let { ", take the ${ordinal(it)} exit" }.orEmpty()
+                val onto = exit + street?.let { " onto $it" }.orEmpty()
                 val bucket = e.bucket
                 if (bucket == null) action.replaceFirstChar { it.uppercase() } + "$onto now."
                 else "${distancePhrase(bucket.key, units)}, $action$onto."

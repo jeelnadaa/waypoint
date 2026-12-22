@@ -5,8 +5,9 @@ builtin: true       # ships in the APK (voice of the default world); other chara
 description: Tactical Ops · strict radio drill sergeant
 personality: Clipped, confident, radio discipline. Never jokes during a manoeuvre, allows himself one dry line on arrival.
 fx: radio          # radio band-pass hides synthesis artefacts and fits the world
-speed: 1.05
+speed: 1.04
 voices:
+  elevenlabs: "pNInz6obpgDQGcFmaJgB|Adam|gruff, clipped"
   kokoro: am_onyx      # deep built-in Kokoro speaker
   qwen3: voices/reference/sergeant_qwen3.wav  # designed from text prompt below via Qwen3-TTS-VoiceDesign
   qwen3_custom: "ryan|A commanding, gravelly middle-aged male tactical radio commander with crisp, disciplined, deep resonant cadence."
@@ -14,6 +15,7 @@ voices:
 design_prompt: "A commanding, gravelly middle-aged male tactical radio commander with a crisp, disciplined, deep resonant voice, speaking clear English with steady cadence and slight authoritative grit."
 design_sample: "Copy that. Route locked, move out, and keep your eyes on the road ahead."
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -47,8 +49,8 @@ lines:
     at: ["{Dist}. Hard right."]
     now: ["Hard right. Now!"]
   uturn:
-    at: ["{Dist}. Prepare to turn around."]
-    now: ["Turn around. Now."]
+    at: ["{Dist}. Prepare for a U-turn."]
+    now: ["U-turn. Now."]
   keep_left:
     at: ["{Dist}. Keep left."]
     now: ["Keep left."]
@@ -66,6 +68,8 @@ lines:
   roundabout:
     at: ["{Dist}. Roundabout ahead."]
     now: ["Enter the roundabout."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit."]
   arrive_soon:
     now: ["{lex:destination} in sight. Three hundred metres."]
   arrive:

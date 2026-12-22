@@ -1,9 +1,7 @@
 # Netrunner
 
-Original character voice. Generated with the `qwen3_custom` model (model voice `serena`), not cloned from any real person.
+Character voice performed by the ElevenLabs stock voice "Lily" (`eleven_v4`), generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.
 
-Voice style instruction: "A cool, sleek, slightly detached female AI navigator with silky clarity, calm futuristic precision, and crisp articulation."
+Model license: ElevenLabs stock voice, commercial use covered by the owner's paid plan
 
-Model license: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-
-Script: tools/voicegen/characters/netrunner/character.yaml. Regenerate with `python -m voicegen build netrunner --model qwen3_custom`.
+Script: tools/voicegen/characters/netrunner/character.yaml. Regenerate with `python -m voicegen build netrunner --model elevenlabs`.

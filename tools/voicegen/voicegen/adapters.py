@@ -225,6 +225,78 @@ class Qwen3CustomVoiceAdapter(Adapter):
         return out
 
 
+class ElevenLabsAdapter(Adapter):
+    """ElevenLabs API (paid: spends the owner's credits). Voices are ElevenLabs stock voices licensed for use, never
+    clones. The key comes from ELEVENLABS_API_KEY and is never written anywhere. Every answer is cached in
+    tools/voicegen/cache, so re-running a build costs nothing for lines that have not changed.
+
+    `voice` is "<voice_id>|<stock voice name>|<delivery>", where delivery is an audio tag such as "gruff, dry"."""
+    name = "elevenlabs"
+    MODEL = "eleven_v4"
+    STYLE = {"firm": "commanding", "calm": "relaxed", "excited": "excited", "dramatic": "dramatic"}
+
+    def __init__(self):
+        import os
+        import pathlib
+        self.key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        self.cache = pathlib.Path(__file__).resolve().parents[1] / "cache" / "elevenlabs"
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.credits = 0
+        self.budget = int(os.environ.get("ELEVENLABS_MAX_CREDITS", "6000"))
+
+    def synthesize(self, text, voice, style="", speed=1.0, seed=0):
+        import hashlib
+        import json
+        voice_id, _, delivery = (voice.split("|") + ["", ""])[:3]
+        tag = ", ".join(x for x in (delivery.strip(), self.STYLE.get(style, "")) if x)
+        body = {"text": f"[{tag}] {text}" if tag else text, "model_id": self.MODEL, "seed": 1000 + seed,
+                "voice_settings": {"stability": 0.5, "similarity_boost": 0.8, "speed": max(0.7, min(1.2, speed))}}
+        path = self.cache / (hashlib.sha256(json.dumps([voice_id, body], sort_keys=True).encode()).hexdigest()[:32] + ".mp3")
+        if not path.exists():
+            self._fetch(voice_id, body, path)
+        return self._decode(path)
+
+    def synthesize_batch(self, items, voice, speed=1.0, seed=0):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as pool:  # the plan allows three requests at once
+            return list(pool.map(lambda it: self.synthesize(it[0], voice, it[1], speed, seed), items))
+
+    def _fetch(self, voice_id, body, path):
+        import json
+        import time
+        import urllib.error
+        import urllib.request
+        if not self.key:
+            raise RuntimeError("set ELEVENLABS_API_KEY first")
+        if self.credits >= self.budget:
+            raise RuntimeError(f"stopped: {self.credits} credits spent in this run (ELEVENLABS_MAX_CREDITS)")
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=mp3_44100_128"
+        for attempt in range(6):
+            req = urllib.request.Request(url, json.dumps(body).encode(), {"xi-api-key": self.key, "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    data = r.read()
+                    self.credits += int(r.headers.get("character-cost") or 0)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_bytes(data)
+                tmp.replace(path)
+                return
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 500, 502, 503) or attempt == 5:
+                    raise RuntimeError(f"ElevenLabs {e.code}: {e.read()[:300]!r}") from None
+            except (urllib.error.URLError, TimeoutError):
+                if attempt == 5:
+                    raise
+            time.sleep(2 ** attempt)
+
+    @staticmethod
+    def _decode(path):
+        import subprocess
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", "44100", "-"],
+                             check=True, capture_output=True).stdout
+        return Audio(np.frombuffer(raw, np.float32).copy(), 44100)
+
+
 def get(name: str) -> Adapter:
     return {
         "tone": ToneAdapter,
@@ -232,4 +304,5 @@ def get(name: str) -> Adapter:
         "chatterbox": ChatterboxAdapter,
         "qwen3": Qwen3TTSAdapter,
         "qwen3_custom": Qwen3CustomVoiceAdapter,
+        "elevenlabs": ElevenLabsAdapter,
     }[name]()

@@ -111,3 +111,30 @@ def test_build_all_batches_and_writes_stats(tmp_path):
         assert saved[cid]["lines"] > 100
         assert (tmp_path / cid / "voice.json").is_file()
         assert "not cloned" in (tmp_path / cid / "SOURCE.md").read_text(encoding="utf-8")
+
+
+def test_every_character_says_the_roundabout_exit():
+    for d in CHARS.iterdir():
+        lines = script.expand(script.load_character(d), "metric")
+        exits = {l.slot: l.text for l in lines if l.event == "roundabout_exit"}
+        assert set(exits) == set("123456"), d.name
+        assert "third" in exits["3"]
+        # A driver must hear the plain word, whatever the world calls it.
+        assert all("roundabout" in l.text.lower() for l in lines if l.event == "roundabout"), d.name
+
+
+def test_elevenlabs_answers_are_cached_and_capped(tmp_path, monkeypatch):
+    from voicegen import adapters
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test")
+    a = adapters.ElevenLabsAdapter()
+    a.cache = tmp_path
+    calls = []
+    monkeypatch.setattr(a, "_fetch", lambda vid, body, path: (calls.append(body["text"]), path.write_bytes(b"x")))
+    monkeypatch.setattr(a, "_decode", lambda path: adapters.Audio(None, 44100))
+    a.synthesize("Left turn.", "id|Adam|gruff", "firm")
+    a.synthesize("Left turn.", "id|Adam|gruff", "firm")
+    assert calls == ["[gruff, commanding] Left turn."]  # the second call came from the cache
+    monkeypatch.undo()
+    a.credits = a.budget
+    with pytest.raises(RuntimeError, match="credits"):
+        a._fetch("id", {}, tmp_path / "y.mp3")

@@ -1,9 +1,7 @@
 # Builder
 
-Original character voice. Generated with the `qwen3_custom` model (model voice `dylan`), not cloned from any real person.
+Character voice performed by the ElevenLabs stock voice "Liam" (`eleven_v4`), generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.
 
-Voice style instruction: "A cheerful, energetic, friendly young male craftsperson with bright warm tone and upbeat playful enthusiasm."
+Model license: ElevenLabs stock voice, commercial use covered by the owner's paid plan
 
-Model license: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-
-Script: tools/voicegen/characters/builder/character.yaml. Regenerate with `python -m voicegen build builder --model qwen3_custom`.
+Script: tools/voicegen/characters/builder/character.yaml. Regenerate with `python -m voicegen build builder --model elevenlabs`.

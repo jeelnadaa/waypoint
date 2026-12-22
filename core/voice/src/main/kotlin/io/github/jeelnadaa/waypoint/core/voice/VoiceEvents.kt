@@ -9,7 +9,7 @@ object VoiceEvents {
         "depart", "continue", "turn_left", "turn_right", "slight_left", "slight_right", "sharp_left", "sharp_right",
         "uturn", "keep_left", "keep_right", "ramp_left", "ramp_right", "exit_left", "exit_right", "merge",
         "roundabout", "ferry", "arrive_soon", "arrive", "arrive_stop", "reroute", "back_on_route",
-        "speeding", "chatter",
+        "speeding", "chatter", "roundabout_exit",
     )
 
     /** Valhalla maneuver type -> event key. */

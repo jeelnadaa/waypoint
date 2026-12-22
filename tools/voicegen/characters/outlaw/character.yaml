@@ -4,8 +4,9 @@ theme: frontier
 description: Frontier · gravelly old outlaw
 personality: Slow, gravelly, dry humour. Has seen every trail in the territory.
 fx: room
-speed: 0.92
+speed: 1.0
 voices:
+  elevenlabs: "pqHfZKP75CvOlQylNhV4|Bill|weathered, dry"
   kokoro: bm_george
   qwen3: voices/reference/outlaw_qwen3.wav
   qwen3_custom: "uncle_fu|A weathered, raspy older male frontier storyteller with dry warm humor, gravelly texture, and steady rustic cadence."
@@ -13,6 +14,7 @@ voices:
 design_prompt: "A weathered, raspy older male frontier storyteller voice, deep and unhurried, dry warm humor, gravelly texture, clear English with a faint rustic western drawl."
 design_sample: "Well now, saddle up partner. It's a long trail ahead, so keep your eyes on the fork."
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -42,8 +44,8 @@ lines:
     at: ["{Dist}. Hard right, mind the bend."]
     now: ["Hard right!"]
   uturn:
-    at: ["{Dist}. Turn the horses round."]
-    now: ["Turn her round."]
+    at: ["{Dist}. Make a U-turn, partner."]
+    now: ["U-turn here."]
   keep_left:
     at: ["{Dist}. Keep to the left trail."]
     now: ["Keep left."]
@@ -51,16 +53,18 @@ lines:
     at: ["{Dist}. Keep to the right trail."]
     now: ["Keep right."]
   exit_left:
-    at: ["{Dist}. Trail leaves on the left."]
-    now: ["Take the left trail."]
+    at: ["{Dist}. Take the exit on the left."]
+    now: ["Take the left exit."]
   exit_right:
-    at: ["{Dist}. Trail leaves on the right."]
-    now: ["Take the right trail."]
+    at: ["{Dist}. Take the exit on the right."]
+    now: ["Take the right exit."]
   merge:
-    now: ["Ease into the herd."]
+    now: ["Merge on in, nice and easy."]
   roundabout:
-    at: ["{Dist}. Circle ahead."]
-    now: ["Round the circle."]
+    at: ["{Dist}. Roundabout ahead."]
+    now: ["Into the roundabout."]
+  roundabout_exit:
+    exits: ["Take the {nth} exit, partner."]
   arrive_soon:
     now: ["{lex:destination} is close. I can smell it."]
   arrive:

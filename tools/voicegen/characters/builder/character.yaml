@@ -4,14 +4,16 @@ theme: blockworld
 description: Blockworld · cheerful, goofy builder
 personality: Upbeat, sunny, slightly goofy explorer who treats roads like freshly laid blocks and every turn like a mini adventure.
 fx: room
-speed: 1.03
+speed: 1.04
 voices:
+  elevenlabs: "TX3LPaxmHKxFdv7VOQHJ|Liam|cheerful"
   kokoro: am_puck
   qwen3: voices/reference/builder_qwen3.wav
   qwen3_custom: "dylan|A cheerful, energetic, friendly young male craftsperson with bright warm tone and upbeat playful enthusiasm."
 design_prompt: "A cheerful, energetic, friendly male voice in his twenties with bright warm tone, upbeat playful enthusiasm, crisp clear English, sounding like a goofy optimistic craftsperson."
 design_sample: "Oh nice, the path is all laid out! Grab your gear and let's go build some miles!"
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -44,7 +46,7 @@ lines:
     at: ["{Dist}, sharp right! Watch your blocks."]
     now: ["Sharp right!"]
   uturn:
-    at: ["{Dist}, flip back around."]
+    at: ["{Dist}, make a U-turn."]
     now: ["Turn around!"]
   keep_left:
     at: ["{Dist}, stay left."]
@@ -63,6 +65,8 @@ lines:
   roundabout:
     at: ["{Dist}, roundabout ahead!"]
     now: ["Into the roundabout!"]
+  roundabout_exit:
+    exits: ["Take the {nth} exit!"]
   arrive_soon:
     now: ["Almost there! {lex:destination} is right ahead."]
   arrive:

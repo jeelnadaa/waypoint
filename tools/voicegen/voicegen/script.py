@@ -20,8 +20,10 @@ EVENTS = {
     "depart", "continue", "turn_left", "turn_right", "slight_left", "slight_right", "sharp_left", "sharp_right",
     "uturn", "keep_left", "keep_right", "ramp_left", "ramp_right", "exit_left", "exit_right", "merge",
     "roundabout", "ferry", "arrive_soon", "arrive", "arrive_stop", "reroute", "back_on_route",
-    "speeding", "chatter",
+    "speeding", "chatter", "roundabout_exit",
 }
+# "Take the second exit": spoken right after the roundabout line. Slot = exit number.
+EXITS = {"1": "first", "2": "second", "3": "third", "4": "fourth", "5": "fifth", "6": "sixth"}
 # Plain spoken distances; a character may override any of them in its script.
 DEFAULT_DISTANCE_WORDS = {
     "50m": "fifty metres", "100m": "a hundred metres", "200m": "two hundred metres", "300m": "three hundred metres",
@@ -97,6 +99,9 @@ def expand(character: dict, units: str = "both") -> list[Line]:
         style = spec.get("style", "") if isinstance(spec, dict) else ""
         now = spec.get("now", []) if isinstance(spec, dict) else spec
         at = spec.get("at", []) if isinstance(spec, dict) else []
+        for slot, nth in EXITS.items() if isinstance(spec, dict) and spec.get("exits") else ():
+            for i, t in enumerate(spec["exits"]):
+                out.append(Line(event, slot, i, fill(t.replace("{nth}", nth), lexicon, None), style))
         for i, t in enumerate(now):
             out.append(Line(event, "now", i, fill(t, lexicon, None), style))
         if at:

@@ -4,14 +4,16 @@ theme: fantasy
 description: Fantasy Realm · dramatic wizard narrator
 personality: Warm, theatrical elder storyteller guiding a noble traveler across kingdoms, speaking with rich cadence and gentle gravitas.
 fx: room
-speed: 0.94
+speed: 1.0
 voices:
+  elevenlabs: "JBFqnCBsd6RMkjVDRZzb|George|warm, wise"
   kokoro: bm_fable
   qwen3: voices/reference/sage_qwen3.wav
   qwen3_custom: "ryan|A warm, resonant, theatrical older British male wizard storyteller with wise calm cadence, gentle gravitas, and clear diction."
 design_prompt: "A warm, resonant, theatrical older British male storyteller voice with deep gentle gravitas, wise calm cadence, subtle dramatic flair, clear articulation, like a fantasy narrator by a hearth."
 design_sample: "The parchment unfurls, traveler. Follow the lantern road beyond the ridge, and the realm shall open before you."
 licenses:
+  elevenlabs: ElevenLabs stock voice, commercial use covered by the owner's paid plan
   kokoro: Apache-2.0 (Kokoro-82M)
   qwen3: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign + Qwen/Qwen3-TTS-12Hz-1.7B-Base)
   qwen3_custom: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
@@ -25,11 +27,11 @@ lines:
     at: ["Journey onward for {dist}."]
   turn_left:
     style: calm
-    at: ["{Dist}. Turn left along the road.", "Leftward lies your path in {dist}."]
+    at: ["{Dist}. Turn left along the road.", "Your path turns left in {dist}."]
     now: ["Turn left here.", "To the left, traveler."]
   turn_right:
     style: calm
-    at: ["{Dist}. Turn right along the road.", "Rightward lies your path in {dist}."]
+    at: ["{Dist}. Turn right along the road.", "Your path turns right in {dist}."]
     now: ["Turn right here.", "To the right, traveler."]
   slight_left:
     at: ["{Dist}. Veering gently left."]
@@ -44,8 +46,8 @@ lines:
     at: ["{Dist}. A sharp turn to the right."]
     now: ["Hard right, take care!"]
   uturn:
-    at: ["{Dist}. Turn back the way you came."]
-    now: ["Turn about now."]
+    at: ["{Dist}. Make a U-turn, traveler."]
+    now: ["Make a U-turn here."]
   keep_left:
     at: ["{Dist}. Keep to the left path."]
     now: ["Keep left."]
@@ -53,16 +55,18 @@ lines:
     at: ["{Dist}. Keep to the right path."]
     now: ["Keep right."]
   exit_left:
-    at: ["{Dist}. Depart by the left road."]
+    at: ["{Dist}. Take the exit on the left."]
     now: ["Take the left turning."]
   exit_right:
-    at: ["{Dist}. Depart by the right road."]
+    at: ["{Dist}. Take the exit on the right."]
     now: ["Take the right turning."]
   merge:
     now: ["Join the main road ahead."]
   roundabout:
-    at: ["{Dist}. The stone ring awaits."]
-    now: ["Enter the ring."]
+    at: ["{Dist}. Then enter the roundabout."]
+    now: ["Enter the roundabout."]
+  roundabout_exit:
+    exits: ["The {nth} exit is yours."]
   arrive_soon:
     now: ["{lex:destination} draws near."]
   arrive:

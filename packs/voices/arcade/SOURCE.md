@@ -1,9 +1,7 @@
 # Arcade
 
-Original character voice. Generated with the `qwen3_custom` model (model voice `vivian`), not cloned from any real person.
+Character voice performed by the ElevenLabs stock voice "Laura" (`eleven_v4`), generated on the owner's paid plan. A licensed library voice, not cloned by or for this project.
 
-Voice style instruction: "A punchy, vibrant, upbeat retro arcade announcer with energetic broadcast clarity and playful excitement."
+Model license: ElevenLabs stock voice, commercial use covered by the owner's paid plan
 
-Model license: Apache-2.0 (Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
-
-Script: tools/voicegen/characters/arcade/character.yaml. Regenerate with `python -m voicegen build arcade --model qwen3_custom`.
+Script: tools/voicegen/characters/arcade/character.yaml. Regenerate with `python -m voicegen build arcade --model elevenlabs`.
