@@ -1,0 +1,98 @@
+# Builds the offline places database per region (every shop, street and locality: search and map) and publishes it to the
+# "places" pre-release, where the app downloads it (SPEC.md §7.3). Regions: tools/routing/regions.json.
+name: Places database
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region id from tools/routing/regions.json (empty = all regions)"
+        required: false
+        default: ""
+  schedule:
+    - cron: "41 3 5 * *"   # monthly: fresh OpenStreetMap and Overture data
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places   # one run at a time: each run edits places.json
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      regions: ${{ steps.pick.outputs.regions }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pick
+        env:
+          WANTED: ${{ github.event.inputs.region }}
+        run: |
+          regions=$(python3 -c "import json,os; w=os.environ.get('WANTED','').strip(); ids=[r['id'] for r in json.load(open('tools/routing/regions.json'))['regions']]; sel=[i for i in ids if not w or i==w]; assert sel, f'unknown region {w}'; print(json.dumps(sel))")
+          echo "regions=$regions" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # places.json is read, merged and re-uploaded by each region in turn
+      matrix:
+        region: ${{ fromJson(needs.plan.outputs.regions) }}
+    name: Places (${{ matrix.region }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Test the builder
+        run: |
+          pip install -q duckdb osmium pytest
+          python -m pytest -q tools/places/tests
+
+      - name: Build the database
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python tools/places/build_places.py "${{ matrix.region }}" --work work --out dist
+
+      - name: Publish to the places release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGION: ${{ matrix.region }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          if ! gh release view places --repo "$repo" >/dev/null 2>&1; then
+            # Pre-release: never "latest", so the app's update check keeps reading app releases only.
+            gh release create places --repo "$repo" --prerelease --latest=false --title "Places databases" \
+              --notes "Offline places (search and map) per region, SPEC.md §7.3. Built by places.yml from OpenStreetMap (ODbL) and Overture Maps (CDLA-Permissive-2.0)."
+          fi
+          # Parts first, catalog last: the app never sees a catalog that points at missing files.
+          gh release upload places dist/places-"$REGION"-*.db.gz.* --repo "$repo" --clobber
+          gh release download places --repo "$repo" --pattern places.json --dir old 2>/dev/null || true
+          python - <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, "tools/places")
+          import build_places
+          old = pathlib.Path("old/places.json")
+          catalog = build_places.merge(json.loads(old.read_text()) if old.exists() else None,
+                                       json.loads(pathlib.Path("dist/area.json").read_text()))
+          pathlib.Path("dist/places.json").write_text(json.dumps(catalog, indent=1) + "\n")
+          PY
+          gh release upload places dist/places.json --repo "$repo" --clobber
+          # Remove this region's older parts.
+          keep=$(jq -r '.parts[].file' dist/area.json)
+          gh release view places --repo "$repo" --json assets -q '.assets[].name' | grep "^places-$REGION-" | while read -r a; do
+            echo "$keep" | grep -qxF "$a" || gh release delete-asset places "$a" --repo "$repo" --yes
+          done

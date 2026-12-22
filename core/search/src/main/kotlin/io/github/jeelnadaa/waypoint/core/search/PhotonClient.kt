@@ -10,6 +10,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,6 +46,19 @@ class PhotonClient(
         return fetch(url.toString()).firstOrNull()
     }
 
+    /** Places with one of these OSM [tags] ("amenity:fuel") within [radiusKm], nearest first. */
+    suspend fun nearby(point: GeoPoint, tags: List<String>, limit: Int = 30, radiusKm: Int = 8): List<Place> {
+        val url = "$baseUrl/reverse".toHttpUrl().newBuilder()
+            .addQueryParameter("lat", point.lat.toString())
+            .addQueryParameter("lon", point.lon.toString())
+            .addQueryParameter("radius", radiusKm.toString())
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("lang", language)
+            .apply { tags.forEach { addQueryParameter("osm_tag", it) } }
+            .build()
+        return fetch(url.toString())
+    }
+
     private suspend fun fetch(url: String): List<Place> {
         val response = http.newCall(Request.Builder().url(url).build()).await()
         response.use {
@@ -78,7 +92,9 @@ class PhotonClient(
                 val category = s("osm_value")?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: ""
                 val id = listOfNotNull(s("osm_type"), p["osm_id"]?.jsonPrimitive?.contentOrNull).joinToString(":")
                     .ifEmpty { "$lat,$lon" }
-                Place(id = id, name = name, point = GeoPoint(lat, lon), subtitle = subtitle, category = category)
+                val type = when (s("osm_type")) { "N" -> 1; "W" -> 2; "R" -> 3; else -> 0 }
+                val osm = if (type == 0) 0 else p["osm_id"]?.jsonPrimitive?.longOrNull?.let { it * 10 + type } ?: 0
+                Place(id = id, name = name, point = GeoPoint(lat, lon), subtitle = subtitle, category = category, icon = PlaceBadges.of(category), osm = osm)
             }
         }
     }

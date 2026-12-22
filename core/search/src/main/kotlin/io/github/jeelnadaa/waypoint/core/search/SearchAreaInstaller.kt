@@ -14,12 +14,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.SequenceInputStream
 import java.security.MessageDigest
+import java.util.Enumeration
 import java.util.zip.GZIPInputStream
 import kotlin.coroutines.coroutineContext
 
 @Serializable
-data class InstalledSearchArea(val area: SearchArea, val indexPath: String)
+data class InstalledSearchArea(val area: SearchArea, val path: String)
 
 data class SearchAreaEntry(
     val area: SearchArea,
@@ -38,96 +41,58 @@ data class SearchAreasState(
     val catalogError: SearchAreaError? = null,
 )
 
-/** Downloads, verifies (SHA-256 on compressed + unpacked index), and atomically installs offline search indexes. */
+/**
+ * Downloads the parts one after another, checks each part's size and SHA-256 while streaming, unpacks on the fly (no
+ * second copy on disk) and swaps the database in only when the whole of it matches the catalog.
+ */
 class SearchAreaInstaller(private val http: OkHttpClient, private val root: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun installed(): List<InstalledSearchArea> = root.listFiles().orEmpty()
         .filter { it.isDirectory && !it.name.startsWith(".") }
         .mapNotNull { dir ->
-            val idx = File(dir, INDEX_FILE)
             val meta = File(dir, META_FILE)
-            if (!idx.isFile || !meta.isFile) return@mapNotNull null
-            runCatching { InstalledSearchArea(json.decodeFromString(SearchArea.serializer(), meta.readText()), idx.absolutePath) }.getOrNull()
+            if (!meta.isFile) return@mapNotNull null
+            runCatching { json.decodeFromString(SearchArea.serializer(), meta.readText()) }.getOrNull()
+                ?.let { area -> InstalledSearchArea(area, File(dir, fileName(area)).absolutePath) }?.takeIf { File(it.path).isFile }
         }
 
     suspend fun install(area: SearchArea, onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
-        root.mkdirs()
-        if (root.usableSpace < area.indexSize + 100L * 1024 * 1024) {
-            throw SearchAreaException(SearchAreaError.NO_SPACE, "needs ${area.indexSize / 1_000_000} MB free")
-        }
         val dir = File(root, area.id).apply { mkdirs() }
-        val partial = File(dir, ".$INDEX_FILE.partial")
+        if (dir.usableSpace < area.size + 100L * 1024 * 1024) {
+            throw SearchAreaException(SearchAreaError.NO_SPACE, "needs ${area.size / 1_000_000} MB free")
+        }
+        val partial = File(dir, ".partial")
+        val total = area.downloadSize.coerceAtLeast(1).toFloat()
+        var downloaded = 0L
         try {
-            val response = http.newCall(Request.Builder().url(area.url).build()).execute()
-            response.use { r ->
-                if (!r.isSuccessful) throw IOException("HTTP ${r.code} for ${area.file}")
-                val dlDigest = MessageDigest.getInstance("SHA-256")
-                val idxDigest = MessageDigest.getInstance("SHA-256")
-                var dlBytes = 0L
-                val total = area.downloadSize.coerceAtLeast(1L).toFloat()
-                val counting = object : java.io.FilterInputStream(r.body.byteStream()) {
-                    private fun track(n: Int) {
-                        if (n > 0) {
-                            dlBytes += n
-                            if (dlBytes > area.downloadSize) throw SearchAreaException(SearchAreaError.CHECKSUM, "download larger than listed")
-                            onProgress(dlBytes / total)
-                        }
-                    }
-
-                    override fun read(): Int {
-                        val v = super.read()
-                        if (v >= 0) {
-                            dlDigest.update(v.toByte())
-                            track(1)
-                        }
-                        return v
-                    }
-
-                    override fun read(b: ByteArray, off: Int, len: Int): Int {
-                        val n = super.read(b, off, len)
-                        if (n > 0) {
-                            dlDigest.update(b, off, n)
-                            track(n)
-                        }
-                        return n
+            val parts = Parts(area.parts) { n -> downloaded += n; onProgress(downloaded / total) }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var written = 0L
+            GZIPInputStream(SequenceInputStream(parts), 64 * 1024).use { gz ->
+                partial.outputStream().buffered(256 * 1024).use { out ->
+                    val buf = ByteArray(128 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val n = gz.read(buf)
+                        if (n < 0) break
+                        written += n
+                        if (written > area.size) throw SearchAreaException(SearchAreaError.CHECKSUM, "database larger than listed")
+                        digest.update(buf, 0, n)
+                        out.write(buf, 0, n)
                     }
                 }
-                var written = 0L
-                GZIPInputStream(counting, 64 * 1024).use { gz ->
-                    partial.outputStream().buffered(128 * 1024).use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val n = gz.read(buf)
-                            if (n < 0) break
-                            written += n
-                            if (written > area.indexSize) throw SearchAreaException(SearchAreaError.CHECKSUM, "index larger than listed")
-                            idxDigest.update(buf, 0, n)
-                            out.write(buf, 0, n)
-                        }
-                    }
-                    // Drain any trailing gzip bytes to finish the download SHA-256 check.
-                    val drain = ByteArray(16 * 1024)
-                    while (counting.read(drain) >= 0) {
-                        // consume trailing bytes for SHA-256
-                    }
-                }
-                val dlHex = dlDigest.digest().joinToString("") { "%02x".format(it) }
-                if (dlBytes != area.downloadSize || !dlHex.equals(area.downloadSha256, ignoreCase = true)) {
-                    throw SearchAreaException(SearchAreaError.CHECKSUM, "${area.id}: download checksum mismatch")
-                }
-                val idxHex = idxDigest.digest().joinToString("") { "%02x".format(it) }
-                if (written != area.indexSize || !idxHex.equals(area.indexSha256, ignoreCase = true)) {
-                    throw SearchAreaException(SearchAreaError.CHECKSUM, "${area.id}: index checksum mismatch")
-                }
+                parts.finish()
             }
-            val dest = File(dir, INDEX_FILE)
-            if (!partial.renameTo(dest)) {
-                if (dest.exists()) dest.delete()
-                if (!partial.renameTo(dest)) throw IOException("cannot install ${area.id}")
+            if (written != area.size || !digest.hex().equals(area.sha256, ignoreCase = true)) {
+                throw SearchAreaException(SearchAreaError.CHECKSUM, "${area.id}: checksum mismatch")
             }
+            // The version is in the file name: the old database may still be open while the new one lands.
+            val dest = File(dir, fileName(area))
+            dest.delete()
+            if (!partial.renameTo(dest)) throw IOException("cannot install ${area.id}")
             File(dir, META_FILE).writeText(json.encodeToString(SearchArea.serializer(), area))
+            dir.listFiles().orEmpty().filter { it.name != dest.name && it.name != META_FILE }.forEach { it.delete() }
         } catch (e: IOException) {
             throw SearchAreaException(SearchAreaError.NETWORK, e.message ?: "download failed")
         } finally {
@@ -137,9 +102,62 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
 
     fun remove(id: String): Boolean = File(root, id).takeIf { it.isDirectory }?.deleteRecursively() ?: false
 
+    private inner class Parts(private val parts: List<SearchPart>, private val onBytes: (Int) -> Unit) : Enumeration<InputStream> {
+        private var index = 0
+        private var current: InputStream? = null
+
+        override fun hasMoreElements() = index < parts.size
+
+        override fun nextElement(): InputStream {
+            current?.close()
+            val part = parts[index++]
+            val r = http.newCall(Request.Builder().url(part.url).build()).execute()
+            if (!r.isSuccessful) {
+                r.close()
+                throw IOException("HTTP ${r.code} for ${part.file}")
+            }
+            return Checked(part, r.body.byteStream(), onBytes).also { current = it }
+        }
+
+        /** Reads what the unzipper left, so the last part is checked to its last byte. */
+        fun finish() {
+            val buf = ByteArray(16 * 1024)
+            current?.let { while (it.read(buf) >= 0) Unit }
+            while (hasMoreElements()) nextElement().let { while (it.read(buf) >= 0) Unit }
+        }
+    }
+
+    private class Checked(private val part: SearchPart, private val input: InputStream, private val onBytes: (Int) -> Unit) : InputStream() {
+        private val digest = MessageDigest.getInstance("SHA-256")
+        private var count = 0L
+        private var done = false
+
+        override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xff }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (done) return -1
+            val n = input.read(b, off, len)
+            if (n < 0) {
+                done = true
+                if (count != part.size || !digest.hex().equals(part.sha256, ignoreCase = true)) {
+                    throw SearchAreaException(SearchAreaError.CHECKSUM, "${part.file} is damaged")
+                }
+                return -1
+            }
+            count += n
+            if (count > part.size) throw SearchAreaException(SearchAreaError.CHECKSUM, "${part.file} is larger than listed")
+            digest.update(b, off, n)
+            onBytes(n)
+            return n
+        }
+
+        override fun close() = input.close()
+    }
+
     companion object {
-        const val INDEX_FILE = "places.wpsi"
-        const val META_FILE = "search.json"
+        const val META_FILE = "area.json"
+        private fun fileName(a: SearchArea) = "places-${a.version}.db"
+        private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
     }
 }
 
