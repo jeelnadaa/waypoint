@@ -109,6 +109,9 @@ The player arrow always points where the phone is facing, also when standing sti
 ### 4.2 Offline maps (Phase 1)
 - **Ambient cache:** every tile the map has shown stays cached (MapLibre ambient cache, 250 MB, least-recently-used eviction). Areas you have seen work offline.
 - **Download a region:** pick an area on the map and download its tiles (zoom 0–14 by default; vector tiles overzoom beyond that), plus terrain and every font. The downloader only reads styles over HTTPS, so it is given a small shared recipe, `tools/themegen/offline-style.json` (raw GitHub URL in build config); the worlds' own styles and pictures are already on the phone. Tiles use one fixed address (`/planet/latest/`): the versioned address of the TileJSON changes weekly and would orphan downloaded areas. Cached tiles are revalidated once a month. Shows size estimate, progress, pause/resume, delete. Uses MapLibre `OfflineManager` regions.
+- **A whole country in one download** (agreed 2026-12-22): Settings → Offline maps → "All of India" fetches the base map (every zoom to 14), the extra buildings (§5.3), roads (§7.2) and places (§7.3), with one button and one progress bar. An interrupted download carries on; each file is checked by size and SHA-256.
+  - *Build:* `.github/workflows/basemap.yml` cuts the country out of the planet with Planetiler and puts it on the `basemap` pre-release in parts, with `basemap.json` (schema 1).
+  - *Drawing:* `TileServer` sits inside the app between the map engine and the internet, so one style works everywhere. A tile comes from the downloaded country when it lies wholly inside it, else from the internet, and from the country's file again when there is no connection. Letters are kept once seen, and fetched with the country.
 - **Offline search:** the places database (§7.3), saved places and recent searches work without network.
 - **Offline routing:** §7.2. Outside downloaded regions, route requests without network fail with a clear message.
 - The app is fully usable with the network off: map, player arrow, compass, saved places, theme switching.
@@ -162,10 +165,16 @@ The player arrow always points where the phone is facing, also when standing sti
 The owner's goal: good enough to replace Google Maps, in our own way, with everything different per world.
 - **The map shows everything the data has:** §5.2.
 - **Everyday extras (agreed 2026-12-22):** stops on the way, open now, shared map links, speak to search (§7.3); share your arrival time and position as text from the trip's quick menu; the parked car is remembered when a drive ends at its destination, forgotten when the next drive starts, and walking is the default way back to it.
+- **Any two places** (agreed 2026-12-22): every row of the planner can be changed, the start too (search, your position, or a point on the map). "Distance" on a place page measures to any second place, by road and in a straight line. When the start is not where you are, the app offers to start from your position.
+- **Changing a running trip:** the destination row opens "Your trip": stops ahead can be moved, taken out or added. One change at a time; if the new route cannot be worked out, the trip stays as it was and says why.
+- **Cut short:** what is still ahead is written down while driving. If Android closes the app or the phone restarts, the map offers to continue for six hours.
+- **Small window:** leaving the app during a trip keeps the next turn and the map in a floating window (Android picture-in-picture; can be turned off).
+- **From the launcher:** a long press on the app icon goes home, to work, to the parked car, or finds fuel.
+- **Backup:** saved places can be written to a file and read back. "Saved Places.json" from Google Takeout is read too.
 - **Every building:** §5.3, also offline and while navigating (agreed 2026-12-22).
 - **Places:** §7.3. Place page with opening hours, call, website, save, share, coordinates; category search ("petrol", "medical store") with pins and "search this area"; tap anything on the map.
 - **Traffic:** §7.4. ETAs, route choice and rerouting use it.
-- **Quick menu** (layers button, on the map and during a trip): world, voice, day/night, traffic, satellite. Switching never interrupts guidance; the next spoken line already uses the new voice.
+- **Quick menu** (layers button, on the map and, with the label "World", during a trip): world, voice, day/night, traffic, satellite. Worlds and voices that are not on the phone are listed as well: one tap downloads one and switches to it. Switching never interrupts guidance; the next spoken line already uses the new voice.
 - **During a trip:** tap another route on the map or in the list; each shows its difference from *staying on the current route from here*. A route that is at least 90 s faster is offered. The camera widens with speed and closes in before a turn; an arrow painted on the road shows the turn.
 - **Route options:** avoid tolls, highways, ferries; phone and online router.
 - **Driving side:** roundabouts turn clockwise where people drive on the left, with the exit number, on the phone and in the car.
@@ -239,17 +248,17 @@ Words on screen change with the theme, not just colors. Example: "Saved places" 
 
 Core keys with the launch themes' wording:
 
-| Key | Default | Street City | Frontier | Neon Grid | Blockworld | Retro 8-bit | Tactical Ops | Fantasy Realm |
-|---|---|---|---|---|---|---|---|---|
-| `saved_places` | Saved places | Safehouses | Hideouts | Nodes | Spawn Points | Save Points | Waypoints | Waystones |
-| `home` | Home | The Crib | Homestead | Home Node | Base | Start | HQ | Keep |
-| `work` | Work | The Job | Ranch | Corp Node | Workshop | Stage 2 | Ops Center | Guild Hall |
-| `destination` | Destination | The Drop | Bounty | Target | Goal | Goal | Objective | Quest |
-| `start_navigation` | Start | Let's roll | Ride out | Jack in | Let's go | Press Start | Move out | Begin quest |
-| `arrived` | You have arrived | Made it | Bounty claimed | Connection established | Goal reached | Stage clear | Objective complete | Quest complete |
-| `search_hint` | Search places | Find a spot | Scout the land | Query the grid | Find a block | Search | Locate target | Seek a place |
-| `rerouting` | Rerouting | Switchin' it up | Changin' trails | Recalculating path | New path | Continue? | Re-tasking | The path shifts |
-| `xp` | XP | Rep | Notoriety | Data | XP | Points | Rank XP | Renown |
+| Key | Default | Street City | Frontier | Neon Grid | Blockworld | Retro 8-bit | Tactical Ops | Fantasy Realm | Ashlands | Ink Blade | Deep Orbit | Black Tide |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `saved_places` | Saved places | Safehouses | Hideouts | Nodes | Spawn Points | Save Points | Waypoints | Waystones | Shelters | Dojos | Stations | Coves |
+| `home` | Home | The Crib | Homestead | Home Node | Base | Start | HQ | Keep | Bunker | Hearth | Homeworld | Home port |
+| `work` | Work | The Job | Ranch | Corp Node | Workshop | Stage 2 | Ops Center | Guild Hall | The Grind | The Duty | Command deck | The Docks |
+| `destination` | Destination | The Drop | Bounty | Target | Goal | Goal | Objective | Quest | Safe zone | Final gate | Landing site | Treasure |
+| `start_navigation` | Start | Let's roll | Ride out | Jack in | Let's go | Press Start | Move out | Begin quest | Keep moving | Begin the path | Launch | Set sail |
+| `arrived` | You have arrived | Made it | Bounty claimed | Connection established | Goal reached | Stage clear | Objective complete | Quest complete | Still alive | The path is complete | Touchdown | Land ho |
+| `search_hint` | Search places | Find a spot | Scout the land | Query the grid | Find a block | Search | Locate target | Seek a place | Scavenge the area | Seek a place | Scan the sector | Search the charts |
+| `rerouting` | Rerouting | Switchin' it up | Changin' trails | Recalculating path | New path | Continue? | Re-tasking | The path shifts | Finding another way | The path bends | Plotting a new course | Changing course |
+| `xp` | XP | Rep | Notoriety | Data | XP | Points | Rank XP | Renown | Survival | Honor | Light years | Doubloons |
 
 Any other string key can be overridden the same way; this table is the minimum each launch theme defines.
 
@@ -257,14 +266,15 @@ Any other string key can be overridden the same way; this table is the minimum e
 `tools/themegen/generate.py` turns each world's colours into three complete styles (base, day, night). CI fails when they are out of date (`--check`).
 - **Layers:** land use (residential, commercial, industrial, school, hospital, military, cemetery, farm, sand, forest), hill shading (terrarium tiles), water with names, parks, runways, tunnels, bridges, every road class with its casing, one-way arrows, paths, rail, metro, borders, 3D buildings, house numbers, street names, route shields, airports, peaks, place names by importance.
 - **Places:** `categories.py` maps every OpenMapTiles class to one of about 80 badges. Pictures are from Maki and Temaki (both CC0), drawn by `sprites.py` in the world's own badge shape and colours. Landmarks appear first, corner shops last.
-- **Sources:** `omt` (vector tiles), `terrain`, and two that the app fills itself: `places` (from the places database) and `results` (search pins).
+- **Readable everywhere** (agreed 2026-12-22): every name on the map has a solid outline and at least 6:1 contrast against it (place names 9:1). Numbers and text drawn on a coloured ground take whichever of the world's colours reads at 4.5:1, else black or white. Panel text is at least 4.5:1 on both panel colours. Tests check every world, by day and by night.
+- **Sources:** `omt` (vector tiles), `buildings` (§5.3), `terrain`, and two that the app fills itself: `places` (from the places database) and `results` (search pins).
 - Downloadable packs name their pictures `wp-pack://…`; the installer rewrites that to the folder on the phone.
 
 ### 5.3 Buildings OpenStreetMap does not have
 OpenStreetMap, and so the base map, has only a small part of India's buildings. The rest is drawn from outlines found in aerial photos (Google Open Buildings and Microsoft, through Overture Maps, which already leaves out what OpenStreetMap has).
 - **Build:** `tools/buildings/build_buildings.py` in `.github/workflows/buildings.yml` (manual, and twice a year). The country is cut into zoom-8 squares (about 145 km); each becomes one PMTiles file with a single zoom-14 vector layer, `building`, outlines only. No building is dropped to save size.
 - **Hosting:** the `buildings` pre-release (never "latest"): one `.pmtiles` per square and `buildings.json` (schema 1): `{schema, areas: [{id, name, version (yyyymmdd), cells: [{x, y, file, size, sha256, count}]}]}`. Files carry the version in their name and are uploaded before the catalog; older ones are deleted after.
-- **Drawing** (`MapOverlays.setBuildings`): the squares in view are opened, from the phone when downloaded, else streamed. They take each world's own building colour and sit directly above its own building layers: flat from zoom 14, blocks from zoom 15. Their height is unknown, so all are 5 m, like base-map buildings without one. Same on the browsing map, during navigation and in the car.
+- **Drawing:** the styles ask for `https://buildings.waypoint.invalid/{z}/{x}/{y}.pbf`, which `TileServer` answers from the downloaded square, else with a piece of the release file (a few KB per tile). They take each world's own building colour and sit directly above its own building layers: flat from zoom 14, blocks from zoom 15. Their height is unknown, so all are 5 m, like base-map buildings without one. Same on the browsing map, during navigation and in the car.
 - **Offline:** Settings → Offline maps → Buildings: around you (the squares within reach of where you are) or the whole country. Square by square, checked by size and SHA-256; an interrupted download carries on where it stopped. Downloading a map area also downloads the building squares it touches.
 
 ### 5.4 Downloadable packs (themes and voices)
@@ -274,8 +284,8 @@ Packs that are not built into the APK are downloaded from the repo's **`packs` r
 - **Sources:** `packs/themes/<id>/` and `packs/voices/<id>/` in the repo, same layout as built-in packs (§5, §6.2). `tools/packs/build_packs.py` zips each folder reproducibly (files at the zip root, sorted, fixed timestamps) and writes `packs.json`. CI publishes them on every push to `main` (job `packs`, before the app release, so a released app never expects a pack the catalog lacks). Zips are uploaded before the catalog.
 - **Catalog** (`packs.json`, schema 1): `{schema, packs: [{kind: theme|voice, id, name, description, theme?, version, minApp, size, sha256, file}]}`. `version` is the number of commits that touched the pack folder (grows with every change). `file` is relative to `packs.json`. The app reads it from `BuildConfig.PACKS_URL` and ignores entries with unsafe ids or file names.
 - **Install** (`:core:packs`): download with size cap and SHA-256 check → unzip into `files/packs/<themes|voices>/.<id>.partial` (entries that leave the folder, too many files or too many bytes are refused) → the same validation as built-in packs (voice packs also need `SOURCE.md`) → swap into place; the old version is replaced only after the new one is complete. A built-in pack with the same id always wins.
-- **In the app:** Voices screen ("More voices") and world picker ("More worlds") list packs not on the phone, with size, progress and errors; downloaded voices can be removed. Picking a world downloads its voice in the background when it is missing (the phone voice speaks until then). The list is fetched only when one of those screens opens.
-- **What ships where:** the default world's voice (Sergeant) is built in so a first run works offline; other character voices (Outlaw, Hustler) are downloadable packs. Built-in themes stay in the APK.
+- **In the app:** Voices screen ("More voices") and world picker ("More worlds") list packs not on the phone, with size, progress and errors; downloaded voices can be removed. Picking a world downloads its voice in the background when it is missing (the phone voice speaks until then). The list is fetched only when one of those screens or the quick menu opens. Packs already on the phone get new versions by themselves on Wi-Fi when the app starts (same switch as app updates).
+- **What ships where:** the default world's voice (Sergeant) is built in so a first run works offline; other character voices are downloadable packs. Built-in themes stay in the APK.
 
 ## 6. Voice system
 
@@ -338,9 +348,10 @@ voices/<id>/
 8. **Package** to the voice pack format; built-in packs are copied into app assets, extra packs are zipped for Releases.
 
 ### 6.4 Model choice
-**ElevenLabs `eleven_v4`** (since 2026-12-22, owner's paid Starter plan, which includes a commercial licence). Each character uses a *stock library voice* directed with style tags; nothing is cloned. The key is read from the `ELEVENLABS_API_KEY` environment variable and never stored in the repo. The app still only plays finished clips.
+**ElevenLabs** (since 2026-12-22, owner's paid Starter plan, which includes a commercial licence). Each character's voice is *designed from a written description* (Voice Design), the way the character should sound in its world; nothing is cloned. The description is in the character's `character.yaml` and `SOURCE.md`. Sage uses a stock library voice. Lines are spoken by `eleven_v4` (Sergeant, Sage) or `eleven_v4_turbo` (half the credits), directed with style tags. The key is read from the `ELEVENLABS_API_KEY` environment variable and never stored in the repo. The app still only plays finished clips.
 - Each line gets up to 3 takes; Whisper must hear the exact words, otherwise the best take is kept and reported. Radio, bit-crush and similar effects are applied afterwards.
-- Packs are metric only (199 lines); imperial falls back to the phone's voice reading the same themed sentence.
+- A line can be written in two parts, `"{Dist}. | Turn left."`: each distance and each instruction is recorded once and they are joined with a short breath. A full pack in metric and imperial (364 lines) needs 64 recordings, 600–1,300 credits. Sage is still metric only.
+- Every world has its own light room effect (radio with a click, car, chorus for the AI, arcade hall, temple hall, ship, wind). Directions must stay clear over road noise.
 - Local open models (Qwen3-TTS, Chatterbox, Kokoro) remain as adapters, for lines without credits.
 
 ### 6.5 Launch characters (original)
@@ -348,11 +359,15 @@ voices/<id>/
 |---|---|---|
 | hustler | Laid-back, cocky street hustler | Street City |
 | outlaw | Gravelly old outlaw | Frontier |
-| netrunner | Calm, slightly glitchy AI | Neon Grid |
-| builder | Cheerful, goofy builder | Blockworld |
-| arcade | Hyped 8-bit announcer | Retro 8-bit |
-| sergeant | Strict radio drill sergeant | Tactical Ops |
+| netrunner | Cool AI that has seen every camera in the city | Neon Grid |
+| builder | Tiny, squeaky, very excited builder | Blockworld |
+| arcade | Big-stage arcade announcer | Retro 8-bit |
+| sergeant | Gravel-voiced commander on the radio | Tactical Ops |
 | sage | Dramatic wizard narrator | Fantasy Realm |
+| scavenger | Hoarse survivor who trusts no road | Ashlands |
+| swordmaster | Calm old master of the sword | Ink Blade |
+| shipmind | Impeccably polite starship computer | Deep Orbit |
+| captain | Roaring old pirate captain | Black Tide |
 | neutral | Plain clear guide | any |
 
 ### 6.6 Themed words in voice lines
@@ -430,6 +445,7 @@ The key is entered in Settings and stays on the phone. Without it nothing is sho
 - **ETAs:** each route is sent as it is and comes back with its time now, delay and jams. Routes are ordered by live time. If one route cannot be checked, live and normal times are never compared. An answer whose length differs by more than 15% is a different road and is ignored.
 - **During a trip:** every 2 minutes the running route's times, jams and the alternatives are refreshed.
 - **On the map:** flow in the world's traffic colours, jams on the route line, accidents, closures and roadworks as signs that can be tapped. Satellite photos use the same key.
+- **Within the free plan:** TomTom's free plan counts per month (2026-12: 20,000 routes, 200,000 traffic tiles, 200,000 satellite tiles, 2,500 incident lookups). Accidents are therefore asked for at most every 5 minutes and for one area, traffic tiles only to zoom 15. Two hours of driving a day stay well inside it. A refused answer never disturbs the trip.
 
 
 ## 8. Auto-update
