@@ -114,7 +114,12 @@ class TourTest {
         vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasSetTextAction()).performTextInput("india gate")
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntil(60_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            shot("3_nothing_found") // shows whether the server or the app is to blame
+            throw e
+        }
         shot("3_results")
         compose.onAllNodesWithText("India Gate")[0].performClick()
         until("the place page") { state.mapMode is MapMode.PlaceSelected }

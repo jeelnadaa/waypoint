@@ -7,6 +7,7 @@ import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -59,7 +60,7 @@ class HybridSearch(
         val local = databases(near) { it.search(query, near, limit) }
         emit(SearchResults(local.map { it.place }.distinctPlaces(), complete = !onlineAllowed))
         if (!onlineAllowed) return@flow
-        val remote = attempt { online.search(query, near, 10) }
+        val remote = insist { online.search(query, near, 10) }
         val q = PlacesDb.words(query).joinToString(" ")
         val merged = (local + remote.orEmpty().map { RankedPlace(it, onlineRank(it)) })
             .sortedByDescending { PlacesDb.score(it, q, near) }.map { it.place }.distinctPlaces().take(limit)
@@ -70,7 +71,7 @@ class HybridSearch(
     suspend fun nearby(category: PlaceCategory, near: GeoPoint, onlineAllowed: Boolean, limit: Int = 30): SearchResults {
         val local = databases(near) { it.nearby(category.badges, near, limit) }.map { it.place }.distinctPlaces()
         if (local.isNotEmpty() || !onlineAllowed) return SearchResults(local, complete = true)
-        val remote = attempt { online.nearby(near, category.osmTags, limit) }
+        val remote = insist { online.nearby(near, category.osmTags, limit) }
         val badge = category.badges.first()
         return SearchResults(
             remote.orEmpty().sortedBy { Geo.distance(near, it.point) }.distinctPlaces().map { if (it.icon.isBlank()) it.copy(icon = badge) else it },
@@ -146,6 +147,12 @@ class HybridSearch(
         }
     }
 
+    /** One lost request must not mean "not found": the phone's signal comes and goes. */
+    private suspend fun <T> insist(block: suspend () -> T): T? = attempt(block) ?: run {
+        delay(RETRY_MS)
+        attempt(block)
+    }
+
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
@@ -155,6 +162,7 @@ class HybridSearch(
     }
 
     companion object {
+        private const val RETRY_MS = 800L
         private val InstalledSearchArea.key get() = "$path:${area.version}"
 
         /** Photon has no prominence, so derive one from what kind of thing it is. */

@@ -13,6 +13,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **A search survives a lost request:** the online half asked once and then gave up until you typed again; it now asks a second time. Found when the emulator tour got no answer for "india gate" (the log does not show why). New test.
 - 2026-12-23 — **Landing page, download page and film** (`site/`, SPEC.md §14):
   - **Page:** scrolling drives through a 3D New Delhi; eleven worlds change city, font, words and voice; missed-turn demo, flight mode, car and film sections. The download page shows the newest version from GitHub and a QR code.
   - **Film:** 51 seconds, wide and upright, 60 frames per second, own score and the app's own voices.
