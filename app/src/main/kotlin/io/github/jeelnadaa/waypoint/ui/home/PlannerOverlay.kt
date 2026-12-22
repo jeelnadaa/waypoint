@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -96,7 +97,9 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                 SmallIcon(WpIcons.Back, stringResource(R.string.cancel)) { vm.back() }
                 val density = LocalDensity.current
                 val haptics = LocalHapticFeedback.current
-                val rowPitchPx = with(density) { 48.dp.toPx() }
+                // Measured, because large text makes the rows taller.
+                var rowPitchPx by remember { mutableFloatStateOf(with(density) { 48.dp.toPx() }) }
+                val rowGapPx = with(density) { 4.dp.toPx() }
                 var draggedIndex by remember(mode.stops.size) { mutableIntStateOf(-1) }
                 var dragOffsetY by remember(mode.stops.size) { mutableFloatStateOf(0f) }
                 var lastHoverIndex by remember(mode.stops.size) { mutableIntStateOf(-1) }
@@ -123,6 +126,7 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 44.dp)
+                                .onSizeChanged { rowPitchPx = it.height + rowGapPx }
                                 .zIndex(if (isDragging) 2f else 0f)
                                 .graphicsLayer {
                                     translationY = if (isDragging) dragOffsetY else targetShift
@@ -201,6 +205,16 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                 ) {
                     Icon(WpIcons.Plus, null, tint = t.accent, modifier = Modifier.size(20.dp))
                     Text(stringResource(R.string.add_stop, Wp.lex("stop", 1)), style = WpType.label, color = t.accent)
+                }
+            }
+            if (mode.intermediate.size >= 2 && remember(mode.stops) { vm.canImproveOrder(mode.stops) }) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).clickable(role = Role.Button, onClick = vm::improveOrder).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(WpIcons.Route, null, tint = t.accent, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.best_order), style = WpType.label, color = t.accent)
                 }
             }
             var optionsOpen by remember { mutableStateOf(false) }

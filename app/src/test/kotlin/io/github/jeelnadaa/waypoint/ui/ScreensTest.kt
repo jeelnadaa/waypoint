@@ -586,6 +586,17 @@ class ScreensTest {
         assertThat((vm.state.value.mapMode as MapMode.Results).places).hasSize(2)
     }
 
+    @Test fun plannerOffersTheBestOrderOnlyWhenItHelps() {
+        val vm = viewModel("tactical")
+        fun at(x: Double, name: String) = PlanStop(Place(name, name, GeoPoint(28.6, 77.2 + x / 100)))
+        vm.planTo(at(4.0, "End").place!!)
+        val start = MapMode.Planning(listOf(at(0.0, "Start"), at(3.0, "Far"), at(1.0, "Near"), at(4.0, "End")), io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE)
+        assertThat(vm.canImproveOrder(start.stops)).isTrue()
+        assertThat(vm.canImproveOrder(listOf(start.stops[0], start.stops[2], start.stops[1], start.stops[3]))).isFalse()
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, start, vm) }
+        compose.onNodeWithText("Put stops in the best order").assertIsDisplayed()
+    }
+
     @Test fun plannerShowsLiveTrafficAndRouteOptions() {
         val vm = viewModel("street")
         val a = GeoPoint(28.6, 77.2); val c = GeoPoint(28.62, 77.22)

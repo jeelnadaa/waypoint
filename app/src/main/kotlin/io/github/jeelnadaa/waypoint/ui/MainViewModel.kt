@@ -20,6 +20,7 @@ import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
+import io.github.jeelnadaa.waypoint.core.model.StopOrder
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
@@ -542,6 +543,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             list[0] = list[0].copy(passThrough = false)
             list[list.lastIndex] = list[list.lastIndex].copy(passThrough = false)
         }
+    }
+
+    /** Where a plan's stops are; null while "your position" is unknown. */
+    private fun pointsOf(stops: List<PlanStop>): List<GeoPoint>? = stops.map { it.place?.point ?: player.value?.fix?.point ?: return null }
+
+    fun canImproveOrder(stops: List<PlanStop>): Boolean = pointsOf(stops)?.let { StopOrder.best(it) != it.indices.toList() } == true
+
+    /** Puts the stops between start and destination in the shortest order. */
+    fun improveOrder() = editStops { list ->
+        val order = pointsOf(list)?.let(StopOrder::best) ?: return@editStops
+        val sorted = order.map(list::get)
+        list.clear()
+        list += sorted
     }
 
     fun togglePassThrough(index: Int) = editStops { list ->

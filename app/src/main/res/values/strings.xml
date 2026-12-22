@@ -245,6 +245,7 @@
     <string name="places_offer_sub">%1$s places on your map and in search, also offline · %2$s</string>
     <string name="places_offer_get">Download</string>
     <string name="route_options">Route options</string>
+    <string name="best_order">Put stops in the best order</string>
     <string name="avoid_tolls">Avoid tolls</string>
     <string name="avoid_highways">Avoid highways</string>
     <string name="avoid_ferries">Avoid ferries</string>
