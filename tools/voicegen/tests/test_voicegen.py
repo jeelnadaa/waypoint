@@ -201,3 +201,22 @@ def test_a_slow_voice_can_be_sped_up_at_the_same_pitch():
     assert abs(len(out.samples) / out.rate - 1.6) < 0.05
     peak = np.argmax(np.abs(np.fft.rfft(out.samples))) * out.rate / len(out.samples)
     assert abs(peak - 900) < 10
+
+
+def test_a_voice_with_sharp_peaks_is_as_loud_as_a_smooth_one():
+    import numpy as np
+    from voicegen import qa
+    from voicegen.adapters import Audio
+    pyln = pytest.importorskip("pyloudnorm")
+    rate = 44100
+    t = np.arange(rate * 2) / rate
+    smooth = 0.1 * np.sin(2 * np.pi * 400 * t)
+    peaky = smooth.copy()
+    for at in range(3000, len(t) - 300, 9000):  # hard consonants, 18 dB above the voice
+        peaky[at:at + 200] *= 8
+    loud = []
+    for x in (smooth, peaky):
+        out = qa.normalize(Audio(x.astype(np.float32), rate)).samples
+        assert np.max(np.abs(out)) <= qa.PEAK + 1e-4
+        loud.append(pyln.Meter(rate).integrated_loudness(out.astype(np.float64)))
+    assert all(abs(v - qa.TARGET_LUFS) < 1.0 for v in loud), loud

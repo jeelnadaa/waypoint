@@ -33,22 +33,41 @@ def trim_silence(a: Audio, threshold: float = 0.012, pad_s: float = 0.06) -> Aud
     return Audio(x[max(0, loud[0] - pad): min(len(x), loud[-1] + pad)], a.rate)
 
 
+PEAK = 0.84  # -1.5 dBFS, a little room for the Opus encoder
+
+
+def limit(x: np.ndarray, rate: int, ceiling: float = PEAK) -> np.ndarray:
+    """Turns single peaks down for a few milliseconds, so they do not decide how loud the whole line can be."""
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    ahead = max(1, int(rate * 0.004)) * 2 + 1
+    need = np.minimum(1.0, ceiling / np.maximum(np.abs(x), 1e-9))
+    # The gain is down before the peak arrives (minimum over the window), and moves smoothly (average over it).
+    gain = uniform_filter1d(minimum_filter1d(need, ahead * 2, mode="nearest"), ahead, mode="nearest")
+    return np.clip(x * gain, -ceiling, ceiling)
+
+
 def normalize(a: Audio, target_lufs: float = TARGET_LUFS) -> Audio:
-    """Loudness-normalise (EBU R128 via pyloudnorm when installed, RMS fallback) and keep peaks under -1 dBFS."""
+    """The same loudness for every line (EBU R128 via pyloudnorm when installed, RMS otherwise), peaks held at -1.5 dBFS."""
     x = a.samples.astype(np.float64)
-    try:
-        import pyloudnorm as pyln
-        meter = pyln.Meter(a.rate)
-        loud = meter.integrated_loudness(x) if len(x) > a.rate * 0.4 else None
-        if loud is not None and np.isfinite(loud):
-            x = x * 10 ** ((target_lufs - loud) / 20)  # peaks are held below
-    except ImportError:
-        rms = np.sqrt(np.mean(x ** 2)) or 1e-9
-        x = x * (10 ** ((target_lufs + 3) / 20) / rms)
-    peak = np.max(np.abs(x)) or 1
-    if peak > 0.89:
-        x = x * (0.89 / peak)
-    return Audio(x.astype(np.float32), a.rate)
+
+    def loudness(y):
+        if len(y) > a.rate * 0.4:
+            try:
+                import pyloudnorm as pyln
+                loud = pyln.Meter(a.rate).integrated_loudness(y)
+                if np.isfinite(loud):
+                    return loud
+            except ImportError:
+                pass
+        return 20 * np.log10(np.sqrt(np.mean(y ** 2)) + 1e-9) - 3
+
+    # Holding the peaks takes some loudness away again; a few rounds get it back.
+    for _ in range(4):
+        short = target_lufs - loudness(x)
+        if abs(short) < 0.3:
+            break
+        x = limit(x * 10 ** (min(short, 40) / 20), a.rate)
+    return Audio(limit(x, a.rate).astype(np.float32), a.rate)
 
 
 _ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
@@ -165,13 +184,13 @@ def encode_ogg(a: Audio, dest: str, fx: str = "") -> None:
         raise RuntimeError("ffmpeg not found on PATH")
     with tempfile.TemporaryDirectory() as tmp:
         plain, dressed = os.path.join(tmp, "plain.wav"), os.path.join(tmp, "dressed.wav")
-        sf.write(plain, a.samples, a.rate)
+        sf.write(plain, a.samples, a.rate, subtype="FLOAT")
         if fx:
             subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", plain, "-af", "aresample=48000," + fx, "-ac", "1", "-c:a", "pcm_f32le", dressed], check=True)
             samples, rate = sf.read(dressed, dtype="float32")
             # An effect changes how loud a voice is; every world must be equally loud in the car.
             done = normalize(Audio(samples, rate))
-            sf.write(plain, done.samples, done.rate)
+            sf.write(plain, done.samples, done.rate, subtype="FLOAT")
         subprocess.run(
             [ffmpeg, "-y", "-loglevel", "error", "-i", plain, "-af", "aresample=48000", "-ac", "1",
              "-c:a", "libopus", "-b:a", "32k", "-application", "voip", dest],
