@@ -88,7 +88,7 @@ Rules:
 - Player marker per theme that points where the phone faces even when standing still, with a heading cone (§4.1).
 - Search with autocomplete, recent searches, tap-on-map reverse geocode.
 - Place sheet: name, address, category, coordinates, actions (route, save, share).
-- Route A → B, driving / walking / cycling, route alternatives, route line styled by theme.
+- Route A → B by car, motorbike ("Bike"), bicycle ("Cycle") or on foot, each with its own times (§7.5), route alternatives, route line styled by theme.
 - **Stops along the way:** add up to 8 stops between start and destination, reorder them by dragging, remove them, or add a stop from search or by long-pressing the map. The route is recalculated in one request; each leg shows its own distance and time. A "stop" is a break point (you arrive there) by default; it can be switched to "pass through" (route goes via it without stopping).
 - Saved places: Home, Work and custom places, with icons and owner-given names. Shown on the map, in search results and as quick destinations. What they are called on screen depends on the theme ("Waypoints", "Hideouts", "Save Points"...), see §5.1.
 - Settings: units (metric / imperial), default theme, default voice, "voice follows theme" (on by default), map language.
@@ -100,10 +100,12 @@ Rules:
 The player arrow always points where the phone is facing, also when standing still, like Google Maps.
 - **Standing or slow (< 10 km/h):** heading comes from the compass: `TYPE_ROTATION_VECTOR` (fallback: accelerometer + magnetometer), remapped for the current display rotation, corrected from magnetic to true north with `GeomagneticField` declination.
 - **Moving (≥ 10 km/h with a valid GPS bearing):** heading comes from the GPS course, which is steadier in a car. Hysteresis (switch back below 7 km/h) avoids flicker.
+- **On foot (agreed 2026-12-22):** the compass leads, so the arrow turns with the phone. When four fixes in a row agree on a direction (0.7 m/s or more) and the compass is unsure or off by more than 50°, the direction walked is used until they agree again (25°) or walking stops. If the GPS is silent for 5 s, the compass takes over.
 - **Smoothing:** circular low-pass filter on the angle (no jumps across 359°→0°), then the marker animates to the target heading on every display frame (`withFrameNanos`), shortest way round.
 - **Heading cone:** a soft cone in the theme's player colour in front of the arrow. Its width shows compass accuracy (narrow when accurate, wide when unreliable). Low accuracy for more than a few seconds shows a one-line "wave your phone in a figure 8" hint.
 - Sensors are registered only while the map is visible (lifecycle-aware) at `SENSOR_DELAY_UI`, so the compass costs no battery in the background.
-- **Gliding (`PlayerGlide`):** a fix comes once a second; the arrow is drawn on every frame. Between fixes it carries on at the speed driven. During a trip it moves along the route's own line, round every bend, so sideways GPS error disappears; what a new fix corrects is blended in over about a second, and the arrow never rolls backwards. In a tunnel it carries on for up to 10 s. It leaves the line as soon as two fixes in a row point down another road. Arrow, camera and the first stretch of the route line are drawn in the same frame.
+- **Gliding (`PlayerGlide`):** a fix comes once a second; the arrow is drawn on every frame. Between fixes it carries on at the speed driven. During a trip it moves along the route's own line, round every bend, so sideways GPS error disappears; what a new fix corrects is blended in over about a second. The arrow does not roll back for a small error, but it goes back with the owner: after two fixes that say it moves against the road, or three that lie behind it. It then points the way it moves. In a tunnel it carries on for up to 10 s. It leaves the line as soon as two fixes in a row point down another road. Arrow, camera and the first stretch of the route line are drawn in the same frame.
+- **Recalibrating (agreed 2026-12-22):** by itself, the GPS is asked anew when it has said nothing for 12 s (then 25 s, then every 60 s). By hand, "Recalibrate position" (World button, Settings, and the compass hint) forgets all earlier fixes and compass readings, takes no remembered position, and matches the trip to the road again; more than 40 m off the route, a new way is found at once. A sheet shows how accurate GPS and compass are.
 - **Impossible fixes (`FixFilter`):** a jump the phone cannot have made at its speed, and vague fixes while good ones arrive, are ignored (at most five in a row). While standing, the position is held. A position more than 65 m from the road (150 m with a vague GPS) never counts as arriving or as reaching a stop.
 
 ### 4.2 Offline maps (Phase 1)
@@ -153,6 +155,7 @@ The player arrow always points where the phone is facing, also when standing sti
   - Sideloaded apps appear in Android Auto only after the owner enables **Unknown sources** in Android Auto's developer settings.
   - The car has what the phone has (agreed 2026-12-22). While navigating: add a stop, mute, menu, End (four buttons are the library's limit). The menu lists the stops ahead (go there next, leave out), the other ways with their time difference, world, voice, and day/night; a world picked in the car changes the phone too. While browsing: Continue (a trip that was cut short), Search, saved places, menu. The turn card also shows the turn after the next, on the last stretch the stop itself, every lane with the right ones bright, and takes the world's colour when white text is readable on it (4.5:1).
   - The car map shows the same as the phone's: numbered stops, saved places, live traffic, accidents and road works (asked for once for both), satellite, speed and speed limit, and it zooms with the speed and the next turn. The zoom buttons override that until recenter; leaving a route preview goes back to following.
+  - The map fits any landscape screen (`CarLayout`, agreed 2026-12-22): signs scale with the part of the screen the cards leave free (0.8 to 1.5), stand one above the other when it is narrow, and while driving the arrow sits low so more of the road ahead shows. Checked at 800x480 (most 7-inch screens), 1280x720 and 1920x720.
   - Lists respect the car's row limit (often six while driving); a last row "More" leads on. Search offers one-tap searches (fuel, food, cash, parking...) and the last places before anything is typed, because the keyboard is blocked while driving.
   - "Navigate to" from the Assistant or other apps opens a route preview or a search. Planning several stops before setting off is done on the phone.
 - Downloadable extra theme and voice packs from GitHub Releases (built next, before offline routing).
@@ -412,8 +415,9 @@ voices/<id>/
   | Otherwise | 40 m or 1.5 x accuracy | 5 s |
   | Driving the same way beside the route (service lane) | at least 65 m | 5 s |
   | Driving the route backwards | any | 8 s |
+  | Going back the way one came, too slow for a GPS direction | 30 m or 1.5 x accuracy back from the farthest point | 3 fixes |
 
-  Not before the route has been reached (a car park), except when getting farther from it, and never after arrival. Then: `REROUTING` event and a new route from the current position with the heading, at most every 10 s, announced once. Back within 25 m cancels it.
+  Not before the route has been reached (a car park), except when getting farther from it, and never after arrival. Then: `REROUTING` event and a new route from the current position with the heading (none on foot or below 3 m/s, where it is noise), at most every 10 s, announced once. Back within 25 m cancels it.
 - Clock and fixes are injected, so tests replay whole drives in milliseconds.
 
 ### 7.2 Offline routing (Phase 3)
@@ -452,6 +456,14 @@ The key is entered in Settings and stays on the phone. Without it nothing is sho
 - **On the map:** flow in the world's traffic colours, jams on the route line, accidents, closures and roadworks as signs that can be tapped. Satellite photos use the same key.
 - **Within the free plan:** TomTom's free plan counts per month (2026-12: 20,000 routes, 200,000 traffic tiles, 200,000 satellite tiles, 2,500 incident lookups). Accidents are therefore asked for at most every 5 minutes and for one area, traffic tiles only to zoom 15. Two hours of driving a day stay well inside it. A refused answer never disturbs the trip.
 
+
+### 7.5 Travel times (agreed 2026-12-22)
+Valhalla's times for cars are not usable in India. The phone's data drives through cities at the empty-road speed (43–57 km/h on average); the online server takes 8 km/h in side streets, 19 km/h on main roads and 45 km/h on highways. Measured averages are 20–25 km/h in cities (TomTom Traffic Index 2025).
+- **`RoadTimes`** replaces them for cars and motorbikes in India: on the phone from every piece of road (its class, and city or country by Valhalla's road density), online from the server's own speed over each step. City / country in km/h: motorway 60/85, trunk 36/62, primary 26/48, secondary 23/42, tertiary 21/35, other 18/30, residential 16/22. The time for turning stays. Both sources must agree within 18% (tests with recorded answers).
+- **Motorbike:** 10% quicker where cars are slow, at most 55 km/h on highways.
+- **Walking** (5 km/h) and **cycling** (17 km/h) are Valhalla's own times. Other countries are unchanged.
+- **During a trip (`TripPace`)** the time left follows how the trip really goes, between 0.6 and 1.8 times the plan: the next 15 minutes fully, the rest half. A red light hardly counts, a break over 90 s not at all.
+- With a TomTom key, live times replace all this (§7.4).
 
 ## 8. Auto-update
 - Each push to `main` publishes a GitHub Release `vX.Y.Z` with `app-release.apk` and `update.json`:
