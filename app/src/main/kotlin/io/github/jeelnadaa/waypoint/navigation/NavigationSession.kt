@@ -214,7 +214,7 @@ class NavigationSession(
     private fun dropPassedThrough(g: GuidanceState) {
         val s = _state.value ?: return
         val stop = s.remainingStops.firstOrNull()?.takeIf { it.passThrough && s.remainingStops.size > 1 } ?: return
-        val along = g.progress?.takeIf { !g.offRoute }?.distanceAlong ?: return
+        val along = g.progress?.takeIf { !g.offRoute && it.offRouteDistance <= GuidanceEngine.NEAR_M }?.distanceAlong ?: return
         if (along > RouteProgress.compute(s.route.points, stop.point).distanceAlong + 30) _state.update { it?.passed(1) }
     }
 

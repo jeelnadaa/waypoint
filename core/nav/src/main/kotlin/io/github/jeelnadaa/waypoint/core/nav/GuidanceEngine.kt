@@ -157,7 +157,9 @@ class GuidanceEngine(
         val course = courseDeg?.takeIf { speed >= COURSE_MIN_MPS }
         val match = road.match(position, course, lastAlong)
         val p = match.progress
-        lastAlong = p.distanceAlong
+        // A GPS jump far from the road also has a nearest point on it, often its very end. That is no arrival.
+        val near = match.nearestDistance <= max(NEAR_M, 1.5 * accuracyMeters).coerceAtMost(NEAR_MAX_M)
+        if (near || lastAlong == null) lastAlong = p.distanceAlong
         val total = cumulative.last()
         val remaining = (total - p.distanceAlong).coerceAtLeast(0.0)
 
@@ -174,7 +176,7 @@ class GuidanceEngine(
 
         // Intermediate stops (every leg end except the last).
         legEnds.dropLast(1).forEachIndexed { i, end ->
-            if (i !in stopsReached && p.distanceAlong >= end - ARRIVED_M && !offRoute) {
+            if (i !in stopsReached && p.distanceAlong >= end - ARRIVED_M && near && !offRoute) {
                 stopsReached += i
                 events += GuidanceEvent(GuidanceEventType.ARRIVED_STOP, stopNumber = i + 1)
             }
@@ -205,11 +207,11 @@ class GuidanceEngine(
             }
         }
 
-        if (!arriveSoonDone && remaining in ARRIVED_M..ARRIVE_SOON_M) {
+        if (!arriveSoonDone && near && remaining in ARRIVED_M..ARRIVE_SOON_M) {
             arriveSoonDone = true
             events += GuidanceEvent(GuidanceEventType.ARRIVE_SOON)
         }
-        if (!arrived && remaining < ARRIVED_M && !offRoute) {
+        if (!arrived && remaining < ARRIVED_M && near && !offRoute) {
             arrived = true
             events += GuidanceEvent(GuidanceEventType.ARRIVED)
         }
@@ -372,6 +374,9 @@ class GuidanceEngine(
         const val REROUTE_EVERY_MS = 10_000L
         const val BACK_ON_ROUTE_M = 25.0
         const val ARRIVED_M = 25.0
+        /** Farther from the road than this, a place along it cannot be reached (more when the GPS is vague, up to the maximum). */
+        const val NEAR_M = 65.0
+        const val NEAR_MAX_M = 150.0
         const val ARRIVE_SOON_M = 300.0
         const val NOW_MIN_M = 30.0
         const val NOW_SECONDS = 4.0

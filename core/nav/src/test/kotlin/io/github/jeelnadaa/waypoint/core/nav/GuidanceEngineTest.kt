@@ -62,6 +62,46 @@ class GuidanceEngineTest {
         assertThat(types.count { it == GuidanceEventType.ARRIVED }).isEqualTo(1)
     }
 
+    @Test fun oneWildPositionIsNoArrival() {
+        val drive = Drive(lRoute())
+        drive.run(speedMps = 50 / 3.6, to = 1000.0)
+        // Another country, and 900 m beyond the destination: the nearest point of the route is its end both times.
+        for (wild in listOf(GeoPoint(37.4, -122.1), GeoPoint(3 * deg1km, -1.9 * deg1km))) {
+            val u = drive.engine.update(wild, 50 / 3.6, 5.0)
+            assertThat(u.state.arrived).isFalse()
+            assertThat(u.events.map { it.type }).containsNoneOf(GuidanceEventType.ARRIVED, GuidanceEventType.ARRIVE_SOON)
+            drive.time += 1000
+        }
+        drive.events.clear()
+        drive.run(speedMps = 50 / 3.6, from = 1040.0)
+        // The trip carries on where it was, turn and arrival included.
+        assertThat(drive.events.filter { it.second.type == GuidanceEventType.MANEUVER }.map { it.second.bucket?.key }).containsExactly("500m", "200m", null).inOrder()
+        assertThat(drive.events.single { it.second.type == GuidanceEventType.ARRIVED }.first).isGreaterThan(3950.0)
+    }
+
+    @Test fun oneWildPositionTicksOffNoStop() {
+        val a = GeoPoint(0.0, 0.0)
+        val b = GeoPoint(3 * deg1km, 0.0)
+        val c = GeoPoint(3 * deg1km, -deg1km)
+        val route = Route(
+            listOf(RouteLeg(listOf(a, b), 3000.0, 200.0, listOf(m(1, 0, "Grand Blvd"), m(4, 1, ""))), RouteLeg(listOf(b, c), 1000.0, 100.0, listOf(m(1, 0, "Harbor Ave"), m(4, 1, "")))),
+            4000.0, 300.0, TravelMode.DRIVE,
+        )
+        val drive = Drive(route)
+        drive.run(speedMps = 50 / 3.6, to = 500.0)
+        assertThat(drive.engine.update(GeoPoint(5 * deg1km, 0.0), 14.0, 5.0).events.map { it.type }).doesNotContain(GuidanceEventType.ARRIVED_STOP)
+        drive.events.clear()
+        drive.run(speedMps = 50 / 3.6, from = 520.0)
+        assertThat(drive.events.count { it.second.type == GuidanceEventType.ARRIVED_STOP }).isEqualTo(1)
+    }
+
+    @Test fun parkingBesideTheRoadIsStillAnArrival() {
+        val drive = Drive(lRoute())
+        drive.run(speedMps = 40 / 3.6, to = 3900.0)
+        val u = drive.engine.update(GeoPoint(3 * deg1km + 50 / 111_320.0, -deg1km + 0.0001), 1.0, 12.0)
+        assertThat(u.state.arrived).isTrue()
+    }
+
     @Test fun highwaySpeedAnnouncesEarly() {
         val drive = Drive(lRoute())
         drive.run(speedMps = 110 / 3.6)

@@ -1,6 +1,8 @@
 package io.github.jeelnadaa.waypoint
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.location.Location
 import android.os.SystemClock
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,9 +13,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.UiDevice
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.tasks.Tasks
 import io.github.jeelnadaa.waypoint.core.map.OfflineMaps
@@ -170,11 +175,30 @@ class TourTest {
         vm.showStops(true)
         shot("12_stops")
         vm.showStops(false)
+        theTripFloatsOverOtherApps { drive(950.0, 1_050.0) }
+        check(state.nav != null) { "the trip ended with the small window" }
 
         vm.endTrip()
         until("the end of the trip") { state.nav == null }
         vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)
         Tasks.await(gps.setMockMode(false))
+    }
+
+    /** Leaving the app keeps the next turn on screen; coming back shows the whole trip again. */
+    private fun theTripFloatsOverOtherApps(drive: () -> Unit) {
+        val activity = compose.activity
+        if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
+        until("the small window") { activity.isInPictureInPictureMode && state.floating }
+        val before = state.nav!!.guidance!!.distanceRemaining
+        drive()
+        run(3_000)
+        Shots.take("tour_13_small_window")
+        val g = state.nav!!.guidance!!
+        check(!g.arrived && g.next != null && g.distanceRemaining < before) { "the small window stands still: ${g.distanceRemaining} of $before" }
+        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        until("the whole screen again") { !activity.isInPictureInPictureMode && !state.floating && activity.lifecycle.currentState == Lifecycle.State.RESUMED }
+        shot("14_back_from_small_window")
     }
 
     /** "Download this area" finishes: a small box, all shared tiles and fonts. */
