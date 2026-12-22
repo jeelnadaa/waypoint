@@ -482,7 +482,7 @@ Valhalla's times for cars are not usable in India. The phone's data drives throu
   `versionName = MAJOR.MINOR.<run>`, `versionCode = <run>`. Nobody edits versionCode by hand.
   The workflow file must not be renamed (that resets the run counter).
 - Local builds get `versionCode 1` and `versionName MAJOR.MINOR.0-local`.
-- **Every push, any branch** (except pushes that change only `site/`, the web page: they must not send phones an update): lint, unit tests, assemble debug + release APK, upload as workflow artifact.
+- **Every push, any branch** (except pushes that change only `site/` or the top `wrangler.jsonc`, the web page: they must not send phones an update): lint, unit tests, assemble debug + release APK, upload as workflow artifact.
 - **Run by hand on a branch** (`workflow_dispatch`): also the emulator tests, to review the screenshots before a release.
 - **Push to `main`**: also emulator instrumented tests, then publish the GitHub Release that phones auto-update to.
 - **Caching**: `gradle/actions/setup-gradle` (dependency + build cache), Gradle build cache and configuration cache enabled in `gradle.properties`, AVD snapshot cache for the emulator job.
