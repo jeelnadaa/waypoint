@@ -267,6 +267,7 @@ def read_overture(source: str, bbox: list[float], country: str | None, remote: b
     import duckdb
 
     db = duckdb.connect()
+    db.execute("set memory_limit='4GB'")
     if remote:
         db.execute("install httpfs; load httpfs; set s3_region='us-west-2'")
     w, s, e, n = bbox
@@ -334,14 +335,15 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     crowd: dict = defaultdict(int)
     for r in overture:
         crowd[(round(r[4], 5), round(r[5], 5))] += 1
-    # Best entry first, so duplicates are dropped in favour of it.
-    overture.sort(key=lambda r: -r[3])
+    # Best entry first, so duplicates are dropped in favour of it. Taken off the end to free memory: a country is millions.
+    overture.sort(key=lambda r: r[3])
     # Sights, malls, parks and stations exist once: remember where, OpenStreetMap's (precise) ones first.
     landmarks: dict[str, list] = defaultdict(list)
     for p in pois:
         if is_landmark(p["icon"]):
             landmarks[landmark_key(p["n"])].append((p["lat"], p["lon"], 2_000 if p["icon"] in ("park", "garden", "bus") else 15_000))
-    for name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand in overture:
+    while overture:
+        name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand = overture.pop()
         if crowd[(round(lat, 5), round(lon, 5))] >= CROWD:
             stats["misplaced"] += 1
             continue
@@ -437,7 +439,7 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     total, prominent = 0, []
     for q in sorted(rows):
         # Most important first inside a tile, so the map can stop early.
-        for seq, r in enumerate(sorted(rows[q], key=lambda r: -r[3])):
+        for seq, r in enumerate(sorted(rows.pop(q), key=lambda r: -r[3])):
             id_ = q << SEQ_BITS | seq
             db.execute("insert into place values(?,?,?,?,?,?,?,?,?,?,?,?)", (id_, *r[:11]))
             extra = " ".join(x for x in (r[11], label_text.get(r[2], ""), area_text.get(r[7], "")) if x)
