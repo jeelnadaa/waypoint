@@ -352,7 +352,7 @@ voices/<id>/
 - Each line gets up to 3 takes; Whisper must hear the exact words, otherwise the best take is kept and reported. Radio, bit-crush and similar effects are applied afterwards.
 - A line can be written in two parts, `"{Dist}. | Turn left."`: each distance and each instruction is recorded once and they are joined with a short breath. A full pack in metric and imperial (364 lines) needs 64 recordings, 600–1,300 credits; metric only (about 199 lines) needs 53. Netrunner, Builder, Arcade, Captain and Sage are metric only.
 - Whisper checks each recording by itself and only the bad ones are made again, so one stutter does not spoil the 22 lines that share it. `tempo` in `character.yaml` speaks a slow voice faster at the same pitch, without new recordings.
-- Every line is brought to the same loudness after its effect. Every direction contains the plain word (left, right, exit, roundabout), whatever the character adds.
+- Every line is brought to −16 LUFS after its effect, with a limiter for single peaks. Every direction contains the plain word (left, right, exit, roundabout), whatever the character adds.
 - Every world has its own light room effect (radio with a click, car, chorus for the AI, arcade hall, temple hall, ship, wind). Directions must stay clear over road noise.
 - Local open models (Qwen3-TTS, Chatterbox, Kokoro) remain as adapters, for lines without credits.
 
