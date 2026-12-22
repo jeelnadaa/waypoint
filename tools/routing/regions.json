@@ -11,6 +11,8 @@
   {
    "id": "india",
    "name": "India",
+   "country": "IN",
+   "minPlaces": 3000000,
    "pbf": "https://download.geofabrik.de/asia/india-latest.osm.pbf",
    "bbox": [68.0, 6.5, 97.5, 35.7],
    "test": [[28.6139, 77.2090], [28.5355, 77.3910]]

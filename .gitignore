@@ -47,3 +47,4 @@ app/src/main/assets/voices/.*.partial/
 packs/voices/.*.partial/
 dist-packs/
 app/src/androidTest/assets/routing-*.tar
+.claude/launch.json
