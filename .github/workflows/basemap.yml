@@ -1,0 +1,85 @@
+# The whole map of a country for offline use (SPEC.md §4.2): the same OpenMapTiles layers the app draws online, as one
+# PMTiles file, published to the "basemap" pre-release. Regions: tools/routing/regions.json.
+name: Base map
+
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region id from tools/routing/regions.json"
+        required: false
+        default: "india"
+  push:
+    branches: [india-buildings]
+    paths: [".github/workflows/basemap.yml", "tools/basemap/**"]
+  schedule:
+    - cron: "23 1 12 * *"   # monthly: fresh OpenStreetMap data
+
+permissions:
+  contents: read
+
+concurrency:
+  group: basemap
+  cancel-in-progress: false
+
+env:
+  REGION: ${{ github.event.inputs.region || 'india' }}
+  PLANETILER: v0.11.2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Test the tools
+        run: |
+          pip install -q duckdb pmtiles mapbox-vector-tile pytest
+          python -m pytest -q tools/basemap/tests
+          python tools/basemap/build_basemap.py own "$REGION" --out dist/own.json
+      - name: Make the map
+        run: |
+          mkdir -p data
+          curl -sSfL --retry 5 -o planetiler.jar "https://github.com/onthegomap/planetiler/releases/download/$PLANETILER/planetiler.jar"
+          curl -sSfL --retry 5 -o planetiler.jar.sha256 "https://github.com/onthegomap/planetiler/releases/download/$PLANETILER/planetiler.jar.sha256"
+          echo "$(cut -d' ' -f1 planetiler.jar.sha256)  planetiler.jar" | sha256sum -c -
+          curl -sSfL --retry 5 -o data/region.osm.pbf "$(python3 -c "import json,os; print(next(r['pbf'] for r in json.load(open('tools/routing/regions.json'))['regions'] if r['id']==os.environ['REGION']))")"
+          java -Xmx11g -jar planetiler.jar --download --osm-path=data/region.osm.pbf --output=map.pmtiles --force \
+            --storage=mmap --nodemap-type=sparsearray --building_merge_z13=false
+          ls -l map.pmtiles
+          rm -rf data
+      - name: Pack
+        run: python tools/basemap/build_basemap.py pack "$REGION" map.pmtiles dist/own.json --out dist
+      - name: Publish to the basemap release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          if ! gh release view basemap --repo "$repo" >/dev/null 2>&1; then
+            # Pre-release: never "latest", so the app's update check keeps reading app releases only.
+            gh release create basemap --repo "$repo" --prerelease --latest=false --title "Offline base maps" \
+              --notes "The whole map of a country for offline use, SPEC.md §4.2. Built by basemap.yml with Planetiler in the OpenMapTiles schema (CC BY 4.0) from OpenStreetMap (ODbL) and Natural Earth."
+          fi
+          for f in dist/basemap-"$REGION"-*; do
+            for try in 1 2 3 4; do gh release upload basemap "$f" --repo "$repo" --clobber && break; [ "$try" = 4 ] && exit 1; sleep 30; done
+          done
+          gh release download basemap --repo "$repo" --pattern basemap.json --dir old 2>/dev/null || true
+          python tools/basemap/build_basemap.py catalog dist/area.json --old old/basemap.json --out dist/basemap.json
+          gh release upload basemap dist/basemap.json --repo "$repo" --clobber
+          keep=$(jq -r '.parts[].file' dist/area.json)
+          gh release view basemap --repo "$repo" --json assets -q '.assets[].name' | grep "^basemap-$REGION-" | while read -r a; do
+            echo "$keep" | grep -qxF "$a" || gh release delete-asset basemap "$a" --repo "$repo" --yes
+          done
