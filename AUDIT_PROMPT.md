@@ -1,5 +1,7 @@
 # Waypoint — Full Feature & Google-Maps-Parity Audit Prompt
 
+> Written before the rebuild of 2026-12-22. The `WPSI1` search index, `tools/search`, `search-index.yml` and the Qwen3-TTS packs it mentions no longer exist; SPEC.md is current.
+
 Copy and paste the prompt below into a fresh AI agent session (with access to `d:\Working-Projects\maps`) to run a deep, honest, end-to-end audit covering **every** feature implemented so far — from Phase 1 core map through the latest multi-stop drag-and-drop, leg metrics, shop POIs, theme-matched traffic, and 2026-12-22 parity fixes — complete with suggested additions and concrete fixes for every feature.
 
 > **Status note (2026-12-22):** Items marked **[FIXED on `feat/remaining-features-and-fixes`]** below were resolved and verified (185 Gradle tests, 32 Python pytest tests, `themegen --check`, lint, release APK 26.60 MB). Re-verify them rather than re-reporting them as open.

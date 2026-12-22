@@ -160,7 +160,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Fetch offline routing test tiles (the emulator has no internet)
+      - name: Fetch offline routing test tiles
         run: python3 tools/routing/fetch_test_tiles.py app/src/androidTest/assets/routing-monaco.tar
 
       - name: Install NDK (strips native libraries)

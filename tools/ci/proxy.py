@@ -2,7 +2,7 @@
 
     python3 tools/ci/proxy.py 8899
 
-The emulator is pointed at it with `settings put global http_proxy 10.0.2.2:8899`. HTTPS is tunnelled, never opened.
+The emulator is pointed at it with `adb reverse tcp:8899 tcp:8899` and `settings put global http_proxy 127.0.0.1:8899`. HTTPS is tunnelled, never opened.
 Listens on this machine only.
 """
 import select

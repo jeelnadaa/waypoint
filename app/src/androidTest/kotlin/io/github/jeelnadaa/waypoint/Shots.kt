@@ -1,10 +1,12 @@
 package io.github.jeelnadaa.waypoint
 
 import android.graphics.Bitmap
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume
+import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import java.io.File
 import java.net.HttpURLConnection
@@ -51,13 +53,15 @@ internal object Shots {
 
     /** Skips the test without internet. In CI, where the emulator has a proxy, that is a failure instead. */
     fun needInternet() {
+        // The emulator reaches the internet over adb, which the map engine cannot see.
+        instrumentation.runOnMainSync { MapLibre.setConnected(true) }
         val online = runCatching {
             (URL("https://tiles.openfreemap.org/planet").openConnection() as HttpURLConnection).run {
                 connectTimeout = 15_000
                 readTimeout = 15_000
                 responseCode == 200
             }
-        }.getOrDefault(false)
+        }.onFailure { Log.w("Shots", "no internet", it) }.getOrDefault(false)
         check(online || InstrumentationRegistry.getArguments().getString("requireInternet") != "true") { "the emulator has no internet" }
         Assume.assumeTrue("no internet", online)
     }

@@ -25,6 +25,8 @@ Phone flows are drawn in the flagship **Tactical Ops** world. Key flows are clic
 
 Flagship (Tactical Ops) values: surface `#0B120E`, surface-2 `#16241C`, on-surface `#E3F5E9`, on-surface-dim `#93B5A0`, accent `#FFB020`, on-accent `#1A1000`, line `#24392C`, radius 8. All seven worlds' values are on the "Design system" and "The seven worlds" boards.
 
+Each world also has its own shapes: panel corners (`ui.corners`), place badges (`map.poiShape`) and player arrow (`map.arrow`), SPEC.md §5. Use `wpShape(...)` for every panel and button, never a fixed rounded corner.
+
 ## Type
 - Reading layer: **Satoshi** (street names 20/700, body 16/400, labels 14/500, overline 12/700 +8%). Satoshi has no 600 weight: use 500 or 700.
 - Satoshi comes from Fontshare under the ITF Free Font License: it may be embedded in the app, but its files must never be committed to this public repo. The build downloads it (`./gradlew fetchFonts`).

@@ -31,7 +31,7 @@ These rules apply to any AI agent or human contributor. Read this file fully bef
 ## 4. Auto-update must keep working
 - The update checker (`:core:update`) reads the latest GitHub Release and its `update.json`.
 - Do not change the release asset names (`app-release.apk`, `update.json`) or the `update.json` format without updating both the workflow and the app in the same commit, plus tests.
-- The `packs` and `routing` releases must stay pre-releases (never "latest"); the tile builder's Valhalla version must match the engine in `valhalla-mobile` (a test checks it), and `packs.json` keeps its schema unless the app and `tools/packs` change together (SPEC.md §5.4).
+- The `packs`, `routing` and `places` releases must stay pre-releases (never "latest"); the tile builder's Valhalla version must match the engine in `valhalla-mobile` (a test checks it), and `packs.json` keeps its schema unless the app and `tools/packs` change together (SPEC.md §5.4).
 - Updates must never interrupt active navigation.
 
 ## 5. Testing ("test the app properly")

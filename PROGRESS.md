@@ -2,22 +2,25 @@
 
 Keep this file current at the end of every task (see AGENTS.md §2).
 
-**Current phase:** 3+ complete on branch `feat/remaining-features-and-fixes` (pushed to GitHub; awaiting owner phone/car/CI verification before merging to `main`)
-**Latest release:** v0.1.17 on `main` (this branch builds **26.60 MB** arm64 release APK and **64.44 MB** debug APK locally)
+**Current phase:** 4, the everyday map (SPEC.md §4 Phase 4), on `main`.
 
 ## In progress
-- Pushed `feat/remaining-features-and-fixes` to GitHub for CI validation (`.github/workflows/android.yml`) and owner review before merging to `main`.
+- Nothing.
 
 ## Next
-Short list for the owner: [REMAINING.md](REMAINING.md).
-
-1. Owner: check CI results on `feat/remaining-features-and-fixes`, merge to `main` when ready, run `.github/workflows/search-index.yml` on GitHub to publish the India `WPSI1` offline search index to the `search` pre-release, and check CI emulator tests.
-2. Owner: real-phone & Android Auto checks (India offline routing + search, live route switching, day/night switch with GPS `SunTimes`, speed limits/lanes/heat meter, live TomTom traffic + legend pill + dark casing contrast, mid-trip `+` Add stop + phone↔car sync, Qwen3-TTS voice packs, all 7 worlds, `geo:` links, Desktop Head Unit / car).
-3. Engineering follow-ups: `WPSI2` cross-bucket category search, global `AppUiState.message` snackbar/banner consumer, measured dynamic row heights + drag-edge auto-scroll in `PlannerOverlay`, stop-order optimization & route avoid options, and CI Macrobenchmark / baseline profile generation (cannot run locally — no AVD installed on Windows).
-4. Optional: blind-listen comparison between Kokoro and the new Qwen3-TTS packs (and retry/reword any of the 11 soft QA flags if heard).
-5. Optional: Oracle instance SSH restore for an online Valhalla mirror.
+[REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-22 — **The branch `feat/remaining-features-and-fixes` was reviewed and rebuilt on `main`.** Kept: stop reordering, lanes, speed limits, day/night, extra worlds, car additions. Replaced: map styles (dots and text only, no pictures), the text search index (first two letters, no categories), traffic (coloured lines only, no effect on times), voices (flat, repeated wording), and "x min faster" labels, which compared a new route with the *whole* trip instead of what was left of it.
+  - **Map:** 21 generated styles with badges for 82 kinds of place, landmarks first, 3D buildings, terrain, land use, metro, one-way arrows, shields. Every world has its own badge shape, arrow, corners and route line.
+  - **Places:** `tools/places` + `places.yml`: SQLite/FTS5 from Overture Maps and OpenStreetMap. On the real Delhi data (298,000 places) searches take 3–30 ms. The test on that data found and fixed: near junk hiding well-known places, "karims" not finding "Karim's", metro stations labelled wrongly, large places mapped as relations missing, and Hindi queries failing.
+  - **App:** place page, category search, results with pins, quick menu (world, voice, day/night, traffic, satellite, also mid-trip), route options, best stop order, driving camera, turn arrow on the road.
+  - **Traffic:** TomTom times on every route, jams, incidents, satellite (needs the owner's key; tested only against recorded answers, not the live service).
+  - **Voices:** seven characters re-recorded with ElevenLabs stock voices, 199 lines each, about 29,400 credits. Whisper confirms all but two lines, which are spoken correctly but have slang it spells differently (Outlaw "changin' trails", Arcade "green light").
+  - **Car:** clockwise roundabouts with exit numbers, places on the car map, traffic delay per route.
+  - **Offline maps, bug found by reading the engine's rules:** the map engine's downloader reads styles only over HTTPS, and tile addresses changed weekly, so downloads could hang or be orphaned. Now a hosted recipe and a fixed tile address.
+  - **CI:** the unit tests of the plain Kotlin modules (navigation, search, model) had never run in CI; now they do. The emulator has internet through a proxy, draws every world and drives the real app; screenshots are kept.
+@@RESULT@@
 - 2026-12-22 — **Full-repo audit & parity fixes** (`feat/remaining-features-and-fixes`, pushed to GitHub):
   - **Disjoint POI layers + layer-ID regression guard** (`tools/themegen/generate.py`, all 21 `style*.json`, `TrafficConfig.TAPPABLE_LAYERS`, `WaypointMap`, `ThemePacksTest`): made `poi-shop`/`poi-shop-dot` (`rank > 25` shop/service classes) and `poi-minor` (excludes those classes) strictly disjoint so shops never render duplicate overlapping labels; moved `TAPPABLE_LAYERS` into `TrafficConfig` and added a test asserting every ID exists in every generated style.
   - **Traffic contrast & legend** (`MapOverlays`, `BrowseOverlay`, `strings.xml`): added dark `wp-traffic-casing` (`routeCasing`, opacity `0.55`) beneath `wp-traffic-flow` (opacity `0.88`) so green free-flow lines stay legible on green worlds (Tactical Ops, Blockworld); added compact 4-swatch `TrafficLegendPill` (`Clear`, `Slow`, `Heavy`, `Jam`) colored from the active theme's `map.traffic` palette when Live traffic is ON with a key configured.
@@ -64,6 +67,10 @@ Short list for the owner: [REMAINING.md](REMAINING.md).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-22 — Voices: ElevenLabs `eleven_v4` stock voices on the owner's Starter plan replace the local models; metric only, to spend the credits on more careful takes. No cloning.
+- 2026-12-22 — Search data: Overture Maps + OpenStreetMap in SQLite with the bundled driver (`androidx.sqlite`), because Android's own SQLite does not promise FTS5. Replaces `WPSI1`. Hosted on the `places` pre-release.
+- 2026-12-22 — Traffic, incidents and satellite come from TomTom with the owner's own key, entered in the app. No key, no traffic; nothing is estimated or faked.
+- 2026-12-22 — No reviews, photos or busyness: no open source exists, and scraping Google is not an option.
 - 2026-12-21 — Voice generation pivoted from RVC (blocked by AGENTS.md §7 / SPEC.md §1) to Hugging Face `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (Apache-2.0, pre-cached locally, 7 distinct built-in speakers + natural-language `instruct` text, zero cloning). `1.7B-Base` download was throttled at ~1.4 MB/s and cancelled; `VoiceDesign` reference clips remain in `tools/voicegen/voices/reference/` for optional future `Base`/Chatterbox runs.
 - 2026-12-21 — `qwen3_custom` GPU batching tuned to `batch_size=8` with `torch.cuda.empty_cache()` after each batch to keep RTX 3070 8 GB VRAM around ~4.4 GB (at `batch_size=16`, VRAM hit 8003/8192 MiB and thrashed).
 - 2026-12-21 — Offline search uses pure-Kotlin `WPSI1` 2-char prefix byte-offset indexes (stock Android SQLite doesn't guarantee FTS5 on API 26+, zero native deps, low RAM).
