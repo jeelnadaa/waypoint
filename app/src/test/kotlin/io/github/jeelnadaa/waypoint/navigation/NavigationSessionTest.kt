@@ -178,4 +178,65 @@ class NavigationSessionTest {
         assertThat(calls).isEqualTo(1)
         assertThat(session.state.value!!.alternatives).containsExactly(rFaster)
     }
+
+    /** 2 km north; [detour] bends it east in the middle. */
+    private fun northRoute(seconds: Double, detour: Boolean = false, from: Int = 0) = Route(
+        listOf(RouteLeg((from..10).map { GeoPoint(it * 0.2 * km, if (detour && it in 6..9) 0.01 else 0.0) }, 2000.0 - from * 200, seconds,
+            listOf(Maneuver(1, "", listOf(if (detour) "Bypass" else "Main Rd"), 2000.0 - from * 200, seconds, 0), Maneuver(4, "", emptyList(), 0.0, 0.0, 10 - from)))),
+        2000.0 - from * 200, seconds, TravelMode.DRIVE,
+    )
+    private val oneStop = listOf(RouteStop(GeoPoint(0.0, 0.0)), RouteStop(GeoPoint(2 * km, 0.0), "Dest"))
+
+    @Test fun alternativesAreComparedWithWhatIsLeftOfTheTrip() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        // Half way there after two minutes; the other way takes 280 s from here, staying takes 300 s.
+        val session = NavigationSession(this, router = { _, _, _ -> listOf(northRoute(300.0, from = 5), northRoute(280.0, detour = true, from = 5)) }, say = {}, clock = { now })
+        session.start(northRoute(600.0), oneStop, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(fix(0.98 * km, 0.0, now))
+        now = NavigationSession.ALT_REFRESH_EVERY_MS + 1
+        session.onFix(fix(km, 0.0, now))
+        val s = session.state.value!!
+        assertThat(s.alternatives).hasSize(1)
+        // Not "5 minutes faster", which comparing with the whole 600 s would claim.
+        assertThat(s.alternativeDeltas.single()).isWithin(8.0).of(-20.0)
+    }
+
+    @Test fun anAlternativeLeavesOnceItsForkIsPassed() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {}, clock = { now })
+        session.start(northRoute(600.0), oneStop, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC), alternatives = listOf(northRoute(500.0, detour = true)))
+        session.onFix(fix(0.5 * km, 0.0, now))
+        assertThat(session.state.value!!.alternatives).hasSize(1)
+        now += 1000
+        session.onFix(fix(1.4 * km, 0.0, now))
+        assertThat(session.state.value!!.alternatives).isEmpty()
+        assertThat(session.state.value!!.alternativeDeltas).isEmpty()
+    }
+
+    @Test fun aNewVoiceSpeaksTheVeryNextLine() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val said = mutableListOf<Utterance>()
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = { said += it }, clock = { now })
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(fix(0.0, 0.0, now))
+        assertThat(said.last().text).isEqualTo("Ride out.")
+        session.setDirector(VoiceDirector(null, Lexicon(mapOf("stop" to JsonPrimitive("Checkpoint"))), Units.METRIC), Units.METRIC)
+        var lat = 0.0
+        while (lat <= 1.05 * km) { now += 1000; lat += 14 / 111_195.0; session.onFix(fix(lat, 0.0, now)) }
+        assertThat(said.map { it.text }).contains("Checkpoint 1 reached.")
+    }
+
+    @Test fun liveTrafficUpdatesTheRunningRoute() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val live = io.github.jeelnadaa.waypoint.core.model.RouteTraffic(1200.0, 600.0, listOf(io.github.jeelnadaa.waypoint.core.model.TrafficJam(7, 9, io.github.jeelnadaa.waypoint.core.model.JamLevel.STOPPED, 600.0)))
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {}, clock = { now }, trafficLookup = { live })
+        session.start(northRoute(600.0), oneStop, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(fix(0.98 * km, 0.0, now))
+        now = NavigationSession.ALT_REFRESH_EVERY_MS + 1
+        session.onFix(fix(km, 0.0, now))
+        val s = session.state.value!!
+        assertThat(s.route.traffic).isEqualTo(live)
+        // 300 s of free road left plus the ten minute jam ahead.
+        assertThat(s.guidance!!.secondsRemaining).isWithin(30.0).of(900.0)
+    }
 }

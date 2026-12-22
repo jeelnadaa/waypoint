@@ -23,13 +23,25 @@ data class MapRoute(
     val faster: Boolean = false,
     /** True for legs after the next stop on a multi-stop active trip (drawn softer/dashed). */
     val futureLeg: Boolean = false,
+    /** Slow stretches, drawn over the line in the traffic colours. */
+    val jams: List<JamLine> = emptyList(),
 )
+
+/** A place the app adds to the map: from the downloaded database, or a search result. [icon] is a sprite name. */
+data class MapPlace(val id: String, val name: String, val icon: String, val point: GeoPoint, val rank: Int = 0)
 
 /** A rendered shop, POI, landmark, park, peak, or building housenumber tapped directly on the map. */
 data class TappedFeature(
     val name: String,
     val category: String,
     val point: GeoPoint,
+    /** OpenStreetMap object (id * 10 + type) for the base map's own places, else 0. */
+    val osm: Long = 0,
+    val icon: String = "",
+    /** [MapPlace.id] when it is one of the app's own places. */
+    val placeId: String? = null,
+    /** An accident, closure or roadworks sign; [name] says what happened. */
+    val incident: Boolean = false,
 )
 
 /** Theme-matched traffic flow colors drawn over the road network. */
@@ -78,4 +90,8 @@ data class MapOverlayColors(
         heavy = 0xFFFF6B2B.toInt(),
         severe = 0xFFFF3B4E.toInt(),
     ),
+    /** Shape of the player arrow and of pins, and whether the route glows (theme.json map.arrow, poiShape, routeGlow). */
+    val arrow: String = "dart",
+    val poiShape: String = "circle",
+    val routeGlow: Boolean = false,
 )

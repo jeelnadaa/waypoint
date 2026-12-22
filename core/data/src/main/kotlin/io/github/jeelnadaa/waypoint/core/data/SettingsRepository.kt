@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.RouteOptions
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
 import kotlinx.coroutines.flow.Flow
@@ -32,9 +33,13 @@ data class Settings(
     /** Map style day/night variant. */
     val mapAppearance: MapAppearance = MapAppearance.AUTO,
     /** Theme-matched live traffic flow overlay (requires a TomTom API key). */
-    val trafficEnabled: Boolean = false,
+    val trafficEnabled: Boolean = true,
     /** Optional user-supplied TomTom API key stored locally (never committed). */
     val trafficApiKey: String = "",
+    /** Tolls, highways and ferries the driver wants to avoid. */
+    val routeOptions: RouteOptions = RouteOptions(),
+    /** Photo map instead of the world's drawing (needs the TomTom key). */
+    val satellite: Boolean = false,
 ) {
     companion object {
         const val PHONE_VOICE = "phone"
@@ -57,8 +62,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             voiceId = p[VOICE_ID],
             fogOnMap = p[FOG_ON_MAP] ?: false,
             mapAppearance = p[MAP_APPEARANCE]?.let { runCatching { MapAppearance.valueOf(it) }.getOrNull() } ?: MapAppearance.AUTO,
-            trafficEnabled = p[TRAFFIC_ENABLED] ?: false,
+            trafficEnabled = p[TRAFFIC_ENABLED] ?: true,
             trafficApiKey = p[TRAFFIC_API_KEY].orEmpty(),
+            routeOptions = RouteOptions(p[AVOID_TOLLS] ?: false, p[AVOID_HIGHWAYS] ?: false, p[AVOID_FERRIES] ?: false),
+            satellite = p[SATELLITE] ?: false,
         )
     }
 
@@ -72,6 +79,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setMapAppearance(appearance: MapAppearance) = store.edit { it[MAP_APPEARANCE] = appearance.name }
     suspend fun setTrafficEnabled(on: Boolean) = store.edit { it[TRAFFIC_ENABLED] = on }
     suspend fun setTrafficApiKey(key: String) = store.edit { it[TRAFFIC_API_KEY] = key.trim() }
+    suspend fun setRouteOptions(o: RouteOptions) = store.edit {
+        it[AVOID_TOLLS] = o.avoidTolls
+        it[AVOID_HIGHWAYS] = o.avoidHighways
+        it[AVOID_FERRIES] = o.avoidFerries
+    }
+    suspend fun setSatellite(on: Boolean) = store.edit { it[SATELLITE] = on }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
         it[LAST_LON] = c.center.lon
@@ -89,6 +102,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val MAP_APPEARANCE = stringPreferencesKey("map_appearance")
         val TRAFFIC_ENABLED = booleanPreferencesKey("traffic_enabled")
         val TRAFFIC_API_KEY = stringPreferencesKey("traffic_api_key")
+        val AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")
+        val AVOID_HIGHWAYS = booleanPreferencesKey("avoid_highways")
+        val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
+        val SATELLITE = booleanPreferencesKey("satellite")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")
         val LAST_ZOOM = doublePreferencesKey("last_zoom")

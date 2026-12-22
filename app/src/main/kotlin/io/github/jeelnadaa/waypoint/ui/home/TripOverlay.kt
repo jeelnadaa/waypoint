@@ -1,5 +1,11 @@
 package io.github.jeelnadaa.waypoint.ui.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -35,7 +41,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -57,7 +62,10 @@ import io.github.jeelnadaa.waypoint.core.location.PlayerState
 import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.LaneDirection
 import io.github.jeelnadaa.waypoint.core.model.LaneInfo
+import io.github.jeelnadaa.waypoint.core.map.RouteLines
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.delayAhead
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
@@ -81,7 +89,7 @@ fun TripOverlay(state: AppUiState, player: PlayerState?, mode: MapMode.Trip, vm:
     when {
         state.nav?.guidance?.arrived == true -> ArrivalOverlay(state, mode, units, vm)
         mode.hud -> HudOverlay(state, player, units, vm)
-        else -> StandardTrip(state, mode, units, vm)
+        else -> StandardTrip(state, player, mode, units, vm)
     }
 }
 
@@ -152,7 +160,7 @@ private fun MissionChecklist(stops: List<io.github.jeelnadaa.waypoint.ui.PlanSto
 }
 
 @Composable
-private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm: MainViewModel) {
+private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.Trip, units: Units, vm: MainViewModel) {
     val t = Wp.tokens
     val nav = state.nav
     val g = nav?.guidance
@@ -161,21 +169,17 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
             when {
                 nav?.rerouting == true -> Banner(WpIcons.Route, Wp.lex("rerouting", 1), null, accent = true)
                 g?.arrived == true -> Banner(WpIcons.Flag, Wp.lex("arrived", 1), nav.remainingStops.lastOrNull()?.name, accent = true)
-                g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then, g.lanes) }
+                g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then, vm.drivesOnLeft, g.lanes) }
             }
-            // Google-Maps-style live faster-route switcher (tapping any alternative line on the map also switches).
-            val fasterAlt = nav?.let { n ->
-                n.alternatives.withIndex().firstOrNull { RouteAlternatives.isFaster(it.value, n.route) }
-            }
-            if (fasterAlt != null && nav.rerouting.not()) {
-                val delta = RouteAlternatives.deltaLabel(fasterAlt.value, nav.route)
-                val via = fasterAlt.value.viaStreets.firstOrNull()?.let { stringResource(R.string.route_via, it) }
+            // A clearly quicker way gets a banner; every other way is listed below and on the map.
+            val better = nav?.alternativeDeltas?.withIndex()?.minByOrNull { it.value }?.takeIf { it.value <= RouteLines.WORTH_SWITCHING_S }
+            if (better != null && !nav.rerouting) {
                 WpBanner(
                     icon = WpIcons.Route,
-                    title = stringResource(R.string.route_switch_banner, delta),
-                    subtitle = via,
+                    title = stringResource(R.string.route_switch_banner, RouteAlternatives.deltaLabel(better.value)),
+                    subtitle = nav.alternatives.getOrNull(better.index)?.viaStreets?.firstOrNull()?.let { stringResource(R.string.route_via, it) },
                     action = stringResource(R.string.route_switch_action),
-                    onAction = { vm.selectRoute(fasterAlt.index + 1) },
+                    onAction = { vm.selectRoute(better.index + 1) },
                 )
             }
             nav?.rerouteError?.let { Text(stringResource(R.string.reroute_failed, it), style = WpType.small, color = t.accent) }
@@ -184,6 +188,7 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
         }
         Column(Modifier.align(Alignment.CenterStart).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             g?.speedLimitKmh?.let { limit -> SpeedLimitSign(limit, units, g.isSpeeding) }
+            SpeedTile(player?.fix?.speedMps ?: 0.0, units, g?.isSpeeding == true)
             val heat = nav?.heatLevel ?: 0
             if (heat > 0) HeatMeterBar(heat)
         }
@@ -196,6 +201,7 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
                 )
             }
             WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Volume, stringResource(if (state.muted) R.string.unmute_voice else R.string.mute_voice), vm::toggleMute)
+            WpIconButton(WpIcons.Layers, stringResource(R.string.map_and_voice), { vm.showQuick(true) })
             WpIconButton(WpIcons.Compass, stringResource(R.string.driving_hud), vm::toggleHud)
             if (state.follow != io.github.jeelnadaa.waypoint.core.map.FollowMode.HEADING_UP) {
                 // Shown only after the map was moved by hand.
@@ -209,7 +215,7 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
                 val overallMeters = g?.distanceRemaining ?: nav?.route?.distanceMeters ?: 0.0
                 val nextSeconds = if (hasNextStop) g?.nextStopSecondsRemaining ?: nav?.route?.legs?.firstOrNull()?.durationSeconds ?: overallSeconds else overallSeconds
                 val nextMeters = if (hasNextStop) g?.nextStopDistanceRemaining ?: nav?.route?.legs?.firstOrNull()?.distanceMeters ?: overallMeters else overallMeters
-                val nowMs = System.currentTimeMillis()
+                val nowMs = rememberNow()
                 val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -241,23 +247,39 @@ private fun StandardTrip(state: AppUiState, mode: MapMode.Trip, units: Units, vm
                     }
                     WpIconButton(WpIcons.Close, stringResource(R.string.end_trip), vm::endTrip, size = 56.dp)
                 }
+                val jam = nav?.route?.delayAhead(g?.progress?.segmentIndex ?: 0) ?: 0.0
+                if (jam >= 60) Text(stringResource(R.string.traffic_ahead, Format.duration(jam)), style = WpType.label, color = trafficColor(slow = true))
                 val total = nav?.route?.distanceMeters ?: 0.0
                 val done = if (g != null && total > 0) (1 - g.distanceRemaining / total).toFloat().coerceIn(0f, 1f) else 0f
                 Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(6.dp).clip(wpShape(3.dp)).background(t.line)) {
                     Box(Modifier.fillMaxWidth(done).height(6.dp).background(t.accent))
                 }
-                val altCount = nav?.alternatives?.size ?: 0
-                if (altCount > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.route_live_alt, altCount, altCount),
-                        style = WpType.small,
-                        color = t.onSurfaceDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                nav?.alternatives?.forEachIndexed { i, alt ->
+                    val delta = nav.alternativeDeltas.getOrElse(i) { 0.0 }
+                    OtherWay(alt, delta, timeFmt.format(Date(nowMs + ((overallSeconds + delta) * 1000).toLong()))) { vm.selectRoute(i + 1) }
                 }
             }
         }
+    }
+}
+
+/** Another way from here, with its live arrival time. One tap takes it. */
+@Composable
+private fun OtherWay(route: Route, delta: Double, arrive: String, onClick: () -> Unit) {
+    val t = Wp.tokens
+    val label = stringResource(R.string.take_route)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(wpShape(t.radiusSmall)).background(t.surface2)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick).heightIn(min = 46.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(WpIcons.Route, null, tint = t.onSurfaceDim, modifier = Modifier.size(18.dp))
+        Text(
+            route.viaStreets.firstOrNull()?.let { stringResource(R.string.route_via, it) } ?: stringResource(R.string.route_alternative),
+            style = WpType.label, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        Text(arrive, style = WpType.small, color = t.onSurfaceDim, maxLines = 1)
+        Text(RouteAlternatives.deltaLabel(delta), style = WpType.label, color = if (delta <= -30) t.accent else t.onSurface, maxLines = 1)
     }
 }
 
@@ -280,7 +302,7 @@ private fun HudOverlay(state: AppUiState, player: PlayerState?, units: Units, vm
         Column(Modifier.statusBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             g?.next?.let { next ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TurnTile(next.maneuver.type, 88)
+                    TurnTile(next.maneuver, 88, vm.drivesOnLeft)
                     Column {
                         Text(Format.distance(next.distanceMeters, units), style = WpType.display(54.sp, bold = true), color = t.onSurface)
                         Text(next.maneuver.streetNames.firstOrNull() ?: next.maneuver.instruction, style = WpType.street, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -305,7 +327,7 @@ private fun HudOverlay(state: AppUiState, player: PlayerState?, units: Units, vm
                 val kmh = ((player?.fix?.speedMps ?: 0.0) * if (units == Units.METRIC) 3.6 else 2.23694).roundToInt()
                 Stat(kmh.toString(), if (units == Units.METRIC) "km/h" else "mph", Modifier.weight(1f))
                 val seconds = g?.secondsRemaining ?: 0.0
-                Stat(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (seconds * 1000).toLong())), Format.duration(seconds), Modifier.weight(1f), accent = true)
+                Stat(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(rememberNow() + (seconds * 1000).toLong())), Format.duration(seconds), Modifier.weight(1f), accent = true)
                 Stat(Format.distance(g?.distanceRemaining ?: 0.0, units), Wp.lex("destination", 1), Modifier.weight(1f))
             }
             WpSecondaryButton(stringResource(R.string.full_map), vm::toggleHud, modifier = Modifier.fillMaxWidth())
@@ -319,6 +341,7 @@ private fun ManeuverCard(
     distance: Double,
     units: Units,
     then: Maneuver?,
+    leftHand: Boolean,
     lanes: List<LaneInfo> = emptyList(),
 ) {
     val t = Wp.tokens
@@ -328,7 +351,7 @@ private fun ManeuverCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            TurnTile(m.type, 72)
+            TurnTile(m, 72, leftHand)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(Format.distance(distance, units), style = WpType.display(44.sp, bold = true), color = t.onSurface)
                 Text(m.streetNames.firstOrNull() ?: m.instruction, style = WpType.street, color = t.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -340,7 +363,7 @@ private fun ManeuverCard(
         if (then != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.then), style = WpType.label, color = t.onSurfaceDim)
-                Icon(turnIcon(then.type), null, tint = t.onSurface, modifier = Modifier.size(18.dp))
+                Icon(turnIcon(then.type, leftHand), null, tint = t.onSurface, modifier = Modifier.size(18.dp))
                 Text(then.streetNames.firstOrNull() ?: then.instruction, style = WpType.label, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -396,6 +419,23 @@ private fun SpeedLimitSign(limitKmh: Double, units: Units, speeding: Boolean) {
     }
 }
 
+/** Your speed, always in view; it turns red above the limit. */
+@Composable
+private fun SpeedTile(mps: Double, units: Units, speeding: Boolean) {
+    val t = Wp.tokens
+    val value = (mps * if (units == Units.METRIC) 3.6 else 2.23694).roundToInt()
+    val unit = if (units == Units.METRIC) "km/h" else "mph"
+    val cd = stringResource(R.string.speed_cd, value, unit)
+    Column(
+        Modifier.size(56.dp).clip(wpShape(t.radiusSmall)).background(if (speeding) Color(0xFFD93025) else t.surface)
+            .border(BorderStroke(t.borderWidth, t.border), wpShape(t.radiusSmall)).clearAndSetSemantics { contentDescription = cd },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(value.toString(), style = WpType.display(22.sp, bold = true), color = if (speeding) Color.White else t.onSurface, maxLines = 1)
+        Text(unit, style = WpType.small.copy(fontSize = 11.sp), color = if (speeding) Color.White else t.onSurfaceDim, maxLines = 1)
+    }
+}
+
 @Composable
 private fun HeatMeterBar(level: Int) {
     val t = Wp.tokens
@@ -414,16 +454,35 @@ private fun HeatMeterBar(level: Int) {
 }
 
 @Composable
-private fun TurnTile(type: Int, sizeDp: Int) {
+private fun TurnTile(m: Maneuver, sizeDp: Int, leftHand: Boolean) {
     val t = Wp.tokens
     Box(Modifier.size(sizeDp.dp).clip(wpShape(t.radiusSmall)).background(t.accent), contentAlignment = Alignment.Center) {
-        Icon(turnIcon(type), null, tint = t.onAccent, modifier = Modifier.size((sizeDp * 0.58f).dp))
+        val iconDp = sizeDp * 0.62f
+        Icon(turnIcon(m.type, leftHand), null, tint = t.onAccent, modifier = Modifier.size(iconDp.dp))
+        val exit = m.roundaboutExit
+        if (exit != null && m.type == 26) {
+            // Sits inside the circle of the icon, whose centre is a little above the middle.
+            Text(exit.toString(), style = WpType.label.copy(fontSize = (sizeDp * 0.19f).sp), color = t.onAccent, modifier = Modifier.offset(y = -(iconDp * 2 / 24).dp))
+        }
     }
 }
 
-private fun turnIcon(type: Int) = when (TripMath.direction(type)) {
-    -1 -> WpIcons.TurnLeft
-    1 -> WpIcons.TurnRight
+/** The arrow for a Valhalla maneuver type. */
+internal fun turnIcon(type: Int, leftHand: Boolean): ImageVector = when (type) {
+    4, 5, 6 -> WpIcons.Flag
+    9 -> WpIcons.SlightRight
+    10 -> WpIcons.TurnRight
+    11 -> WpIcons.SharpRight
+    12 -> WpIcons.UTurnRight
+    13 -> WpIcons.UTurnLeft
+    14 -> WpIcons.SharpLeft
+    15 -> WpIcons.TurnLeft
+    16 -> WpIcons.SlightLeft
+    18, 20, 23 -> WpIcons.KeepRight
+    19, 21, 24 -> WpIcons.KeepLeft
+    25, 37, 38 -> WpIcons.Merge
+    26, 27 -> if (leftHand) WpIcons.RoundaboutLeftHand else WpIcons.Roundabout
+    28, 29 -> WpIcons.Ferry
     else -> WpIcons.Straight
 }
 

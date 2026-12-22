@@ -21,7 +21,7 @@ import io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry
 import io.github.jeelnadaa.waypoint.core.search.SearchAreaError
 import io.github.jeelnadaa.waypoint.core.search.SearchAreasState
 
-/** "Offline search": downloadable region place indexes (`WPSI1`) for searching without internet. */
+/** "Places": downloadable databases of every place in a region, for the map and for search. */
 fun LazyListScope.searchAreasSection(
     state: SearchAreasState,
     onInstall: (SearchAreaEntry) -> Unit,
@@ -44,7 +44,7 @@ fun LazyListScope.searchAreasSection(
     }
     items(state.entries, key = { "search-" + it.area.id }) { e ->
         val context = LocalContext.current
-        val size = Formatter.formatShortFileSize(context, if (e.installed) e.area.indexSize else e.area.downloadSize)
+        val size = Formatter.formatShortFileSize(context, if (e.installed) e.area.size else e.area.downloadSize)
         val subtitle = when {
             e.progress != null -> stringResource(R.string.downloading, (e.progress!! * 100).toInt())
             e.error != null -> stringResource(searchErrorText(e.error!!))

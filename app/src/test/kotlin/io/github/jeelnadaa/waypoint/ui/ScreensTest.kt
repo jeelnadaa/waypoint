@@ -3,6 +3,7 @@ package io.github.jeelnadaa.waypoint.ui
 import androidx.compose.foundation.background
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -116,8 +117,9 @@ class ScreensTest {
         vm.savePlace(Place("p2", "Iron Works", GeoPoint(37.01, -122.0)), "Gym", SavedPlaceKind.CUSTOM)
         waitFor { vm.state.value.saved.isNotEmpty() }
         show(vm) { SearchScreen(it, null, vm, SearchTarget.DESTINATION) }
-        compose.onNodeWithText("HIDEOUTS").assertIsDisplayed() // section header, upper case
-        compose.onNodeWithText("Gym").assertIsDisplayed()
+        compose.onNodeWithText("HIDEOUTS").assertExists() // section header, upper case
+        compose.onNodeWithText("Hospitals").assertIsDisplayed()
+        compose.onNodeWithText("Gym").assertExists()
         compose.onNodeWithText("Scout the land", useUnmergedTree = true).assertExists() // themed search hint
         compose.onRoot().captureRoboImage("src/test/screenshots/search_frontier.png")
     }
@@ -308,7 +310,7 @@ class ScreensTest {
             ),
         )
         val fasterAlt = io.github.jeelnadaa.waypoint.core.model.Route(
-            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, GeoPoint(37.01, -122.01), c), 2900.0, 420.0, listOf(m(1, 0, "Expressway"), m(4, 2, "")))),
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, GeoPoint(37.0 + 1.7 * km, -122.0), GeoPoint(37.0 + 1.7 * km, -122.0 - km), c), 2900.0, 420.0, listOf(m(1, 0, "Expressway"), m(4, 2, "")))),
             2900.0, 420.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
         )
         val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
@@ -323,6 +325,7 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Speed limit 60").assertIsDisplayed()
         compose.onNodeWithContentDescription("Lane guidance").assertIsDisplayed()
         compose.onNodeWithText("Faster route · 3 min faster").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Your speed: 0 km/h").assertExists()
         compose.onRoot().captureRoboImage("src/test/screenshots/trip_lanes_speed_tactical.png")
         compose.onNodeWithText("Switch").performClick()
         waitFor { vm.state.value.nav?.route?.durationSeconds == 420.0 }
@@ -333,8 +336,8 @@ class ScreensTest {
         val vm = viewModel("tactical")
         val sa = io.github.jeelnadaa.waypoint.core.search.SearchArea(
             id = "india", name = "India", bbox = listOf(68.0, 6.5, 97.5, 35.7), version = 20261221,
-            file = "search-india-20261221.wpsi.gz", downloadSize = 9_500_000, downloadSha256 = "00",
-            indexSize = 28_000_000, indexSha256 = "00",
+            format = io.github.jeelnadaa.waypoint.core.search.PlacesDb.FORMAT, count = 4_100_000, size = 600_000_000, sha256 = "00",
+            parts = listOf(io.github.jeelnadaa.waypoint.core.search.SearchPart("places-india-20261221.db.gz", 290_000_000, "00")),
         )
         val state = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(
             entries = listOf(io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry(sa, installedVersion = null)),
@@ -347,7 +350,8 @@ class ScreensTest {
                 searchAreasSection(state, { installed = it.area.id }, {}, {})
             }
         }
-        compose.onNodeWithText("OFFLINE SEARCH").assertIsDisplayed()
+        compose.onNodeWithText("PLACES").assertIsDisplayed()
+        compose.onNodeWithText("Download · 290 MB").assertIsDisplayed()
         compose.onNodeWithText("India").performClick()
         assertThat(installed).isEqualTo("india")
         compose.onRoot().captureRoboImage("src/test/screenshots/offline_search_tactical.png")
@@ -492,13 +496,113 @@ class ScreensTest {
         vm.endTrip()
     }
 
-    @Test fun browseOverlayShowsTrafficToggleAndKeyBanner() {
+    @Test fun theQuickSheetSwitchesWorldAndVoiceInTheMiddleOfATrip() {
         val vm = viewModel("tactical")
+        val trip = startTrip(vm)
+        show(vm) { s ->
+            io.github.jeelnadaa.waypoint.ui.home.TripOverlay(s, null, trip, vm)
+            if (s.quickOpen) io.github.jeelnadaa.waypoint.ui.home.QuickSheet(s, vm)
+        }
+        compose.onNodeWithContentDescription("World, voice and map").performClick()
+        waitFor { vm.state.value.quickOpen }
+        compose.onNodeWithText("Live traffic").assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/quick_trip_tactical.png")
+        compose.onNodeWithText("Frontier").performClick()
+        waitFor { vm.state.value.theme?.id == "frontier" }
+        assertThat(vm.state.value.nav).isNotNull() // guidance goes on
+        assertThat(vm.state.value.screen).isEqualTo(Screen.Map)
+        assertThat(vm.back()).isTrue() // closes the sheet, not the trip
+        assertThat(vm.state.value.quickOpen).isFalse()
+        assertThat(vm.state.value.nav).isNotNull()
+        compose.onNodeWithText("BOUNTY · Saloon").assertIsDisplayed() // Frontier's words at once
+        vm.endTrip()
+    }
+
+    @Test fun trafficWithoutAKeySaysWhereToGetOne() {
+        val vm = viewModel("tactical")
+        vm.setTrafficEnabled(true)
+        assertThat(vm.state.value.message).isEqualTo("Needs a free TomTom key. Add it in Settings.")
+        vm.dismissMessage()
         show(vm) { io.github.jeelnadaa.waypoint.ui.home.BrowseOverlay(it, null, vm, {}) }
-        compose.onNodeWithContentDescription("Show live traffic").performClick()
-        waitFor { vm.state.value.settings?.trafficEnabled == true }
-        compose.onNodeWithText("Live traffic needs a free TomTom API key in Settings.").assertIsDisplayed()
-        compose.onRoot().captureRoboImage("src/test/screenshots/browse_traffic_tactical.png")
+        compose.onRoot().captureRoboImage("src/test/screenshots/browse_tactical.png")
+    }
+
+    private val hoursPlace = Place(
+        "osm:1", "Karim's", GeoPoint(28.6494, 77.2336), "Gali Kababian, Jama Masjid, Delhi", category = "Restaurant", icon = "restaurant", phone = "+91 11 2326 4981",
+    )
+    private val hoursDetails = io.github.jeelnadaa.waypoint.core.search.PlaceDetails(
+        website = "https://www.karimhoteldelhi.com/", hours = io.github.jeelnadaa.waypoint.core.search.OpeningHours.parse("24/7"),
+        cuisine = "Mughlai, Indian", takeaway = true, wheelchair = true,
+    )
+
+    @Test fun placePageShowsHoursPhoneWebsiteAndDirections() {
+        val vm = viewModel("street")
+        show(vm) { s -> io.github.jeelnadaa.waypoint.ui.home.PlaceSheet(s.copy(details = hoursDetails), null, MapMode.PlaceSelected(hoursPlace), vm) }
+        compose.onNodeWithText("Karim's").assertIsDisplayed()
+        compose.onNodeWithText("Open 24 hours").assertIsDisplayed()
+        compose.onNodeWithText("Call").assertIsDisplayed()
+        compose.onNodeWithText("Gali Kababian, Jama Masjid, Delhi").assertIsDisplayed()
+        compose.onNodeWithText("karimhoteldelhi.com").assertExists()
+        compose.onNodeWithText("Takeaway · Wheelchair access").assertExists()
+        compose.onRoot().captureRoboImage("src/test/screenshots/place_street.png")
+    }
+
+    @Test fun placePageLooksDifferentInEveryWorld() {
+        val ctx = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        val vm = viewModel("tactical")
+        val all = kotlinx.coroutines.runBlocking {
+            io.github.jeelnadaa.waypoint.core.themes.ThemeRepository(ctx.assets, 999, java.io.File("../packs/themes")).all()
+        }
+        var tokens by androidx.compose.runtime.mutableStateOf(vm.state.value.tokens)
+        compose.setContent {
+            val s by vm.state.collectAsState()
+            WaypointTheme(tokens) { io.github.jeelnadaa.waypoint.ui.home.PlaceSheet(s.copy(details = hoursDetails), null, MapMode.PlaceSelected(hoursPlace), vm) }
+        }
+        all.forEach { pack ->
+            tokens = pack.toTokens(ctx.assets)
+            compose.waitForIdle()
+            compose.onNodeWithText("Karim's").assertIsDisplayed()
+            compose.onRoot().captureRoboImage("src/test/screenshots/place_${pack.id}.png")
+        }
+        assertThat(all.map { it.manifest.ui.corners }.toSet()).containsExactly("cut", "round", "notch", "pixel")
+    }
+
+    @Test fun aCategoryShowsItsPlacesAndPickingOneCanGoBackToTheList() {
+        val vm = viewModel("tactical")
+        val near = GeoPoint(28.63, 77.22)
+        val places = listOf(
+            Place("a", "Indian Oil", GeoPoint(28.632, 77.221), "Janpath", "Fuel", "fuel"),
+            Place("b", "Bharat Petroleum", GeoPoint(28.64, 77.23), "Barakhamba Road", "Fuel", "fuel"),
+        )
+        vm.showResults("petrol", places)
+        val mode = vm.state.value.mapMode as MapMode.Results
+        assertThat(mode.places).hasSize(2)
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.ResultsOverlay(it, null, mode.copy(category = io.github.jeelnadaa.waypoint.core.search.PlaceCategory.FUEL, near = near), vm) }
+        compose.onNodeWithText("Fuel · Janpath").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/results_tactical.png")
+        compose.onNodeWithText("Bharat Petroleum").performClick()
+        assertThat((vm.state.value.mapMode as MapMode.PlaceSelected).place.id).isEqualTo("b")
+        vm.back()
+        assertThat((vm.state.value.mapMode as MapMode.Results).places).hasSize(2)
+    }
+
+    @Test fun plannerShowsLiveTrafficAndRouteOptions() {
+        val vm = viewModel("street")
+        val a = GeoPoint(28.6, 77.2); val c = GeoPoint(28.62, 77.22)
+        fun route(street: String, seconds: Double, delay: Double) = io.github.jeelnadaa.waypoint.core.model.Route(
+            listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(a, c), 6200.0, seconds, listOf(io.github.jeelnadaa.waypoint.core.model.Maneuver(1, "", listOf(street), 6200.0, seconds, 0)))),
+            6200.0, seconds, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+            traffic = io.github.jeelnadaa.waypoint.core.model.RouteTraffic(seconds, delay),
+        )
+        val mode = MapMode.Planning(listOf(PlanStop(null), PlanStop(Place("d", "India Gate", c))), io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE,
+            routes = listOf(route("Janpath", 900.0, 0.0), route("Ring Road", 1500.0, 540.0)))
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, mode, vm) }
+        compose.onNodeWithText("No traffic delays").assertIsDisplayed()
+        compose.onNodeWithText("9 min slower because of traffic").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Route options").performClick()
+        compose.onNodeWithText("Avoid tolls").performClick()
+        waitFor { vm.state.value.settings?.routeOptions?.avoidTolls == true }
+        compose.onRoot().captureRoboImage("src/test/screenshots/planner_traffic_street.png")
     }
 
     @Test fun launcherLogoRendersCleanly() {

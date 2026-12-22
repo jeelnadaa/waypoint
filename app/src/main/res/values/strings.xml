@@ -10,11 +10,9 @@
 
     <!-- Home -->
     <string name="see_all">See all</string>
-    <string name="change_world">Change world</string>
     <string name="center_on_me">Centre on my position</string>
     <string name="heading_up">Map follows your direction</string>
     <string name="tab_map">Map</string>
-    <string name="tab_settings">Settings</string>
     <string name="location_off_title">Location is off</string>
     <string name="location_off_body">Allow location to see where you are.</string>
     <string name="allow">Allow</string>
@@ -28,7 +26,7 @@
     <string name="recent">Recent</string>
     <string name="search_offline_hint">Offline: showing your saved and recent places only.</string>
     <string name="no_results">No places found</string>
-    <string name="search_attribution">Search by Photon · Data © OpenStreetMap contributors</string>
+    <string name="search_attribution">Places © OpenStreetMap contributors, Overture Maps Foundation · Online search by Photon</string>
 
     <!-- Place -->
     <string name="set_destination">Set %1$s</string>
@@ -100,7 +98,6 @@
     <string name="fog_on_map">Fog of war on the map</string>
     <string name="fog_on_map_sub">Dim unexplored ground; your trails glow</string>
     <string name="section_game">Game layer</string>
-    <string name="legend_you">You</string>
     <string name="legend_explored">Explored</string>
     <string name="legend_unexplored">Unexplored</string>
     <string name="legend">Legend</string>
@@ -134,7 +131,7 @@
     <string name="install">Install</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="credits">Credits</string>
-    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Routing by Valhalla (FOSSGIS) · Search by Photon · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
+    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Places by Overture Maps Foundation (Meta, Microsoft, Foursquare and others) · Terrain by Mapzen · Traffic and satellite photos by TomTom · Routing by Valhalla (FOSSGIS) · Search by Photon, place details by Nominatim · Map icons by Maki and Temaki (CC0) · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
 
     <!-- Offline maps -->
     <string name="download_visible_area">Download the area on screen</string>
@@ -166,8 +163,8 @@
     <string name="routing_no_space">Not enough free space on the phone.</string>
 
     <!-- Offline search -->
-    <string name="offline_search">Offline search</string>
-    <string name="offline_search_sub">Download a region\'s place index to search cities, suburbs, stations and landmarks without internet.</string>
+    <string name="offline_search">Places</string>
+    <string name="offline_search_sub">Every shop, street and landmark of a region, on your map and in search, also without internet.</string>
     <string name="search_offline_index_hint">Offline: showing your saved places and downloaded index.</string>
 
     <!-- Map appearance (day/night) -->
@@ -191,12 +188,10 @@
 
     <!-- Live traffic -->
     <string name="traffic_layer">Live traffic</string>
-    <string name="traffic_layer_sub">Theme-colored congestion overlay (TomTom v4 vector flow)</string>
-    <string name="traffic_show">Show live traffic</string>
-    <string name="traffic_hide">Hide live traffic</string>
-    <string name="traffic_key_title">Traffic API key</string>
-    <string name="traffic_key_hint">Paste your free TomTom developer key to show real-time congestion in your theme\'s colors. Stored only on this phone.</string>
-    <string name="traffic_key_needed">Live traffic needs a free TomTom API key in Settings.</string>
+    <string name="traffic_layer_sub">Road speeds, accidents, closures and live arrival times</string>
+    <string name="traffic_key_title">Traffic and satellite key</string>
+    <string name="traffic_key_hint">Live traffic and satellite photos come from TomTom. Create a free key at developer.tomtom.com and paste it here. It is stored only on this phone.</string>
+    <string name="traffic_key_needed">Needs a free TomTom key. Add it in Settings.</string>
     <string name="traffic_key_set">Configured on device</string>
     <string name="traffic_key_none">Not set (tap to add key)</string>
     <string name="traffic_key_placeholder">TomTom API key</string>
@@ -207,9 +202,55 @@
     <string name="traffic_jam_label">Jam</string>
     <string name="nav_notif_multistop">%1$s · %2$s to %3$s (overall %4$s)</string>
     <string name="cat_fuel">Fuel</string>
-    <string name="cat_cafe">Cafe</string>
-    <string name="cat_food">Restaurant</string>
-    <string name="cat_pharmacy">Pharmacy</string>
-    <string name="cat_atm">ATM</string>
+    <string name="cat_cafe">Cafes</string>
+    <string name="cat_food">Restaurants</string>
+    <string name="cat_pharmacy">Pharmacies</string>
+    <string name="cat_atm">ATMs</string>
     <string name="cat_parking">Parking</string>
+    <string name="cat_hospital">Hospitals</string>
+    <string name="cat_grocery">Groceries</string>
+    <string name="cat_mall">Malls</string>
+    <string name="cat_hotel">Hotels</string>
+    <string name="cat_transit">Metro and bus</string>
+    <string name="cat_charging">EV charging</string>
+    <string name="cat_garage">Repair</string>
+    <string name="cat_park">Parks</string>
+    <string name="cat_sights">Sights</string>
+    <string name="cat_toilet">Toilets</string>
+    <string name="explore">Explore nearby</string>
+    <string name="show_on_map">Show all on the map</string>
+    <string name="search_here">Search this area</string>
+    <string name="results_none">Nothing found here</string>
+    <string name="results_failed">Could not load places. Check your connection.</string>
+    <string name="searching">Searching…</string>
+    <string name="call">Call</string>
+    <string name="website">Website</string>
+    <string name="opening_hours">Opening hours</string>
+    <string name="open_always">Open 24 hours</string>
+    <string name="open_until">Open · closes %1$s</string>
+    <string name="closed">Closed</string>
+    <string name="closed_opens">Closed · opens %1$s</string>
+    <string name="open_all_day">Open all day</string>
+    <string name="hours_today">Today: %1$s</string>
+    <string name="fact_vegetarian">Vegetarian food</string>
+    <string name="fact_takeaway">Takeaway</string>
+    <string name="fact_delivery">Delivery</string>
+    <string name="fact_wheelchair">Wheelchair access</string>
+    <string name="voice_of_world">World\'s own</string>
+    <string name="auto">Auto</string>
+    <string name="satellite">Satellite</string>
+    <string name="satellite_sub">Aerial photos under the roads and names</string>
+    <string name="map_and_voice">World, voice and map</string>
+    <string name="places_offer">Every place in %1$s</string>
+    <string name="places_offer_sub">%1$s places on your map and in search, also offline · %2$s</string>
+    <string name="places_offer_get">Download</string>
+    <string name="route_options">Route options</string>
+    <string name="avoid_tolls">Avoid tolls</string>
+    <string name="avoid_highways">Avoid highways</string>
+    <string name="avoid_ferries">Avoid ferries</string>
+    <string name="traffic_delay">%1$s slower because of traffic</string>
+    <string name="traffic_no_delay">No traffic delays</string>
+    <string name="traffic_ahead">%1$s of traffic ahead</string>
+    <string name="take_route">Take this route</string>
+    <string name="speed_cd">Your speed: %1$d %2$s</string>
 </resources>

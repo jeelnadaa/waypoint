@@ -168,12 +168,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val r = graph.routingAreas.state.value
         if (screen == Screen.Offline && (r.entries.isEmpty() || r.catalogError != null) && !r.loading) refreshRoutingAreas()
         val sa = graph.searchAreas.state.value
-        if (screen == Screen.Offline && (sa.entries.isEmpty() || sa.catalogError != null) && !sa.loading) refreshSearchAreas()
+        if ((screen == Screen.Offline || screen is Screen.Search) && (sa.entries.isEmpty() || sa.catalogError != null) && !sa.loading) refreshSearchAreas()
     }
 
     fun back(): Boolean {
         val s = _state.value
         when {
+            s.quickOpen -> showQuick(false)
             s.screen is Screen.WorldPicker && s.screen.firstRun -> return false
             s.screen !is Screen.Map -> {
                 _state.update { it.copy(screen = if (it.screen == Screen.Offline || it.screen == Screen.Voices) Screen.Settings else Screen.Map) }
@@ -186,11 +187,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val dest = s.mapMode.destination
                 _state.update { it.copy(mapMode = if (dest != null) MapMode.PlaceSelected(dest) else MapMode.Browse) }
             }
-            s.mapMode is MapMode.PlaceSelected -> _state.update { it.copy(mapMode = MapMode.Browse) }
+            s.mapMode is MapMode.PlaceSelected -> _state.update { it.copy(mapMode = s.mapMode.from ?: MapMode.Browse, details = null) }
+            s.mapMode is MapMode.Results -> _state.update { it.copy(mapMode = MapMode.Browse) }
             else -> return false
         }
         return true
     }
+
+    fun showQuick(on: Boolean) = _state.update { it.copy(quickOpen = on) }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
@@ -215,19 +219,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { graph.settings.setMapAppearance(appearance) }
         _state.update { it.copy(mapIsNight = resolveNight(appearance, player.value?.fix?.point)) }
     }
+    fun setSatellite(on: Boolean) {
+        viewModelScope.launch { graph.settings.setSatellite(on) }
+        if (on && graph.tomTomKey() == null) needKey()
+    }
+
+    fun setRouteOptions(o: io.github.jeelnadaa.waypoint.core.model.RouteOptions) {
+        _state.update { s -> s.copy(settings = s.settings?.copy(routeOptions = o)) }
+        viewModelScope.launch {
+            graph.setRouteOptions(o)
+            recalculate()
+        }
+    }
+
+    private fun needKey() = _state.update { it.copy(message = getApplication<Application>().getString(io.github.jeelnadaa.waypoint.R.string.traffic_key_needed)) }
+
     fun setTrafficEnabled(on: Boolean) {
         viewModelScope.launch { graph.settings.setTrafficEnabled(on) }
-        if (on && effectiveTrafficKey(_state.value.settings).isNullOrBlank()) {
-            _state.update { it.copy(message = getApplication<Application>().getString(io.github.jeelnadaa.waypoint.R.string.traffic_key_needed)) }
-        }
+        if (!on) _state.update { it.copy(incidents = emptyList()) }
+        incidentsBox = null
+        if (on && graph.tomTomKey() == null) needKey()
     }
     fun setTrafficApiKey(key: String) = viewModelScope.launch { graph.settings.setTrafficApiKey(key) }
 
-    fun effectiveTrafficKey(settings: io.github.jeelnadaa.waypoint.core.data.Settings?): String? {
-        val fromUser = settings?.trafficApiKey?.trim().orEmpty()
-        if (fromUser.isNotEmpty()) return fromUser
-        return BuildConfig.TOMTOM_TRAFFIC_KEY.trim().takeIf { it.isNotEmpty() }
-    }
+    fun effectiveTrafficKey(settings: io.github.jeelnadaa.waypoint.core.data.Settings?): String? = graph.tomTomKey(settings)
 
     private fun resolveNight(
         appearance: io.github.jeelnadaa.waypoint.core.data.MapAppearance,
@@ -253,19 +268,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     id = "geo:${target.point.lat},${target.point.lon}",
                     name = target.label.orEmpty(),
                     point = target.point,
-                    subtitle = "%.5f, %.5f".format(target.point.lat, target.point.lon),
                 )
                 selectPlace(pin)
-                if (target.label.isNullOrBlank()) {
-                    viewModelScope.launch {
-                        val found = runCatching { graph.photon.reverse(target.point) }.getOrNull() ?: return@launch
-                        val named = pin.copy(name = found.name, subtitle = found.subtitle.ifBlank { pin.subtitle })
-                        _state.update { s ->
-                            val m = s.mapMode as? MapMode.PlaceSelected
-                            if (m != null && m.place.id == pin.id) s.copy(mapMode = m.copy(place = named)) else s
-                        }
-                    }
-                }
             }
             is io.github.jeelnadaa.waypoint.core.model.GeoTarget.Query ->
                 open(Screen.Search(SearchTarget.DESTINATION, initialQuery = target.query))
@@ -283,6 +287,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(visibleArea = area) }
         cameraSnapshots.value = CameraSnapshot(area.center, area.zoom)
         refreshExplored()
+        refreshPlaces(area)
+        refreshIncidents(area)
+    }
+
+    private var placesJob: Job? = null
+    private var placesBox: VisibleArea? = null
+    /** What the map shows from the database, by id, so a tap opens the full record. */
+    private var shownPlaces: Map<String, Place> = emptyMap()
+
+    private fun padded(a: VisibleArea, by: Double): VisibleArea {
+        val lat = (a.north - a.south) * by
+        val lon = (a.east - a.west) * by
+        return a.copy(south = a.south - lat, west = a.west - lon, north = a.north + lat, east = a.east + lon)
+    }
+
+    private fun VisibleArea.covers(a: VisibleArea) = a.south >= south && a.north <= north && a.west >= west && a.east <= east
+
+    /** Loads a little more than the screen, so driving and small pans need no new query. */
+    private fun refreshPlaces(area: VisibleArea) {
+        val have = placesBox
+        if (have != null && have.covers(area) && kotlin.math.abs(have.zoom - area.zoom) < 0.5) return
+        val box = padded(area, 0.35)
+        placesBox = box
+        placesJob?.cancel()
+        placesJob = viewModelScope.launch {
+            val found = graph.hybridSearch.onMap(io.github.jeelnadaa.waypoint.core.search.GeoBox(box.south, box.west, box.north, box.east), area.zoom)
+            shownPlaces = found.associate { it.place.id to it.place }
+            _state.update { s -> s.copy(mapPlaces = found.map { it.place.toMapPlace(it.rank) }) }
+        }
+    }
+
+    private var incidentsJob: Job? = null
+    private var incidentsBox: VisibleArea? = null
+    private var incidentsAt = 0L
+
+    private fun refreshIncidents(area: VisibleArea) {
+        val on = _state.value.settings?.trafficEnabled == true && graph.tomTomKey() != null && area.zoom >= 10
+        if (!on) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (incidentsBox?.covers(area) == true && now - incidentsAt < 120_000) return
+        incidentsJob?.cancel()
+        incidentsJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(700)
+            val box = padded(area, 0.4)
+            incidentsBox = box
+            incidentsAt = now
+            val found = graph.traffic.incidents(box.south, box.west, box.north, box.east)
+            _state.update { it.copy(incidents = found) }
+        }
     }
 
     private var exploredJob: Job? = null
@@ -338,7 +391,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             val found = runCatching { graph.photon.reverse(point) }.getOrNull()
-            val named = pin.copy(name = found?.name ?: "", subtitle = found?.subtitle ?: "%.5f, %.5f".format(point.lat, point.lon))
+            val named = pin.copy(name = found?.name ?: "", subtitle = found?.subtitle.orEmpty(), osm = found?.osm ?: 0, category = found?.category.orEmpty(), icon = found?.icon.orEmpty())
             _state.update { s ->
                 when (val m = s.mapMode) {
                     is MapMode.PlaceSelected -> if (m.place.id == pin.id) s.copy(mapMode = m.copy(place = named)) else s
@@ -349,9 +402,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var detailsJob: Job? = null
+
     fun selectPlace(place: Place, savedId: String? = null) {
-        _state.update { it.copy(mapMode = MapMode.PlaceSelected(place, savedId), screen = Screen.Map) }
+        _state.update { s ->
+            val from = s.mapMode as? MapMode.Results ?: (s.mapMode as? MapMode.PlaceSelected)?.from
+            s.copy(mapMode = MapMode.PlaceSelected(place, savedId, from), screen = Screen.Map, details = null)
+        }
         requestCamera { CameraRequest.Center(place.point, null, it) }
+        // Fills the page in as answers arrive: the phone's own database, then the address, then opening hours.
+        detailsJob?.cancel()
+        detailsJob = viewModelScope.launch {
+            var p = place
+            fun show(next: Place) {
+                p = next
+                _state.update { s ->
+                    val m = s.mapMode as? MapMode.PlaceSelected
+                    if (m?.place?.id == place.id) s.copy(mapMode = m.copy(place = next)) else s
+                }
+            }
+            if (p.name.isNotBlank()) show(graph.hybridSearch.enrich(p))
+            if (p.subtitle.isBlank() && !p.id.startsWith("pin:")) runCatching { graph.photon.reverse(p.point) }.getOrNull()?.let { found ->
+                show(p.copy(
+                    name = p.name.ifBlank { found.name },
+                    subtitle = listOf(found.name.takeIf { p.name.isNotBlank() && it != p.name }.orEmpty(), found.subtitle).filter { it.isNotBlank() }.joinToString(", "),
+                ))
+            }
+            if (p.osm != 0L) {
+                val details = runCatching { graph.details.lookup(p.osm) }.getOrNull() ?: return@launch
+                _state.update { s -> if ((s.mapMode as? MapMode.PlaceSelected)?.place?.id == place.id) s.copy(details = details) else s }
+            }
+        }
         if (savedId == null && place.name.isNotBlank()) viewModelScope.launch { graph.places.addRecent(place) }
     }
 
@@ -359,6 +440,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Place(id = "saved:${saved.id}", name = saved.name, point = saved.point, subtitle = saved.address),
         savedId = saved.id,
     )
+
+    // --- Results on the map ------------------------------------------------------------------------
+
+    private var resultsJob: Job? = null
+
+    /** All places of a kind around the player (or around the middle of the map without a position). */
+    fun showCategory(category: io.github.jeelnadaa.waypoint.core.search.PlaceCategory) {
+        val near = player.value?.fix?.point ?: _state.value.visibleArea?.center ?: _state.value.settings?.lastCamera?.center ?: return
+        loadCategory(category, near, fit = true)
+    }
+
+    /** The same search again where the map is now. */
+    fun searchHere() {
+        val m = _state.value.mapMode as? MapMode.Results ?: return
+        val center = _state.value.visibleArea?.center ?: return
+        if (m.category != null) loadCategory(m.category, center, fit = false) else open(Screen.Search(SearchTarget.DESTINATION, m.query))
+    }
+
+    private fun loadCategory(category: io.github.jeelnadaa.waypoint.core.search.PlaceCategory, near: GeoPoint, fit: Boolean) {
+        _state.update { it.copy(screen = Screen.Map, mapMode = MapMode.Results(category = category, near = near, loading = true)) }
+        resultsJob?.cancel()
+        resultsJob = viewModelScope.launch {
+            val r = graph.hybridSearch.nearby(category, near, onlineAllowed = _state.value.online)
+            _state.update { s ->
+                val m = s.mapMode as? MapMode.Results
+                if (m?.category == category) s.copy(mapMode = m.copy(places = r.places, loading = false, failed = r.onlineFailed)) else s
+            }
+            if (fit && r.places.isNotEmpty()) requestCamera { CameraRequest.Fit(listOf(near) + r.places.take(10).map { it.point }, it) }
+        }
+    }
+
+    fun showResults(query: String, places: List<Place>) {
+        val near = _state.value.visibleArea?.center ?: places.first().point
+        _state.update { it.copy(screen = Screen.Map, mapMode = MapMode.Results(query = query, near = near, places = places)) }
+        requestCamera { CameraRequest.Fit(places.map { it.point }, it) }
+    }
 
     fun savePlace(place: Place, name: String, kind: SavedPlaceKind) = viewModelScope.launch {
         val saved = graph.places.save(name, place, kind)
@@ -396,7 +513,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         add(nav.remainingStops.last())
                     }
                     val routes = runCatching {
-                        graph.router.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, _state.value.settings?.units ?: Units.METRIC)
+                        graph.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, _state.value.settings?.units ?: Units.METRIC)
                     }.getOrNull() ?: return@launch
                     val newRoute = routes.firstOrNull() ?: return@launch
                     graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
@@ -465,30 +582,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Tap on a rendered shop, POI, landmark, park, peak, or building housenumber on the map. */
     fun onFeatureClick(feature: io.github.jeelnadaa.waypoint.core.map.TappedFeature) {
         val mode = _state.value.mapMode
-        if (mode is MapMode.Trip) return // avoid distracting place sheets while actively driving
-        val pin = Place(
+        if (feature.incident) {
+            _state.update { it.copy(message = feature.name) }
+            return
+        }
+        if (mode is MapMode.Trip) return // no place pages while driving
+        val results = (mode as? MapMode.Results ?: (mode as? MapMode.PlaceSelected)?.from)?.places.orEmpty()
+        val place = feature.placeId?.let { id -> results.firstOrNull { it.id == id } ?: shownPlaces[id] } ?: Place(
             id = "poi:${feature.point.lat},${feature.point.lon}:${feature.name}",
-            name = feature.name,
-            point = feature.point,
-            category = feature.category,
-            subtitle = "%.5f, %.5f".format(feature.point.lat, feature.point.lon),
+            name = feature.name, point = feature.point, category = feature.category, icon = feature.icon.ifEmpty { io.github.jeelnadaa.waypoint.core.search.PlaceBadges.of(feature.category) }, osm = feature.osm,
         )
-        if (mode is MapMode.Planning) {
-            addStop(pin)
-        } else {
-            selectPlace(pin)
-        }
-        viewModelScope.launch {
-            val found = runCatching { graph.photon.reverse(feature.point) }.getOrNull() ?: return@launch
-            val enriched = pin.copy(subtitle = found.subtitle.ifBlank { pin.subtitle })
-            _state.update { s ->
-                when (val m = s.mapMode) {
-                    is MapMode.PlaceSelected -> if (m.place.id == pin.id) s.copy(mapMode = m.copy(place = enriched)) else s
-                    is MapMode.Planning -> s.copy(mapMode = m.copy(stops = m.stops.map { st -> if (st.place?.id == pin.id) st.copy(place = enriched) else st }))
-                    else -> s
-                }
-            }
-        }
+        if (mode is MapMode.Planning) addStop(place) else selectPlace(place)
     }
 
     /** Tap on the map: selects an alternative route line if one is close enough at the current zoom. */
@@ -528,7 +632,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 RouteStop(point, st.place?.name ?: "", st.passThrough)
             }
-            val result = runCatching { graph.router.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
+            val result = runCatching { graph.route(stops, m.mode, _state.value.settings?.units ?: Units.METRIC) }
             _state.update { s ->
                 val cur = s.mapMode as? MapMode.Planning ?: return@update s
                 result.fold(
@@ -680,7 +784,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val hybridSearch get() = graph.hybridSearch
     val placesRepo get() = graph.places
 
+    val drivesOnLeft: Boolean get() = graph.drivesOnLeft
+
     companion object {
         const val WAITING_FOR_GPS = "waiting-for-gps"
     }
 }
+
+fun Place.toMapPlace(rank: Int = 100) = io.github.jeelnadaa.waypoint.core.map.MapPlace(id, name, icon, point, rank)

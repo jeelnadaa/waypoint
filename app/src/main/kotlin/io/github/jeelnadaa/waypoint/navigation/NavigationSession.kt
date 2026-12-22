@@ -3,9 +3,12 @@ package io.github.jeelnadaa.waypoint.navigation
 import io.github.jeelnadaa.waypoint.core.location.LocationFix
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
+import io.github.jeelnadaa.waypoint.core.model.RouteProgress
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
+import io.github.jeelnadaa.waypoint.core.model.RouteTraffic
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.model.withTraffic
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEngine
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEventType
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
@@ -37,6 +40,8 @@ data class NavState(
     val result: TripResult? = null,
     /** Live alternative routes displayed on the map so the driver can switch with one tap. */
     val alternatives: List<Route> = emptyList(),
+    /** For each alternative, seconds it takes more (or, negative, less) than staying on this route from here. */
+    val alternativeDeltas: List<Double> = emptyList(),
     /** Game-layer heat level (0..5) when speeding above posted speed limits. */
     val heatLevel: Int = 0,
 )
@@ -52,6 +57,7 @@ class NavigationSession(
     private val clock: () -> Long = System::currentTimeMillis,
     private val game: GameRecorder? = null,
     private val attributeLookup: (suspend (Route) -> RouteAttributes)? = null,
+    private val trafficLookup: (suspend (Route) -> RouteTraffic?)? = null,
 ) {
     private var tracker: TripTracker? = null
     private val _state = MutableStateFlow<NavState?>(null)
@@ -85,8 +91,15 @@ class NavigationSession(
         engine = GuidanceEngine(route, units, clock)
         tracker = game?.takeIf { it.ready }?.startTrip(clock())
         val distinctAlts = if (stops.size <= 2) RouteAlternatives.distinctAlternatives(route, alternatives) else emptyList()
-        _state.value = NavState(route, stops.drop(1), mode, guidance = null, alternatives = distinctAlts)
+        _state.value = NavState(route, stops.drop(1), mode, guidance = null, alternatives = distinctAlts, alternativeDeltas = distinctAlts.map { it.durationSeconds - route.durationSeconds })
         fetchAttributes(route)
+    }
+
+    /** A new voice, world or unit setting while driving: the next line is already spoken by it. */
+    fun setDirector(director: VoiceDirector, units: Units) {
+        if (engine == null) return
+        this.director = director
+        this.units = units
     }
 
     fun stop() {
@@ -113,16 +126,17 @@ class NavigationSession(
         val s = _state.value ?: return false
         if (index <= 0) return false
         val chosen = s.alternatives.getOrNull(index - 1) ?: return false
-        val newAlts = buildList {
-            add(s.route)
-            s.alternatives.forEachIndexed { i, r -> if (i != index - 1) add(r) }
-        }
+        val gained = s.alternativeDeltas.getOrElse(index - 1) { 0.0 }
+        val others = listOf(s.route to 0.0) + s.alternatives.mapIndexed { i, r -> r to s.alternativeDeltas.getOrElse(i) { 0.0 } }.filterIndexed { i, _ -> i != index - 1 }
+        val kept = RouteAlternatives.distinctAlternatives(chosen, others.map { it.first })
         rerouteJob?.cancel()
+        altRefreshJob?.cancel()
         engine?.replaceRoute(chosen)
         _state.update { cur ->
             cur?.copy(
                 route = chosen,
-                alternatives = RouteAlternatives.distinctAlternatives(chosen, newAlts),
+                alternatives = kept,
+                alternativeDeltas = kept.map { r -> others.first { it.first === r }.second - gained },
                 rerouting = false,
                 rerouteError = null,
             )
@@ -144,6 +158,7 @@ class NavigationSession(
                 route = newRoute,
                 remainingStops = remainingStops,
                 alternatives = distinctAlts,
+                alternativeDeltas = distinctAlts.map { it.durationSeconds - newRoute.durationSeconds },
                 rerouting = false,
                 rerouteError = null,
             )
@@ -159,7 +174,7 @@ class NavigationSession(
         tracker?.onFix(fix.point, fix.accuracyMeters.toDouble(), fix.speedMps)
         val heat = tracker?.onSpeedSample(fix.speedMps, update.state.speedLimitKmh, now) ?: 0
         update.events.forEach { ev ->
-            director?.utteranceFor(ev)?.let(say)
+            director?.utterancesFor(ev)?.forEach(say)
             if (ev.type == GuidanceEventType.ARRIVED_STOP) {
                 tracker?.let { it.stopsReached++ }
                 _state.update { s -> s?.copy(remainingStops = s.remainingStops.drop(1), stopsDone = s.stopsDone + 1) }
@@ -172,9 +187,9 @@ class NavigationSession(
                 val t = tracker
                 if (t != null && game != null) scope.launch {
                     val result = game.finish(t, arrived = true, nowMs = now)
-                    _state.update { it?.copy(result = result, alternatives = emptyList()) }
+                    _state.update { it?.copy(result = result, alternatives = emptyList(), alternativeDeltas = emptyList()) }
                 } else {
-                    _state.update { it?.copy(alternatives = emptyList()) }
+                    _state.update { it?.copy(alternatives = emptyList(), alternativeDeltas = emptyList()) }
                 }
                 tracker = null
             }
@@ -183,7 +198,8 @@ class NavigationSession(
         if (update.rerouteNeeded) {
             reroute(fix)
         } else {
-            maybeRefreshAlternatives(fix, update.state, now)
+            dropPassedAlternatives(fix)
+            maybeRefresh(fix, update.state, now)
         }
     }
 
@@ -200,22 +216,42 @@ class NavigationSession(
         }
     }
 
-    private fun maybeRefreshAlternatives(fix: LocationFix, guidance: GuidanceState, now: Long) {
+    /** Once the driver has passed the fork, an alternative can no longer be taken: it leaves the map. */
+    private fun dropPassedAlternatives(fix: LocationFix) {
+        val s = _state.value ?: return
+        if (s.alternatives.isEmpty()) return
+        val open = s.alternatives.indices.filter { RouteProgress.compute(s.alternatives[it].points, fix.point).offRouteDistance <= PASSED_ALTERNATIVE_M }
+        if (open.size == s.alternatives.size) return
+        _state.update { it?.copy(alternatives = open.map(s.alternatives::get), alternativeDeltas = open.map { i -> s.alternativeDeltas.getOrElse(i) { 0.0 } }) }
+    }
+
+    /** Every two minutes: live traffic on this route, and other ways from here with their times compared to staying. */
+    private fun maybeRefresh(fix: LocationFix, guidance: GuidanceState, now: Long) {
         val s = _state.value ?: return
         if (guidance.arrived || guidance.offRoute || s.rerouting) return
-        // Valhalla returns alternatives only for single-destination trips (SPEC.md §7).
-        if (s.remainingStops.size != 1) return
         if (guidance.distanceRemaining < ALT_REFRESH_MIN_REMAINING_M) return
         if (now - lastAltRefreshMs < ALT_REFRESH_EVERY_MS) return
         if (altRefreshJob?.isActive == true) return
         lastAltRefreshMs = now
         altRefreshJob = scope.launch {
+            trafficLookup?.let { lookup ->
+                val live = runCatching { lookup(s.route) }.getOrNull()
+                if (live != null && _state.value?.route === s.route) {
+                    engine?.updateTraffic(live)
+                    _state.update { it?.copy(route = s.route.withTraffic(live).copy(attributes = it.route.attributes)) }
+                    lastFix?.let(::onFix)
+                }
+            }
+            // Valhalla returns alternatives only for single-destination trips (SPEC.md §7).
+            if (s.remainingStops.size != 1) return@launch
             val from = RouteStop(fix.point, headingDeg = fix.bearingDeg)
             val fetched = runCatching { router(listOf(from) + s.remainingStops, s.mode, units) }.getOrNull() ?: return@launch
             _state.update { cur ->
                 if (cur == null || cur.rerouting || cur.guidance?.arrived == true) return@update cur
                 val alts = RouteAlternatives.distinctAlternatives(cur.route, fetched)
-                cur.copy(alternatives = alts)
+                // The new routes start here, so they compare with what is left of this one, not with all of it.
+                val left = cur.guidance?.secondsRemaining ?: cur.route.durationSeconds
+                cur.copy(alternatives = alts, alternativeDeltas = alts.map { it.durationSeconds - left })
             }
         }
     }
@@ -224,7 +260,7 @@ class NavigationSession(
         val s = _state.value ?: return
         if (rerouteJob?.isActive == true) return
         altRefreshJob?.cancel()
-        _state.update { it?.copy(rerouting = true, rerouteError = null, alternatives = emptyList()) }
+        _state.update { it?.copy(rerouting = true, rerouteError = null, alternatives = emptyList(), alternativeDeltas = emptyList()) }
         rerouteJob = scope.launch {
             val from = RouteStop(fix.point, headingDeg = fix.bearingDeg)
             val result = runCatching { router(listOf(from) + s.remainingStops, s.mode, units) }
@@ -233,7 +269,7 @@ class NavigationSession(
                 engine?.replaceRoute(r)
                 val alts = if (s.remainingStops.size == 1) RouteAlternatives.distinctAlternatives(r, routes.drop(1)) else emptyList()
                 lastAltRefreshMs = clock()
-                _state.update { it?.copy(route = r, rerouting = false, alternatives = alts) }
+                _state.update { it?.copy(route = r, rerouting = false, alternatives = alts, alternativeDeltas = alts.map { a -> a.durationSeconds - r.durationSeconds }) }
                 fetchAttributes(r)
             }.onFailure { err ->
                 _state.update { it?.copy(rerouting = false, rerouteError = err.message ?: "offline") }
@@ -244,5 +280,7 @@ class NavigationSession(
     companion object {
         const val ALT_REFRESH_EVERY_MS = 120_000L
         const val ALT_REFRESH_MIN_REMAINING_M = 800.0
+        /** This far from an alternative's line, its fork is behind the driver. */
+        const val PASSED_ALTERNATIVE_M = 120.0
     }
 }

@@ -10,7 +10,14 @@ import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
 import io.github.jeelnadaa.waypoint.core.voice.VoiceDirector
 import io.github.jeelnadaa.waypoint.core.voice.VoicePack
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 
 /**
  * Starts and ends trips the same way from the phone and from Android Auto: the world's words,
@@ -21,8 +28,8 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
     suspend fun start(route: Route, stops: List<RouteStop>, mode: TravelMode, alternatives: List<Route> = emptyList()) {
         val settings = graph.settings.settings.first()
         val theme = graph.themes.byId(settings.themeId)
-        val director = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units)
-        graph.navigation.start(route, stops, mode, settings.units, director, alternatives)
+        graph.navigation.start(route, stops, mode, settings.units, director(settings, theme), alternatives)
+        followSettings()
         try {
             NavigationService.start(app)
         } catch (e: IllegalStateException) {
@@ -32,7 +39,25 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
         }
     }
 
+    private var settingsJob: Job? = null
+
+    private suspend fun director(settings: Settings, theme: ThemePack) = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units)
+
+    /** World, voice or units changed mid-trip (or a voice finished downloading): guidance switches at once. */
+    private fun followSettings() {
+        settingsJob?.cancel()
+        settingsJob = graph.appScope.launch {
+            combine(
+                graph.settings.settings.distinctUntilChangedBy { listOf(it.themeId, it.voiceFollowsTheme, it.voiceId, it.units) },
+                graph.packsChanged.map { }.onStart { emit(Unit) },
+            ) { s, _ -> s }.drop(1).collect { s ->
+                graph.navigation.setDirector(director(s, graph.themes.byId(s.themeId)), s.units)
+            }
+        }
+    }
+
     fun end() {
+        settingsJob?.cancel()
         graph.navigation.stop()
         NavigationService.stop(app)
     }

@@ -113,6 +113,12 @@ class CarScreensTest {
         assertThat(session.navigateScreenFor(queryIntent)).isInstanceOf(CarSearchScreen::class.java)
     }
 
+    @Test fun aRoundaboutStepCarriesItsExitNumber() {
+        val roundabout = FakeCarHost.left.copy(type = 26, roundaboutExit = 3)
+        val step = CarTemplates.step(car, io.github.jeelnadaa.waypoint.core.nav.UpcomingManeuver(roundabout, 200.0), drivesOnLeft = true)
+        assertThat(step.maneuver!!.roundaboutExitNumber).isEqualTo(3)
+    }
+
     @Test fun stepIncludesLaneGuidanceWhenAvailable() {
         val lanes = listOf(
             io.github.jeelnadaa.waypoint.core.model.LaneInfo(listOf(io.github.jeelnadaa.waypoint.core.model.LaneDirection.LEFT), active = true),

@@ -1,0 +1,64 @@
+package io.github.jeelnadaa.waypoint
+
+import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume
+import org.maplibre.android.maps.MapView
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Screenshots and map helpers for the emulator tests. CI uploads the pictures ("emulator-screenshots"). */
+internal object Shots {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val dir by lazy {
+        val out = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        (out?.let(::File) ?: File(instrumentation.targetContext.cacheDir, "shots")).apply { mkdirs() }
+    }
+
+    fun take(name: String) {
+        val shot = instrumentation.uiAutomation.takeScreenshot() ?: return
+        File(dir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    fun shell(command: String): String =
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
+
+    fun mapView(root: View): MapView? = when (root) {
+        is MapView -> root
+        is ViewGroup -> (0 until root.childCount).firstNotNullOfOrNull { mapView(root.getChildAt(it)) }
+        else -> null
+    }
+
+    /** Waits until the map has drawn everything it wants to, tiles and names included (or [seconds] are over). */
+    fun awaitMap(root: () -> View, seconds: Long = 25): Boolean {
+        val done = CountDownLatch(1)
+        val listener = MapView.OnDidBecomeIdleListener { done.countDown() }
+        var view: MapView? = null
+        instrumentation.runOnMainSync {
+            view = mapView(root())
+            view?.addOnDidBecomeIdleListener(listener)
+            view?.getMapAsync { it.triggerRepaint() }
+        }
+        val ok = done.await(seconds, TimeUnit.SECONDS)
+        instrumentation.runOnMainSync { view?.removeOnDidBecomeIdleListener(listener) }
+        return ok
+    }
+
+    /** Skips the test without internet. In CI, where the emulator has a proxy, that is a failure instead. */
+    fun needInternet() {
+        val online = runCatching {
+            (URL("https://tiles.openfreemap.org/planet").openConnection() as HttpURLConnection).run {
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                responseCode == 200
+            }
+        }.getOrDefault(false)
+        check(online || InstrumentationRegistry.getArguments().getString("requireInternet") != "true") { "the emulator has no internet" }
+        Assume.assumeTrue("no internet", online)
+    }
+}

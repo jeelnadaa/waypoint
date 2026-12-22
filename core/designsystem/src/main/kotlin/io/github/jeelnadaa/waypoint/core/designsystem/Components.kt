@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,13 +26,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -44,12 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-@Composable
-fun wpShape(radius: Dp = Wp.tokens.radius): Shape = RoundedCornerShape(radius)
-
-@Composable
-fun fabShape(): Shape = if (Wp.tokens.pillOrSquare) CircleShape else RoundedCornerShape(Wp.tokens.radius)
 
 /** Primary action: accent fill, display font, upper case (e.g. "MOVE OUT"). Min height 56 dp (used while driving). */
 @Composable
@@ -259,7 +252,7 @@ fun WpSearchField(
 @Composable
 fun WpSheet(modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(bottom = 12.dp), content: @Composable () -> Unit) {
     val t = Wp.tokens
-    val shape = RoundedCornerShape(topStart = t.radius + 8.dp, topEnd = t.radius + 8.dp)
+    val shape = remember(t.corners, t.radius) { cornerShape(t.corners, t.radius + 8.dp, bottom = false) }
     Column(
         modifier
             .fillMaxWidth()

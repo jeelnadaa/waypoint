@@ -6,7 +6,11 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import io.github.jeelnadaa.waypoint.AppGraph
 import io.github.jeelnadaa.waypoint.core.data.MapAppearance
+import io.github.jeelnadaa.waypoint.core.map.MapPlace
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
+import io.github.jeelnadaa.waypoint.core.map.VisibleArea
+import io.github.jeelnadaa.waypoint.core.search.GeoBox
+import io.github.jeelnadaa.waypoint.ui.toMapPlace
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
@@ -55,7 +59,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             MapAppearance.NIGHT -> true
             MapAppearance.AUTO -> SunTimes.isNight(System.currentTimeMillis(), player.value?.point)
         }
-        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(), t.lexicon, trafficKey)
+        CarWorld(t.id, t.styleUriFor(night), t.overlayColors(night), t.lexicon, trafficKey)
     }.stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
 
     override val trip: StateFlow<CarTrip?> = graph.navigation.state.map { it?.toCar() }
@@ -65,6 +69,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     override val muted: StateFlow<Boolean> = graph.muted
+    override val drivesOnLeft: Boolean get() = graph.drivesOnLeft
 
     override fun locationAllowed(): Boolean =
         ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -72,13 +77,21 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override suspend fun search(query: String, near: GeoPoint?): List<Place> {
         val local = graph.places.searchLocal(graph.places.state.first(), query)
-        val result = graph.hybridSearch.search(query, near, onlineAllowed = true)
-        return (local + result.places).distinctBy { it.id }
+        // The driver gets what is there after five seconds, even when the network is slow.
+        var found = emptyList<Place>()
+        withTimeoutOrNull(5_000) { graph.hybridSearch.search(query, near, onlineAllowed = true).collect { found = it.places } }
+        return (local + found).distinctBy { it.id }
+    }
+
+    override suspend fun placesOnMap(area: VisibleArea): List<MapPlace> {
+        val lat = (area.north - area.south) * 0.35
+        val lon = (area.east - area.west) * 0.35
+        return graph.hybridSearch.onMap(GeoBox(area.south - lat, area.west - lon, area.north + lat, area.east + lon), area.zoom).map { it.place.toMapPlace(it.rank) }
     }
 
     override suspend fun routesTo(destination: Place): List<Route> {
         val here = here() ?: error("No GPS position yet")
-        return graph.router.route(listOf(RouteStop(here), RouteStop(destination.point, destination.name)), TravelMode.DRIVE, units.value)
+        return graph.route(listOf(RouteStop(here), RouteStop(destination.point, destination.name)), TravelMode.DRIVE, units.value)
     }
 
     override fun startTrip(route: Route, destination: Place, alternatives: List<Route>) {
@@ -105,7 +118,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
                 add(nav.remainingStops.last())
             }
             val routes = runCatching {
-                graph.router.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, units.value)
+                graph.route(listOf(RouteStop(here)) + updatedRemaining, nav.mode, units.value)
             }.getOrNull() ?: return@launch
             val newRoute = routes.firstOrNull() ?: return@launch
             graph.navigation.replaceStops(newRoute, updatedRemaining, routes.drop(1))
@@ -131,6 +144,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             rerouting = rerouting,
             arrived = guidance?.arrived == true || result != null,
             alternatives = alternatives,
+            alternativeDeltas = alternativeDeltas,
             nextStopName = if (hasNext) remainingStops.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: lexicon.one("stop") else null,
             hasNextStop = hasNext,
         )

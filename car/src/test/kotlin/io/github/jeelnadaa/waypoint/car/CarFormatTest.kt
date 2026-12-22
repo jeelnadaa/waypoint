@@ -26,6 +26,14 @@ class CarFormatTest {
         assertThat(d(1609.344 * 12.6, Units.IMPERIAL)).isEqualTo(13.0 to Distance.UNIT_MILES)
     }
 
+    @Test fun roundaboutsTurnTheRightWayAndNameTheirExit() {
+        assertThat(CarFormat.maneuverType(26, drivesOnLeft = true)).isEqualTo(Maneuver.TYPE_ROUNDABOUT_ENTER_CW)
+        assertThat(CarFormat.maneuverType(26, drivesOnLeft = true, exit = 3)).isEqualTo(Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW)
+        assertThat(CarFormat.maneuverType(26, exit = 2)).isEqualTo(Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW)
+        assertThat(CarFormat.maneuverType(27, drivesOnLeft = true)).isEqualTo(Maneuver.TYPE_ROUNDABOUT_EXIT_CW)
+        listOf(true, false).forEach { left -> assertThat(CarFormat.maneuverIcon(CarFormat.maneuverType(26, left, 1))).isEqualTo(R.drawable.ic_mnv_roundabout) }
+    }
+
     @Test fun everyValhallaTurnMapsToACarManeuverWithAnArrow() {
         assertThat(CarFormat.maneuverType(15)).isEqualTo(Maneuver.TYPE_TURN_NORMAL_LEFT)
         assertThat(CarFormat.maneuverType(10)).isEqualTo(Maneuver.TYPE_TURN_NORMAL_RIGHT)

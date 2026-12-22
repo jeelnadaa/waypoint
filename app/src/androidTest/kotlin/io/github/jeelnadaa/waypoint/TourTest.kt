@@ -1,0 +1,161 @@
+package io.github.jeelnadaa.waypoint
+
+import android.Manifest
+import android.location.Location
+import android.os.SystemClock
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.rule.GrantPermissionRule
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.tasks.Tasks
+import io.github.jeelnadaa.waypoint.core.map.OfflineMaps
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.ui.MainViewModel
+import io.github.jeelnadaa.waypoint.ui.MapMode
+import io.github.jeelnadaa.waypoint.ui.Screen
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The whole app against the real services: find a place, plan, drive with simulated GPS, change world on the way. */
+@RunWith(AndroidJUnit4::class)
+class TourTest {
+    @get:Rule(order = 0)
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS,
+    )
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val vm by lazy { ViewModelProvider(compose.activity)[MainViewModel::class.java] }
+    private val state get() = vm.state.value
+    private val gps by lazy { LocationServices.getFusedLocationProviderClient(compose.activity) }
+
+    private fun until(what: String, seconds: Long = 40, condition: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + seconds * 1000
+        while (!condition()) {
+            check(SystemClock.uptimeMillis() < end) { "timed out: $what (screen ${state.screen}, map ${state.mapMode::class.simpleName}, message ${state.message})" }
+            Thread.sleep(150)
+        }
+    }
+
+    private fun shot(name: String) {
+        Shots.awaitMap({ compose.activity.window.decorView }, 12)
+        Shots.take("tour_$name")
+    }
+
+    private fun stand(at: GeoPoint, bearing: Double = 0.0, speed: Double = 0.0) {
+        val fix = Location("fused").apply {
+            latitude = at.lat; longitude = at.lon; accuracy = 4f
+            this.bearing = bearing.toFloat(); this.speed = speed.toFloat()
+            bearingAccuracyDegrees = 5f; speedAccuracyMetersPerSecond = 0.5f
+            time = System.currentTimeMillis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        Tasks.await(gps.setMockLocation(fix))
+    }
+
+    @Test fun findPlanDriveAndChangeWorldOnTheWay() {
+        Shots.needInternet()
+        Shots.shell("appops set ${compose.activity.packageName} android:mock_location allow")
+        Tasks.await(gps.setMockMode(true))
+        val start = GeoPoint(28.6315, 77.2167) // Connaught Place
+        stand(start)
+
+        until("the app is ready") { state.ready && state.settings != null }
+        vm.selectWorld("street", finish = true)
+        vm.onLocationPermission(true)
+        until("position on the map") { stand(start); vm.player.value?.fix?.point?.let { Geo.distance(it, start) < 50 } == true }
+        until("the app counts as online") { state.online }
+        compose.waitForIdle()
+        shot("1_home")
+
+        vm.open(Screen.Search(io.github.jeelnadaa.waypoint.ui.SearchTarget.DESTINATION))
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        shot("2_search")
+        compose.onNode(hasSetTextAction()).performTextInput("india gate")
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("India Gate").fetchSemanticsNodes().isNotEmpty() }
+        shot("3_results")
+        compose.onAllNodesWithText("India Gate")[0].performClick()
+        until("the place page") { state.mapMode is MapMode.PlaceSelected }
+        Thread.sleep(4_000) // address and opening hours arrive
+        shot("4_place")
+
+        compose.onNodeWithText("SET THE DROP").performClick()
+        until("routes") { (state.mapMode as? MapMode.Planning)?.routes?.isNotEmpty() == true }
+        shot("5_plan")
+        val planned = (state.mapMode as MapMode.Planning).routes.first()
+        check(planned.distanceMeters in 1_500.0..8_000.0) { "route is ${planned.distanceMeters} m" }
+        compose.onNodeWithText("LET'S ROLL").performClick()
+        until("the trip") { state.nav != null }
+
+        // Drive the route: one fix a second at 40 km/h.
+        val points = planned.points
+        fun drive(from: Double, to: Double) {
+            var at = from
+            while (at < to) {
+                val (p, bearing) = along(points, at)
+                stand(p, bearing, 11.0)
+                Thread.sleep(500)
+                at += 11.0
+            }
+        }
+        drive(0.0, 330.0)
+        until("guidance") { state.nav?.guidance?.next != null }
+        shot("6_drive")
+        check(state.nav!!.guidance!!.distanceRemaining < planned.distanceMeters - 150) { "no progress: ${state.nav!!.guidance!!.distanceRemaining}" }
+
+        compose.onNodeWithContentDescription("World, voice and map").performClick()
+        until("the quick sheet") { state.quickOpen }
+        shot("7_quick")
+        compose.onNodeWithText("Tactical Ops").performClick()
+        until("the new world") { state.theme?.id == "tactical" }
+        vm.showQuick(false)
+        drive(330.0, 600.0)
+        check(state.nav != null) { "the trip ended with the world change" }
+        shot("8_drive_tactical")
+        vm.selectWorld("frontier", finish = false)
+        vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.NIGHT)
+        drive(600.0, 800.0)
+        shot("9_drive_frontier_night")
+
+        vm.endTrip()
+        until("the end of the trip") { state.nav == null }
+        vm.setMapAppearance(io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO)
+        Tasks.await(gps.setMockMode(false))
+    }
+
+    /** "Download this area" finishes: a small box, all shared tiles and fonts. */
+    @Test fun anAreaDownloadsCompletely() {
+        Shots.needInternet()
+        val maps = OfflineMaps(compose.activity, BuildConfig.OFFLINE_STYLE_URL)
+        runBlocking {
+            val id = maps.download("Test", 28.612, 77.215, 28.622, 77.225, 1f)
+            val done = withTimeout(240_000) { maps.progress(id).first { it.complete } }
+            check(done.bytes > 500_000) { "only ${done.bytes} bytes" }
+            maps.delete(id)
+        }
+    }
+
+    private fun along(points: List<GeoPoint>, meters: Double): Pair<GeoPoint, Double> {
+        var left = meters
+        for ((a, b) in points.zipWithNext()) {
+            val d = Geo.distance(a, b)
+            if (left <= d && d > 0) return GeoPoint(a.lat + (b.lat - a.lat) * left / d, a.lon + (b.lon - a.lon) * left / d) to Geo.bearing(a, b)
+            left -= d
+        }
+        return points.last() to 0.0
+    }
+}

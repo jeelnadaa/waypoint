@@ -10,4 +10,5 @@
     <string name="car_location_needed">Open Waypoint on your phone and allow location</string>
     <string name="car_via">via %1$s</string>
     <string name="car_route_summary">%1$s · %2$s</string>
+    <string name="car_traffic_delay">%1$s of traffic</string>
 </resources>

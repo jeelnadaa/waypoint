@@ -27,9 +27,12 @@ internal object CarTemplates {
     fun iconAction(ctx: CarContext, iconRes: Int, onClick: () -> Unit): Action =
         Action.Builder().setIcon(icon(ctx, iconRes)).setOnClickListener(onClick).build()
 
-    fun step(ctx: CarContext, next: UpcomingManeuver, lanes: List<LaneInfo> = emptyList()): Step {
-        val type = CarFormat.maneuverType(next.maneuver.type)
-        val maneuver = Maneuver.Builder(type).setIcon(icon(ctx, CarFormat.maneuverIcon(type))).build()
+    fun step(ctx: CarContext, next: UpcomingManeuver, lanes: List<LaneInfo> = emptyList(), drivesOnLeft: Boolean = false): Step {
+        val exit = next.maneuver.roundaboutExit
+        val type = CarFormat.maneuverType(next.maneuver.type, drivesOnLeft, exit)
+        val maneuver = Maneuver.Builder(type).setIcon(icon(ctx, CarFormat.maneuverIcon(type))).apply {
+            if (type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW || type == Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW) setRoundaboutExitNumber(exit!!)
+        }.build()
         return Step.Builder(next.maneuver.instruction).setManeuver(maneuver).apply {
             next.maneuver.streetNames.firstOrNull()?.let { setRoad(it) }
             if (lanes.isNotEmpty()) {

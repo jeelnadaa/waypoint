@@ -1,7 +1,9 @@
 package io.github.jeelnadaa.waypoint.car
 
 import io.github.jeelnadaa.waypoint.core.map.MapOverlayColors
+import io.github.jeelnadaa.waypoint.core.map.MapPlace
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
+import io.github.jeelnadaa.waypoint.core.map.VisibleArea
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.Route
@@ -26,10 +28,16 @@ interface CarHost {
     val saved: StateFlow<List<SavedPlace>>
     val muted: StateFlow<Boolean>
 
+    /** Where people drive on the left, roundabouts turn clockwise. */
+    val drivesOnLeft: Boolean get() = false
+
     /** Location permission is granted (asked for on the phone; the car cannot show the system dialog). */
     fun locationAllowed(): Boolean
 
     suspend fun search(query: String, near: GeoPoint?): List<Place>
+
+    /** Places of the downloaded database for the car map, like on the phone. */
+    suspend fun placesOnMap(area: VisibleArea): List<MapPlace> = emptyList()
 
     /** Driving routes from the player's position to [destination]; throws when routing fails. */
     suspend fun routesTo(destination: Place): List<Route>
@@ -68,6 +76,8 @@ data class CarTrip(
     val rerouting: Boolean,
     val arrived: Boolean,
     val alternatives: List<Route> = emptyList(),
+    /** Seconds each alternative takes more (or, negative, less) than staying on this route. */
+    val alternativeDeltas: List<Double> = emptyList(),
     val nextStopName: String? = null,
     val hasNextStop: Boolean = false,
 )

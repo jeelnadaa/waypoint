@@ -115,7 +115,7 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
                 val next = g.next!!
                 builder.setNavigationInfo(
                     RoutingInfo.Builder()
-                        .setCurrentStep(CarTemplates.step(carContext, next, g.lanes), CarFormat.distance(next.distanceMeters, units))
+                        .setCurrentStep(CarTemplates.step(carContext, next, g.lanes, host.drivesOnLeft), CarFormat.distance(next.distanceMeters, units))
                         .build(),
                 )
                 val dist = if (trip.hasNextStop) g.nextStopDistanceRemaining else g.distanceRemaining

@@ -47,24 +47,27 @@ class ThemePacksTest {
             val background = layers.first().jsonObject["paint"]!!.jsonObject["background-color"]!!.jsonPrimitive.content
             assertWithMessage("${dir.name}: run tools/themegen/generate.py").that(background).isEqualTo(manifest.map.land)
             // Offline maps and themes must not depend on anything but the shared tile source.
-            assertThat(style["sources"]!!.jsonObject.keys).containsExactly("openmaptiles")
+            // "places" and "results" are filled by the app itself.
+            assertThat(style["sources"]!!.jsonObject.keys).containsExactly("omt", "terrain", "places", "results")
             // Surrounding labels across zoom levels must be present.
             val ids = layers.map { it.jsonObject["id"]!!.jsonPrimitive.content }.toSet()
             assertWithMessage("${dir.name} zoom-tiered labels").that(ids).containsAtLeast(
                 "place-continent", "place-country", "place-state", "place-city", "place-town",
-                "place-suburb", "place-village", "place-neighbourhood", "road-name-major",
-                "road-name-minor", "road-ref-shield", "poi-major", "poi-mid", "poi-minor",
-                "poi-shop", "poi-shop-dot", "housenumber",
-                "aerodrome-label", "park-name", "mountain-peak", "water-name-point", "water-name-line",
+                "place-suburb", "place-village", "place-small", "road-name-major",
+                "road-name", "road-name-small", "shield-national", "shield-state", "oneway", "housenumber",
+                "airport", "park-name", "peak", "water-name", "water-name-line", "building-3d", "hills",
+                "metro", "tunnel", "bridge-highway", "poi-places", "poi-all", "poi-results",
             )
-            assertWithMessage("${dir.name} tappable layers exist").that(ids)
-                .containsAtLeastElementsIn(io.github.jeelnadaa.waypoint.core.map.TrafficConfig.TAPPABLE_LAYERS)
+            assertWithMessage("${dir.name} places can be tapped")
+                .that(ids.count(io.github.jeelnadaa.waypoint.core.map.TrafficConfig::isTappable)).isAtLeast(8)
+            // Every badge on the map needs its picture, at both densities.
+            listOf("sprite.json", "sprite.png", "sprite@2x.json", "sprite@2x.png").forEach { assertWithMessage("${dir.name}/$it").that(File(dir, it).isFile).isTrue() }
             assertWithMessage("${dir.name} traffic palette").that(manifest.map.traffic).isNotNull()
             // Validate declared day/night style variants.
             listOfNotNull(manifest.variants?.day, manifest.variants?.night).forEach { variantFile ->
                 val vStyle = Json.parseToJsonElement(File(dir, variantFile).readText()).jsonObject
                 assertThat(vStyle["metadata"]!!.jsonObject["theme"]!!.jsonPrimitive.content).isEqualTo(manifest.id)
-                assertThat(vStyle["sources"]!!.jsonObject.keys).containsExactly("openmaptiles")
+                assertThat(vStyle["sources"]!!.jsonObject.keys).containsExactly("omt", "terrain", "places", "results")
             }
         }
     }

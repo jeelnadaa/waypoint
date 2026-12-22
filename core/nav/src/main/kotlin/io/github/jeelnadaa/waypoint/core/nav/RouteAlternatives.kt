@@ -12,8 +12,11 @@ import kotlin.math.roundToInt
 object RouteAlternatives {
 
     /** Short ETA comparison badge relative to [reference] (e.g. "2 min faster", "+4 min", "Similar ETA"). */
-    fun deltaLabel(candidate: Route, reference: Route): String {
-        val diffMin = ((candidate.durationSeconds - reference.durationSeconds) / 60.0).roundToInt()
+    fun deltaLabel(candidate: Route, reference: Route): String = deltaLabel(candidate.durationSeconds - reference.durationSeconds)
+
+    /** [seconds] more (or, negative, less) than the reference. */
+    fun deltaLabel(seconds: Double): String {
+        val diffMin = (seconds / 60.0).roundToInt()
         return when {
             diffMin <= -1 -> "${-diffMin} min faster"
             diffMin >= 1 -> "+$diffMin min"

@@ -47,7 +47,12 @@ android {
         // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
         // Offline routing regions: routing.json on the repo's "routing" release (SPEC.md §7.2).
         buildConfigField("String", "ROUTING_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/routing/routing.json\"")
-        buildConfigField("String", "SEARCH_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/search/search.json\"")
+        buildConfigField("String", "SEARCH_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/places/places.json\"")
+        // Opening hours, phone and address of a place on its page (SPEC.md §7.3).
+        // Shared tiles and fonts for "download this area" (tools/themegen/offline-style.json). CI tests its own commit's file.
+        val offlineStyleRef = providers.gradleProperty("offlineStyleRef").orNull ?: "main"
+        buildConfigField("String", "OFFLINE_STYLE_URL", "\"https://raw.githubusercontent.com/jeelnadaa/waypoint/$offlineStyleRef/tools/themegen/offline-style.json\"")
+        buildConfigField("String", "DETAILS_URL", "\"https://nominatim.openstreetmap.org\"")
         buildConfigField("String", "PACKS_URL", "\"https://github.com/jeelnadaa/waypoint/releases/download/packs/packs.json\"")
         buildConfigField("String", "PHOTON_URL", "\"https://photon.komoot.io\"")
         buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de\"")
@@ -98,6 +103,8 @@ android {
         }
         animationsDisabled = true
     }
+    // The emulator tests draw the downloadable worlds too.
+    sourceSets.getByName("androidTest").assets.srcDir("../packs/themes")
     packaging {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/previous-compilation-data.bin")
     }
@@ -151,5 +158,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.play.services.location)
+    androidTestImplementation(libs.maplibre)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }

@@ -24,10 +24,9 @@ object TrafficConfig {
         return "https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf?key=$clean"
     }
 
-    /** Rendered style layer IDs that can be tapped to select a shop, POI, landmark, or housenumber. */
-    val TAPPABLE_LAYERS: List<String> = listOf(
-        "poi-shop", "poi-major", "poi-mid", "poi-minor",
-        "poi-dot-major", "poi-dot-mid", "poi-shop-dot",
-        "aerodrome-label", "park-name", "mountain-peak", "housenumber",
-    )
+    /** Satellite photos, on the same key. */
+    fun satelliteUrl(apiKey: String): String = "https://api.tomtom.com/map/1/tile/sat/main/{z}/{x}/{y}.jpg?key=${apiKey.trim()}"
+
+    /** Style layers whose places can be tapped: the generator names every place layer "poi-...". */
+    fun isTappable(layerId: String): Boolean = layerId.startsWith("poi-") || layerId in setOf("airport", "park-name", "peak", "housenumber")
 }

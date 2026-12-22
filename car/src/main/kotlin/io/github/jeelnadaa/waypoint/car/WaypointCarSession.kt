@@ -82,7 +82,7 @@ class WaypointCarSession(private val host: CarHost) : Session() {
                         .apply {
                             val next = g.next
                             if (next != null && !t.rerouting) {
-                                addStep(CarTemplates.step(carContext, next, g.lanes), CarTemplates.estimate(next.distanceMeters, 0.0, units))
+                                addStep(CarTemplates.step(carContext, next, g.lanes, host.drivesOnLeft), CarTemplates.estimate(next.distanceMeters, 0.0, units))
                                 next.maneuver.streetNames.firstOrNull()?.let { setCurrentRoad(it) }
                             }
                         }

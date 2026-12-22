@@ -8,7 +8,10 @@ import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteProgress
+import io.github.jeelnadaa.waypoint.core.model.RouteTraffic
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.model.timeline
+import io.github.jeelnadaa.waypoint.core.model.withTraffic
 import kotlin.math.max
 
 enum class GuidanceEventType {
@@ -74,6 +77,7 @@ class GuidanceEngine(
         private set
 
     private var cumulative = DoubleArray(0)
+    private var timeline = DoubleArray(0)
     private var maneuvers: List<Pair<Maneuver, Int>> = emptyList()
     private var legEnds: List<Double> = emptyList()
     private val fired = HashSet<String>()
@@ -115,10 +119,17 @@ class GuidanceEngine(
         route = route.copy(attributes = newAttributes)
     }
 
+    /** New live traffic for the same road: only the times change, announcements carry on. */
+    fun updateTraffic(live: RouteTraffic) {
+        route = route.withTraffic(live)
+        timeline = route.timeline()
+    }
+
     private fun load(r: Route) {
         val pts = r.points
         cumulative = DoubleArray(pts.size)
         for (i in 1 until pts.size) cumulative[i] = cumulative[i - 1] + Geo.distance(pts[i - 1], pts[i])
+        timeline = r.timeline()
         maneuvers = maneuverIndices(r)
         var offset = 0
         legEnds = r.legs.map { leg ->
@@ -236,23 +247,10 @@ class GuidanceEngine(
             (firstAhead ?: legEnds.lastIndex).coerceIn(0, (route.legs.size - 1).coerceAtLeast(0))
         }
         val nextStopEnd = legEnds.getOrElse(legIdx) { total }
-        val legStart = if (legIdx == 0) 0.0 else legEnds[legIdx - 1]
-        val legLength = (nextStopEnd - legStart).coerceAtLeast(0.0)
         val nextStopDist = (nextStopEnd - p.distanceAlong).coerceAtLeast(0.0)
-        val legDuration = route.legs.getOrNull(legIdx)?.durationSeconds ?: route.durationSeconds
-        val nextStopSeconds = when {
-            legLength > 0.0 -> legDuration * (nextStopDist / legLength).coerceIn(0.0, 1.0)
-            route.distanceMeters > 0.0 -> route.durationSeconds * nextStopDist / route.distanceMeters
-            else -> 0.0
-        }
-        val futureLegsSeconds = if (legIdx + 1 < route.legs.size) {
-            route.legs.drop(legIdx + 1).sumOf { it.durationSeconds }
-        } else 0.0
-        val seconds = if (route.legs.size > 1) {
-            nextStopSeconds + futureLegsSeconds
-        } else if (route.distanceMeters > 0) {
-            route.durationSeconds * remaining / route.distanceMeters
-        } else 0.0
+        val nowAt = timeAt(p.distanceAlong)
+        val seconds = ((timeline.lastOrNull() ?: 0.0) - nowAt).coerceAtLeast(0.0)
+        val nextStopSeconds = (timeAt(nextStopEnd) - nowAt).coerceAtLeast(0.0)
         return GuidanceUpdate(
             GuidanceState(
                 next = next,
@@ -273,6 +271,15 @@ class GuidanceEngine(
             events,
             reroute,
         )
+    }
+
+    /** Seconds from the start of the route to [meters] along it. */
+    private fun timeAt(meters: Double): Double {
+        if (timeline.size < 2) return 0.0
+        val i = cumulative.binarySearch(meters).let { if (it >= 0) it else -it - 1 }.coerceIn(1, cumulative.lastIndex)
+        val span = cumulative[i] - cumulative[i - 1]
+        val f = if (span > 0) ((meters - cumulative[i - 1]) / span).coerceIn(0.0, 1.0) else 1.0
+        return timeline[i - 1] + (timeline[i] - timeline[i - 1]) * f
     }
 
     private fun resolveLanes(segmentIndex: Int, next: UpcomingManeuver?): List<LaneInfo> {

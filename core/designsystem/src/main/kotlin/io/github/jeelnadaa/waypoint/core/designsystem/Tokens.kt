@@ -33,6 +33,8 @@ data class WpTokens(
     val mono: FontFamily,
     val displayScale: Float,
     val lexicon: Lexicon,
+    /** Corner style of panels and buttons (UiTokens.CORNERS). */
+    val corners: String = "round",
 ) {
     /** Small corner for tiles and chips-of-content; full radius for sheets and cards. */
     val radiusSmall: Dp get() = if (radius < 8.dp) radius else 8.dp
@@ -83,5 +85,6 @@ fun ThemePack.toTokens(assets: AssetManager): WpTokens {
         mono = font(manifest.fonts.mono) ?: display,
         displayScale = manifest.displayScale,
         lexicon = lexicon,
+        corners = ui.corners,
     )
 }

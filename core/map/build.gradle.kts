@@ -30,6 +30,7 @@ kotlin {
 dependencies {
     api(project(":core:model"))
     api(project(":core:themes"))
+    api(project(":core:nav"))
     api(libs.maplibre)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

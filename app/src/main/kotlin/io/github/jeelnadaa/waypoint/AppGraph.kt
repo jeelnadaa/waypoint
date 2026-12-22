@@ -39,6 +39,8 @@ class AppGraph(
     private val searchUrl: String = BuildConfig.SEARCH_URL,
     private val valhallaUrl: String = BuildConfig.VALHALLA_URL,
     private val clock: () -> Long = System::currentTimeMillis,
+    detailsUrl: String = BuildConfig.DETAILS_URL,
+    trafficUrl: String = "https://api.tomtom.com",
 ) {
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -55,14 +57,40 @@ class AppGraph(
     val searchAreas: io.github.jeelnadaa.waypoint.core.search.SearchAreaManager by lazy {
         io.github.jeelnadaa.waypoint.core.search.SearchAreaManager(
             io.github.jeelnadaa.waypoint.core.search.SearchAreaCatalog(http, searchUrl),
-            io.github.jeelnadaa.waypoint.core.search.SearchAreaInstaller(http, File(app.filesDir, "search")),
+            io.github.jeelnadaa.waypoint.core.search.SearchAreaInstaller(http, File(app.filesDir, "places")),
             appScope,
         )
     }
     val hybridSearch by lazy {
         io.github.jeelnadaa.waypoint.core.search.HybridSearch(photon) { searchAreas.state.value.installed }
     }
-    val valhalla by lazy { ValhallaClient(valhallaUrl, http) }
+    /** Opening hours, phone and address of a place (place page). */
+    val details by lazy { io.github.jeelnadaa.waypoint.core.search.PlaceDetailsClient(detailsUrl, http) }
+
+    /** Settings that requests read without suspending; kept current by [appScope]. */
+    @Volatile var latestSettings: io.github.jeelnadaa.waypoint.core.data.Settings? = null
+        private set
+
+    /** Saved, and in force for the very next route request. */
+    suspend fun setRouteOptions(o: io.github.jeelnadaa.waypoint.core.model.RouteOptions) {
+        settings.setRouteOptions(o)
+        latestSettings = latestSettings?.copy(routeOptions = o)
+    }
+
+    /** The owner's own key first, else one built into this APK (usually none). */
+    fun tomTomKey(s: io.github.jeelnadaa.waypoint.core.data.Settings? = latestSettings): String? =
+        s?.trafficApiKey?.trim()?.ifEmpty { null } ?: BuildConfig.TOMTOM_TRAFFIC_KEY.trim().ifEmpty { null }
+
+    val traffic by lazy { io.github.jeelnadaa.waypoint.core.nav.TrafficClient(http, { tomTomKey() }, trafficUrl) }
+
+    val valhalla by lazy { ValhallaClient(valhallaUrl, http, options = { latestSettings?.routeOptions ?: io.github.jeelnadaa.waypoint.core.model.RouteOptions() }) }
+
+    /** Routes with live travel times when a traffic key is set, quickest first. */
+    suspend fun route(
+        stops: List<io.github.jeelnadaa.waypoint.core.model.RouteStop>,
+        mode: io.github.jeelnadaa.waypoint.core.model.TravelMode,
+        units: Units,
+    ): List<io.github.jeelnadaa.waypoint.core.model.Route> = traffic.apply(router.route(stops, mode, units))
 
     /** Offline routing regions (tiles from the repo's "routing" release, SPEC.md §7.2). */
     val routingAreas: io.github.jeelnadaa.waypoint.core.routing.RoutingAreaManager by lazy {
@@ -93,13 +121,24 @@ class AppGraph(
     val places by lazy { PlacesRepository(Stores.places(app)) }
     val locationSource by lazy { LocationSource(app) }
     val player by lazy { PlayerTracker(locationSource, CompassSensor(app)) }
-    val offline by lazy { OfflineMaps(app) }
+    val offline by lazy { OfflineMaps(app, BuildConfig.OFFLINE_STYLE_URL) }
     val updates by lazy { UpdateChecker(http, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE) }
     val installer by lazy { UpdateInstaller(app) }
     val updateFile: File get() = File(app.cacheDir, "updates/app-release.apk")
 
     /** Application-wide scope for work that outlives screens (navigation, rerouting). */
+    /** Roundabouts turn clockwise where people drive on the left. The network's country, else the phone's region. */
+    val drivesOnLeft: Boolean by lazy {
+        val network = runCatching { app.getSystemService(android.telephony.TelephonyManager::class.java).networkCountryIso }.getOrNull()
+        io.github.jeelnadaa.waypoint.core.model.DriveSide.isLeft(network?.ifBlank { null } ?: java.util.Locale.getDefault().country)
+    }
+
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    init {
+        settings.settings.onEach { latestSettings = it }.launchIn(appScope)
+    }
+
     val voices by lazy { VoiceRepository(app.assets, File(packsDir, "voices")) }
     val packs by lazy {
         io.github.jeelnadaa.waypoint.core.packs.PackManager(
@@ -121,11 +160,12 @@ class AppGraph(
     val navigation by lazy {
         NavigationSession(
             scope = appScope,
-            router = { stops, mode, units -> router.route(stops, mode, units) },
+            router = ::route,
             say = { voicePlayer.say(it) },
             clock = clock,
             game = game,
             attributeLookup = { route -> router.attributes(route) },
+            trafficLookup = { route -> if (route.mode == io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE) traffic.onRoute(route) else null },
         )
     }
 

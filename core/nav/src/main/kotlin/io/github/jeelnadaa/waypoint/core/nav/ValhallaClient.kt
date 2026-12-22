@@ -7,6 +7,7 @@ import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
+import io.github.jeelnadaa.waypoint.core.model.RouteOptions
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
@@ -55,6 +56,8 @@ class ValhallaClient(
     private val baseUrl: String,
     private val http: OkHttpClient,
     private val language: String = "en-US",
+    /** Read for every request, so a changed setting applies to the next route (also on the phone's own engine). */
+    private val options: () -> RouteOptions = { RouteOptions() },
 ) : Router, RouteAttributeLookup {
     /** Returns the main route first, then alternatives (only requested when there are no stops). */
     override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> {
@@ -105,6 +108,15 @@ class ValhallaClient(
             }
         }
         put("costing", mode.valhallaCosting)
+        val avoid = options()
+        if (mode == TravelMode.DRIVE && avoid != RouteOptions()) putJsonObject("costing_options") {
+            putJsonObject(mode.valhallaCosting) {
+                // 0 = only when there is no other way.
+                if (avoid.avoidTolls) put("use_tolls", 0)
+                if (avoid.avoidHighways) put("use_highways", 0)
+                if (avoid.avoidFerries) put("use_ferry", 0)
+            }
+        }
         if (stops.size == 2) put("alternates", 2)
         putJsonObject("directions_options") {
             put("units", if (units == Units.METRIC) "kilometers" else "miles")
@@ -144,6 +156,7 @@ class ValhallaClient(
                             lengthMeters = (o.num("length") ?: 0.0) * unitsFactor,
                             timeSeconds = o.num("time") ?: 0.0,
                             beginShapeIndex = o["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: 0,
+                            roundaboutExit = o["roundabout_exit_count"]?.jsonPrimitive?.intOrNull,
                         )
                     },
                 )

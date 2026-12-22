@@ -24,6 +24,7 @@ androidxTestRunner = "1.7.0"
 espresso = "3.7.0"
 uiautomator = "2.4.1"
 carApp = "1.8.0"
+sqlite = "2.7.1"
 valhallaMobile = "0.6.6"
 valhallaModels = "0.6.0"
 androidxTestCore = "1.7.0"
@@ -69,6 +70,7 @@ androidx-test-rules = { module = "androidx.test:rules", version.ref = "androidxT
 espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 valhalla-mobile = { module = "io.github.rallista:valhalla-mobile", version.ref = "valhallaMobile" }
 valhalla-models-config = { module = "io.github.rallista:valhalla-models-config", version.ref = "valhallaModels" }
+androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
 car-app-projected = { module = "androidx.car.app:app-projected", version.ref = "carApp" }
 car-app-testing = { module = "androidx.car.app:app-testing", version.ref = "carApp" }

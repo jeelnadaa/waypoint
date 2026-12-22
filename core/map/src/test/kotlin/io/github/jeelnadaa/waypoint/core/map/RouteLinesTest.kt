@@ -1,0 +1,63 @@
+package io.github.jeelnadaa.waypoint.core.map
+
+import com.google.common.truth.Truth.assertThat
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.JamLevel
+import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteLeg
+import io.github.jeelnadaa.waypoint.core.model.RouteTraffic
+import io.github.jeelnadaa.waypoint.core.model.TrafficJam
+import io.github.jeelnadaa.waypoint.core.model.TravelMode
+import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.GuidanceEngine
+import org.junit.Test
+
+class RouteLinesTest {
+    private val step = 0.001 // ~111 m
+
+    /** 1.1 km north, then 1.1 km east; the turn is point 10. */
+    private val pts = (0..10).map { GeoPoint(it * step, 0.0) } + (1..10).map { GeoPoint(10 * step, it * step) }
+    private val turn = Maneuver(10, "", listOf("Harbor Ave"), 1112.0, 100.0, 10)
+    private val route = Route(
+        listOf(RouteLeg(pts, 2224.0, 200.0, listOf(Maneuver(1, "", listOf("Grand Blvd"), 1112.0, 100.0, 0), turn, Maneuver(4, "", emptyList(), 0.0, 0.0, 20)))),
+        2224.0, 200.0, TravelMode.DRIVE,
+        traffic = RouteTraffic(200.0, 60.0, listOf(TrafficJam(2, 5, JamLevel.SLOW, 20.0), TrafficJam(7, 12, JamLevel.STOPPED, 40.0))),
+    )
+
+    private fun guidanceAt(p: GeoPoint) = GuidanceEngine(route, Units.METRIC, clock = { 0L }).update(p, 12.0, 5.0).state
+
+    @Test fun theDrivenPartOfTheRouteDisappears() {
+        val here = GeoPoint(4.5 * step, 0.0)
+        val line = RouteLines.trip(route, guidanceAt(here), emptyList(), emptyList()).single()
+        assertThat(Geo.distance(line.points.first(), here)).isLessThan(2.0)
+        assertThat(line.points.last()).isEqualTo(pts.last())
+        // The jam behind is cut to what is left of it, the one ahead is whole.
+        assertThat(line.jams.map { it.level }).containsExactly(JamLevel.SLOW, JamLevel.STOPPED).inOrder()
+        assertThat(line.jams[0].points).hasSize(2)
+        assertThat(line.jams[1].points).hasSize(6)
+    }
+
+    @Test fun alternativesSayWhatTheyCostFromHere() {
+        val alt = route.copy(durationSeconds = 999.0)
+        val lines = RouteLines.trip(route, null, listOf(alt, alt), listOf(-240.0, 180.0))
+        assertThat(lines.drop(1).map { it.callout }).containsExactly("4 min faster", "+3 min").inOrder()
+        assertThat(lines.drop(1).map { it.faster }).containsExactly(true, false).inOrder()
+        assertThat(lines.drop(1).map { it.index }).containsExactly(1, 2).inOrder()
+    }
+
+    @Test fun theTurnArrowBendsAroundTheNextTurnOnceItIsNear() {
+        assertThat(RouteLines.turnArrow(route, guidanceAt(GeoPoint(2 * step, 0.0)))).isEmpty() // 890 m away
+        val arrow = RouteLines.turnArrow(route, guidanceAt(GeoPoint(9 * step, 0.0)))
+        assertThat(arrow).contains(pts[10])
+        assertThat(Geo.distance(arrow.first(), pts[10])).isWithin(1.0).of(28.0)
+        assertThat(Geo.distance(arrow.last(), pts[10])).isWithin(1.0).of(34.0)
+        assertThat(arrow.last().lon).isGreaterThan(0.0) // points along the street being turned into
+    }
+
+    @Test fun theCameraWidensWithSpeedAndClosesInForTheTurn() {
+        assertThat(DriveZoom.at(3.0, null)).isGreaterThan(DriveZoom.at(30.0, null))
+        assertThat(DriveZoom.at(28.0, 5_000.0)).isLessThan(DriveZoom.at(28.0, 200.0))
+    }
+}

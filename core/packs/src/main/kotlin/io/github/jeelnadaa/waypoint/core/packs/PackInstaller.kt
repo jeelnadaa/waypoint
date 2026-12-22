@@ -42,6 +42,7 @@ class PackInstaller(private val http: OkHttpClient, private val root: File, priv
             partial.deleteRecursively()
             unzip(zip, partial, maxBytes = info.size * 20 + 1_000_000)
             validate(info, partial)
+            if (info.kind == PackKind.THEME) localize(partial, File(parent, info.id))
             File(partial, VERSION_FILE).writeText(info.version.toString())
             val final = File(parent, info.id)
             val old = File(parent, ".${info.id}.old")
@@ -56,6 +57,11 @@ class PackInstaller(private val http: OkHttpClient, private val root: File, priv
             zip.delete()
             partial.deleteRecursively()
         }
+    }
+
+    /** Styles name their own files "wp-pack://sprite"; on the phone that is the folder the pack ends up in. */
+    private fun localize(dir: File, home: File) = dir.listFiles().orEmpty().filter { it.extension == "json" && it.name.startsWith("style") }.forEach { f ->
+        f.writeText(f.readText().replace("wp-pack://", "file://${home.absolutePath}/"))
     }
 
     fun remove(kind: PackKind, id: String): Boolean = File(dir(kind), id).takeIf { it.isDirectory }?.deleteRecursively() ?: false

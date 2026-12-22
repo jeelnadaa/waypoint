@@ -68,6 +68,16 @@ fun WaypointMap(
     onRouteClick: ((Int) -> Unit)? = null,
     onFeatureClick: ((TappedFeature) -> Unit)? = null,
     trafficApiKey: String? = null,
+    /** Places from the downloaded database for the visible area, and search results (always drawn, larger). */
+    places: List<MapPlace> = emptyList(),
+    results: List<MapPlace> = emptyList(),
+    incidents: List<io.github.jeelnadaa.waypoint.core.model.TrafficIncident> = emptyList(),
+    /** The next turn, painted on the road. */
+    turnArrow: List<GeoPoint> = emptyList(),
+    /** Zoom the camera eases to while following (closer when slow or near a turn); null keeps the user's zoom. */
+    followZoom: Double? = null,
+    /** Satellite photos under the roads and names; needs the TomTom key. */
+    satelliteKey: String? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -85,6 +95,7 @@ fun WaypointMap(
     var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
     val currentPlayer by rememberUpdatedState(player)
     val currentFollow by rememberUpdatedState(follow)
+    val currentFollowZoom by rememberUpdatedState(followZoom)
     val onClick by rememberUpdatedState(onMapClick)
     val onLongClick by rememberUpdatedState(onMapLongClick)
     val onIdle by rememberUpdatedState(onCameraIdle)
@@ -145,7 +156,8 @@ fun WaypointMap(
             }
             val featureCb = onFeature
             if (featureCb != null) {
-                val tapped = m.queryRenderedFeatures(box, *TrafficConfig.TAPPABLE_LAYERS.toTypedArray())
+                val tappable = m.style?.layers.orEmpty().map { it.id }.filter { TrafficConfig.isTappable(it) || it == MapOverlays.LYR_INCIDENTS }
+                val tapped = (if (tappable.isEmpty()) emptyList() else m.queryRenderedFeatures(box, *tappable.toTypedArray()))
                     .firstOrNull { f ->
                         f.hasProperty("name:en") || f.hasProperty("name") || f.hasProperty("housenumber")
                     }
@@ -163,7 +175,12 @@ fun WaypointMap(
                         val cat = rawCat.replace('_', ' ').replaceFirstChar { it.uppercase() }
                         val geom = tapped.geometry() as? org.maplibre.geojson.Point
                         val target = if (geom != null) GeoPoint(geom.latitude(), geom.longitude().wrapLon()) else GeoPoint(latLng.latitude, latLng.longitude.wrapLon())
-                        featureCb(TappedFeature(rawName, cat, target))
+                        fun text(key: String) = if (tapped.hasProperty(key)) tapped.getStringProperty(key).orEmpty() else ""
+                        val placeId = text("wpId").ifEmpty { null }
+                        val icon = text("icon")
+                        // The tiles number their places by OpenStreetMap id: that is how the place page finds opening hours.
+                        val osm = if (placeId == null && icon.isEmpty()) tapped.id()?.toDoubleOrNull()?.toLong() ?: 0L else 0L
+                        featureCb(TappedFeature(rawName, cat, target, osm, icon, placeId, incident = tapped.hasProperty("incident")))
                         return@addOnMapClickListener true
                     }
                 }
@@ -175,7 +192,12 @@ fun WaypointMap(
         m.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onGesture()
         }
+        var lastIdle = 0L
         m.addOnCameraIdleListener {
+            // Following moves the camera every frame, and every move ends in "idle": twice a second is plenty then.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (currentFollow != FollowMode.NONE && now - lastIdle < 500) return@addOnCameraIdleListener
+            lastIdle = now
             val pos = m.cameraPosition
             val target = pos.target ?: return@addOnCameraIdleListener
             val b = m.projection.visibleRegion.latLngBounds
@@ -197,10 +219,11 @@ fun WaypointMap(
         }
     }
 
-    LaunchedEffect(map, styleUri, colors) {
+    LaunchedEffect(map, styleUri, colors, satelliteKey) {
         val m = map ?: return@LaunchedEffect
         overlays = null
         val style = suspendCancellableCoroutine<Style> { cont -> m.setStyle(Style.Builder().fromUri(styleUri)) { cont.resume(it) } }
+        satelliteKey?.let { Satellite.addTo(style, it) }
         overlays = MapOverlays(style, colors, density.density)
     }
 
@@ -208,6 +231,9 @@ fun WaypointMap(
     LaunchedEffect(overlays, markers) { overlays?.setMarkers(markers) }
     LaunchedEffect(overlays, explored) { overlays?.setFog(explored) }
     LaunchedEffect(overlays, trafficApiKey) { overlays?.setTraffic(trafficApiKey) }
+    LaunchedEffect(overlays, places, results) { overlays?.setPlaces(places, results) }
+    LaunchedEffect(overlays, incidents) { overlays?.setIncidents(incidents) }
+    LaunchedEffect(overlays, turnArrow) { overlays?.setTurnArrow(turnArrow) }
 
     LaunchedEffect(map, cameraRequest?.token) {
         val m = map ?: return@LaunchedEffect
@@ -278,8 +304,12 @@ fun WaypointMap(
                 shownPoint = p
                 o.setPlayer(PlayerMarker(p, target.accuracyMeters, shownHeading, target.coneWidthDeg))
                 if (followMode != FollowMode.NONE) {
-                    // Zoom is kept (the user may have zoomed); orientation is always the mode's own.
+                    // Orientation is always the mode's own; the zoom eases toward [followZoom], or stays the user's.
                     val builder = CameraPosition.Builder().target(LatLng(p.lat, p.lon))
+                    currentFollowZoom?.let { z ->
+                        val at = m.cameraPosition.zoom
+                        if (kotlin.math.abs(z - at) > 0.01) builder.zoom(at + (z - at) * (1 - exp(-dt / ZOOM_TIME_CONSTANT_S)))
+                    }
                     if (followMode == FollowMode.HEADING_UP) builder.bearing(shownHeading).tilt(FollowCamera.HEADING_UP_TILT)
                     else builder.bearing(0.0).tilt(0.0)
                     m.moveCamera(CameraUpdateFactory.newCameraPosition(builder.build()))
@@ -288,6 +318,41 @@ fun WaypointMap(
                 if (settled) break
             }
         }
+    }
+}
+
+/** Photos between the ground and the roads: roads become see-through, blocks and terrain shading go. */
+internal object Satellite {
+    fun addTo(style: Style, key: String) {
+        val tiles = org.maplibre.android.style.sources.TileSet("2.1.0", TrafficConfig.satelliteUrl(key)).apply { maxZoom = 19f }
+        style.addSource(org.maplibre.android.style.sources.RasterSource("wp-satellite", tiles, 256))
+        val firstRoad = style.layers.firstOrNull { it is org.maplibre.android.style.layers.LineLayer && (it.id.startsWith("tunnel") || it.id.startsWith("road-")) }
+        val photos = org.maplibre.android.style.layers.RasterLayer("wp-satellite", "wp-satellite")
+        if (firstRoad != null) style.addLayerBelow(photos, firstRoad.id) else style.addLayer(photos)
+        style.layers.forEach { l ->
+            when {
+                l is org.maplibre.android.style.layers.FillExtrusionLayer -> style.removeLayer(l)
+                l is org.maplibre.android.style.layers.LineLayer && (l.id.startsWith("road-") || l.id.startsWith("bridge-") || l.id.startsWith("path") || l.id.startsWith("tunnel")) ->
+                    l.setProperties(org.maplibre.android.style.layers.PropertyFactory.lineOpacity(if (l.id.endsWith("-casing")) 0f else 0.38f))
+            }
+        }
+    }
+}
+
+/** How close the camera sits while driving: a wide view at speed, close in for the turn. */
+object DriveZoom {
+    fun at(speedMps: Double, metersToTurn: Double?): Double {
+        val kmh = speedMps * 3.6
+        val cruising = when {
+            kmh < 20 -> 17.6
+            kmh < 45 -> 17.2
+            kmh < 70 -> 16.6
+            kmh < 100 -> 15.9
+            else -> 15.3
+        }
+        // Start closing in about 12 seconds before the turn.
+        val near = metersToTurn != null && metersToTurn < maxOf(120.0, speedMps * 12)
+        return if (near) maxOf(cruising, 17.4) else cruising
     }
 }
 
@@ -329,6 +394,7 @@ internal object PlayerDeadband {
 
 private const val POSITION_GLIDE_S = 0.9
 private const val HEADING_TIME_CONSTANT_S = 0.12
+private const val ZOOM_TIME_CONSTANT_S = 1.1
 
 private fun Double.wrapLon(): Double {
     var l = this

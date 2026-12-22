@@ -6,45 +6,73 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
+import io.github.jeelnadaa.waypoint.R
+import io.github.jeelnadaa.waypoint.core.designsystem.WpBanner
+import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
+import io.github.jeelnadaa.waypoint.core.map.DriveZoom
+import io.github.jeelnadaa.waypoint.core.map.FollowMode
 import io.github.jeelnadaa.waypoint.core.map.MapMarker
-import io.github.jeelnadaa.waypoint.core.map.MapRoute
+import io.github.jeelnadaa.waypoint.core.map.RouteLines
 import io.github.jeelnadaa.waypoint.core.map.MarkerKind
 import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
-import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
+import io.github.jeelnadaa.waypoint.ui.Screen
+import io.github.jeelnadaa.waypoint.ui.toMapPlace
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onRequestLocation: () -> Unit) {
     val theme = state.theme ?: return
-    val colors = remember(theme.id) { theme.overlayColors() }
+    val colors = remember(theme.id, state.mapIsNight) { theme.overlayColors(state.mapIsNight) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomPanel = when (state.mapMode) {
         MapMode.Browse -> 290.dp
         is MapMode.PlaceSelected -> 330.dp
         is MapMode.Planning -> 330.dp
-        is MapMode.Trip -> if (state.mapMode.hud) 330.dp else 150.dp
+        is MapMode.Results -> 330.dp
+        is MapMode.Trip -> if (state.mapMode.hud) 330.dp else 150.dp + 52.dp * (state.nav?.alternatives?.size ?: 0)
     }
     val topPanel = when (state.mapMode) {
         is MapMode.Planning -> 200.dp
-        is MapMode.Trip -> if (state.mapMode.hud) 210.dp else 200.dp
+        // Driving, the arrow sits low: the road ahead matters, not the road behind.
+        is MapMode.Trip -> if (state.mapMode.hud) 210.dp else 340.dp
         else -> 80.dp
     }
+    val nav = state.nav
+    val trip = state.mapMode is MapMode.Trip && nav != null
+    val worldMap = state.screen == Screen.WorldMap
+    val routes = remember(state.mapMode, nav) {
+        when (val mode = state.mapMode) {
+            is MapMode.Planning -> RouteLines.planning(mode.routes, mode.selected)
+            is MapMode.Trip -> nav?.let { RouteLines.trip(it.route, it.guidance, it.alternatives, it.alternativeDeltas) }.orEmpty()
+            else -> emptyList()
+        }
+    }
+    val results = remember(state.mapMode) {
+        (state.mapMode as? MapMode.Results ?: (state.mapMode as? MapMode.PlaceSelected)?.from)?.places.orEmpty().map { it.toMapPlace() }
+    }
+    val turnArrow = remember(trip, nav?.route, nav?.guidance) { if (trip && nav != null) RouteLines.turnArrow(nav.route, nav.guidance) else emptyList() }
     Box(Modifier.fillMaxSize()) {
-        val trafficKey = if (state.settings?.trafficEnabled == true) vm.effectiveTrafficKey(state.settings) else null
+        val key = vm.effectiveTrafficKey(state.settings)
+        val trafficOn = state.settings?.trafficEnabled == true
         WaypointMap(
             styleUri = theme.styleUriFor(state.mapIsNight),
             colors = colors,
             player = player?.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, player.heading.heading, player.heading.coneWidthDeg) },
-            routes = routesFor(state),
+            routes = routes,
             markers = markersFor(state),
             follow = state.follow,
             explored = state.explored,
@@ -58,71 +86,38 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             onUserGesture = vm::onUserGesture,
             onRouteClick = vm::selectRoute,
             onFeatureClick = vm::onFeatureClick,
-            trafficApiKey = trafficKey,
+            trafficApiKey = key.takeIf { trafficOn && !worldMap },
+            places = if (worldMap) emptyList() else state.mapPlaces,
+            results = results,
+            incidents = if (trafficOn && !worldMap) state.incidents else emptyList(),
+            turnArrow = turnArrow,
+            followZoom = if (trip && state.follow == FollowMode.HEADING_UP) DriveZoom.at(player?.fix?.speedMps ?: 0.0, nav?.guidance?.next?.distanceMeters) else null,
+            satelliteKey = key.takeIf { state.settings?.satellite == true && !worldMap },
             modifier = Modifier.fillMaxSize(),
         )
-        if (state.screen == io.github.jeelnadaa.waypoint.ui.Screen.WorldMap) return@Box
+        if (worldMap) return@Box
         when (val mode = state.mapMode) {
             MapMode.Browse -> BrowseOverlay(state, player, vm, onRequestLocation)
             is MapMode.PlaceSelected -> PlaceSheet(state, player, mode, vm)
             is MapMode.Planning -> PlannerOverlay(state, mode, vm)
+            is MapMode.Results -> ResultsOverlay(state, player, mode, vm)
             is MapMode.Trip -> TripOverlay(state, player, mode, vm)
         }
-    }
-}
-
-private fun routesFor(state: AppUiState): List<MapRoute> = when (val mode = state.mapMode) {
-    is MapMode.Planning -> {
-        val ref = mode.routes.getOrNull(mode.selected) ?: mode.routes.firstOrNull()
-        mode.routes.mapIndexed { i, r ->
-            val primary = i == mode.selected
-            val others = mode.routes.filterIndexed { j, _ -> j != i }
-            MapRoute(
-                points = r.points,
-                primary = primary,
-                index = i,
-                callout = ref?.let { RouteAlternatives.calloutLabel(r, it, isPrimary = primary) },
-                calloutPoint = RouteAlternatives.calloutPoint(r, others),
-                faster = !primary && ref != null && RouteAlternatives.isFaster(r, ref),
-            )
+        if (state.quickOpen) QuickSheet(state, vm)
+        state.message?.let { text ->
+            LaunchedEffect(text) {
+                delay(5_000)
+                vm.dismissMessage()
+            }
+            WpBanner(WpIcons.Info, text, null, stringResource(R.string.done), vm::dismissMessage, Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
         }
     }
-    is MapMode.Trip -> {
-        val nav = state.nav ?: return emptyList()
-        buildList {
-            val legIdx = (nav.guidance?.currentLegIndex ?: 0).coerceIn(0, (nav.route.legs.size - 1).coerceAtLeast(0))
-            if (nav.route.legs.size > 1 && legIdx < nav.route.legs.lastIndex) {
-                val splitIdx = nav.route.legs.take(legIdx + 1).sumOf { (it.points.size - 1).coerceAtLeast(0) }
-                    .coerceIn(0, (nav.route.points.size - 1).coerceAtLeast(0))
-                val currentPts = nav.route.points.take(splitIdx + 1)
-                val futurePts = nav.route.points.drop(splitIdx)
-                add(MapRoute(currentPts, primary = true, index = 0))
-                if (futurePts.size >= 2) {
-                    add(MapRoute(futurePts, primary = false, index = -1, futureLeg = true))
-                }
-            } else {
-                add(MapRoute(nav.route.points, primary = true, index = 0))
-            }
-            nav.alternatives.forEachIndexed { idx, alt ->
-                add(
-                    MapRoute(
-                        points = alt.points,
-                        primary = false,
-                        index = idx + 1,
-                        callout = RouteAlternatives.deltaLabel(alt, nav.route),
-                        calloutPoint = RouteAlternatives.calloutPoint(alt, listOf(nav.route)),
-                        faster = RouteAlternatives.isFaster(alt, nav.route),
-                    ),
-                )
-            }
-        }
-    }
-    else -> emptyList()
 }
 
 private fun markersFor(state: AppUiState): List<MapMarker> = when (val mode = state.mapMode) {
     MapMode.Browse -> state.saved.map { MapMarker("saved:${it.id}", it.point, MarkerKind.SAVED) }
     is MapMode.PlaceSelected -> listOf(MapMarker(mode.place.id, mode.place.point, MarkerKind.SELECTED))
+    is MapMode.Results -> emptyList()
     is MapMode.Planning -> stopMarkers(mode.stops)
     is MapMode.Trip -> stopMarkers(mode.stops)
 }

@@ -70,10 +70,9 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val a = area ?: return@WpPrimaryButton
-                    val theme = state.theme ?: return@WpPrimaryButton
                     scope.launch {
                         runCatching {
-                            val id = vm.offline.download(newAreaName, theme.styleUri, a.south, a.west, a.north, a.east, density)
+                            val id = vm.offline.download(newAreaName, a.south, a.west, a.north, a.east, density)
                             refresh()
                             vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
                         }.onFailure { error = it.message }

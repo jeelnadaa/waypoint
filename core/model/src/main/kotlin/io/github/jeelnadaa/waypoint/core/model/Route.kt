@@ -17,6 +17,8 @@ data class Maneuver(
     val lengthMeters: Double,
     val timeSeconds: Double,
     val beginShapeIndex: Int,
+    /** Which exit to take, for roundabouts (1 = first). */
+    val roundaboutExit: Int? = null,
 )
 
 data class RouteLeg(
@@ -33,6 +35,10 @@ data class Route(
     val mode: TravelMode,
     /** Speed limits and turn lanes from Valhalla trace_attributes (empty until loaded or unavailable). */
     val attributes: RouteAttributes = RouteAttributes(),
+    /** Live traffic, when known; the durations above then already include it (see [withTraffic]). */
+    val traffic: RouteTraffic? = null,
+    /** Travel time without traffic. */
+    val freeFlowSeconds: Double = durationSeconds,
 ) {
     /** Whole route geometry, legs joined (shared endpoints not repeated). */
     val points: List<GeoPoint> by lazy {

@@ -34,7 +34,17 @@ data class PlanStop(val place: Place?, val passThrough: Boolean = false) {
 
 sealed interface MapMode {
     data object Browse : MapMode
-    data class PlaceSelected(val place: Place, val savedId: String? = null) : MapMode
+    /** [from]: the result list this place was picked from; "back" returns to it. */
+    data class PlaceSelected(val place: Place, val savedId: String? = null, val from: Results? = null) : MapMode
+    /** A list of places with pins: a category ("Fuel") or a search shown on the map. */
+    data class Results(
+        val category: io.github.jeelnadaa.waypoint.core.search.PlaceCategory? = null,
+        val query: String = "",
+        val near: io.github.jeelnadaa.waypoint.core.model.GeoPoint,
+        val places: List<Place> = emptyList(),
+        val loading: Boolean = false,
+        val failed: Boolean = false,
+    ) : MapMode
     data class Planning(
         val stops: List<PlanStop>,
         val mode: TravelMode,
@@ -85,11 +95,19 @@ data class AppUiState(
     val packs: io.github.jeelnadaa.waypoint.core.packs.PacksState = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
     /** Regions for offline routing (SPEC.md §7.2). */
     val routingAreas: io.github.jeelnadaa.waypoint.core.routing.AreasState = io.github.jeelnadaa.waypoint.core.routing.AreasState(),
-    /** Regions for offline place search (`WPSI1`). */
+    /** Regions whose places can be downloaded (SPEC.md §7.3). */
     val searchAreas: io.github.jeelnadaa.waypoint.core.search.SearchAreasState = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(),
     /** Resolved day/night flag for map style variants. */
     val mapIsNight: Boolean = true,
     val muted: Boolean = false,
+    /** World, voice and layers sheet over the map (also during a trip). */
+    val quickOpen: Boolean = false,
+    /** Opening hours and more for the open place page; null until loaded or when unknown. */
+    val details: io.github.jeelnadaa.waypoint.core.search.PlaceDetails? = null,
+    /** Places of the downloaded database in the visible area. */
+    val mapPlaces: List<io.github.jeelnadaa.waypoint.core.map.MapPlace> = emptyList(),
+    /** Accidents, closures and roadworks in the visible area. */
+    val incidents: List<io.github.jeelnadaa.waypoint.core.model.TrafficIncident> = emptyList(),
     val progress: io.github.jeelnadaa.waypoint.feature.game.Progress = io.github.jeelnadaa.waypoint.feature.game.Progress(),
     val exploredCells: Int = 0,
     /** Explored cell centres in the visible area, when fog is shown. */

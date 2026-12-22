@@ -60,7 +60,8 @@ class CarRoutePreviewScreen(
                         )
                         val delta = if (i == 0) "" else io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(route, r.first())
                         val via = route.viaStreets.firstOrNull()?.let { carContext.getString(R.string.car_via, it) }
-                        val sub = listOfNotNull(via, delta.takeIf { it.isNotEmpty() }).joinToString(" · ")
+                        val traffic = route.traffic?.delaySeconds?.takeIf { it >= 60 }?.let { carContext.getString(R.string.car_traffic_delay, Format.duration(it)) }
+                        val sub = listOfNotNull(via, delta.takeIf { it.isNotEmpty() }, traffic).joinToString(" · ")
                         addItem(
                             Row.Builder().setTitle(summary).apply {
                                 if (sub.isNotEmpty()) addText(sub)

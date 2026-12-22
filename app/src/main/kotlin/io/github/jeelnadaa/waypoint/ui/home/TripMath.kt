@@ -35,10 +35,10 @@ object TripMath {
 
     /** Valhalla maneuver types that turn left, right or go straight, for the arrow icon. */
     fun direction(type: Int): Int = when (type) {
-        9, 10, 11, 12, 13 -> 1 // slight right, right, sharp right, u-turn right, ramp right... treated as right
-        14, 15, 16, 17 -> -1 // left family
-        18, 20, 23 -> 1 // ramp/exit/keep right
-        19, 21, 24 -> -1 // ramp/exit/keep left
+        9, 10, 11, 12 -> 1 // slight, normal, sharp, u-turn right
+        13, 14, 15, 16 -> -1 // u-turn, sharp, normal, slight left
+        18, 20, 23, 37 -> 1 // ramp, exit, keep, merge right
+        19, 21, 24, 38 -> -1 // ramp, exit, keep, merge left
         else -> 0
     }
 }

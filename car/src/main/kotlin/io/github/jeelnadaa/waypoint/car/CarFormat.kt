@@ -29,8 +29,8 @@ object CarFormat {
         }
     }
 
-    /** Valhalla maneuver type -> Car App Library maneuver type. */
-    fun maneuverType(valhalla: Int): Int = when (valhalla) {
+    /** Valhalla maneuver type -> Car App Library maneuver type. A roundabout with a known [exit] says so on the car's own displays. */
+    fun maneuverType(valhalla: Int, drivesOnLeft: Boolean = false, exit: Int? = null): Int = when (valhalla) {
         1, 2, 3 -> Maneuver.TYPE_DEPART
         4 -> Maneuver.TYPE_DESTINATION
         5 -> Maneuver.TYPE_DESTINATION_RIGHT
@@ -54,8 +54,11 @@ object CarFormat {
         25 -> Maneuver.TYPE_MERGE_SIDE_UNSPECIFIED
         37 -> Maneuver.TYPE_MERGE_RIGHT
         38 -> Maneuver.TYPE_MERGE_LEFT
-        26 -> Maneuver.TYPE_ROUNDABOUT_ENTER_CCW
-        27 -> Maneuver.TYPE_ROUNDABOUT_EXIT_CCW
+        26 -> when {
+            exit != null && exit > 0 -> if (drivesOnLeft) Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW else Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW
+            else -> if (drivesOnLeft) Maneuver.TYPE_ROUNDABOUT_ENTER_CW else Maneuver.TYPE_ROUNDABOUT_ENTER_CCW
+        }
+        27 -> if (drivesOnLeft) Maneuver.TYPE_ROUNDABOUT_EXIT_CW else Maneuver.TYPE_ROUNDABOUT_EXIT_CCW
         28, 29 -> Maneuver.TYPE_FERRY_BOAT
         else -> Maneuver.TYPE_UNKNOWN
     }
@@ -71,7 +74,8 @@ object CarFormat {
         Maneuver.TYPE_TURN_SHARP_LEFT -> R.drawable.ic_mnv_sharp_left
         Maneuver.TYPE_TURN_SHARP_RIGHT -> R.drawable.ic_mnv_sharp_right
         Maneuver.TYPE_U_TURN_LEFT, Maneuver.TYPE_U_TURN_RIGHT -> R.drawable.ic_mnv_uturn
-        Maneuver.TYPE_ROUNDABOUT_ENTER_CCW, Maneuver.TYPE_ROUNDABOUT_EXIT_CCW -> R.drawable.ic_mnv_roundabout
+        Maneuver.TYPE_ROUNDABOUT_ENTER_CCW, Maneuver.TYPE_ROUNDABOUT_EXIT_CCW, Maneuver.TYPE_ROUNDABOUT_ENTER_CW, Maneuver.TYPE_ROUNDABOUT_EXIT_CW,
+        Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW, Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW -> R.drawable.ic_mnv_roundabout
         Maneuver.TYPE_DESTINATION, Maneuver.TYPE_DESTINATION_LEFT, Maneuver.TYPE_DESTINATION_RIGHT -> R.drawable.ic_mnv_arrive
         else -> R.drawable.ic_mnv_straight
     }

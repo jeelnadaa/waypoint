@@ -4,6 +4,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleBlur
@@ -26,6 +27,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.lineBlur
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
@@ -61,14 +63,20 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
     private val calloutImages = HashSet<String>()
     private var lastAccuracyKey = ""
     private var activeTrafficKey: String? = null
-    private val firstSymbolId: String? = style.layers.firstOrNull { it is SymbolLayer }?.id
+    /** Routes go above the 3D buildings but below every name; traffic goes below the buildings, on the roads. */
+    private val firstSymbolId: String? = style.layers.dropWhile { it !is FillExtrusionLayer }.firstOrNull { it is SymbolLayer }?.id
+        ?: style.layers.firstOrNull { it is SymbolLayer }?.id
+    private val trafficAnchorId: String? = style.layers.firstOrNull { it is SymbolLayer }?.id
+    private val incidents = GeoJsonSource(SRC_INCIDENTS)
+    private val turn = GeoJsonSource(SRC_TURN)
 
     init {
-        style.addImage(IMG_ARROW, MarkerBitmaps.arrow(colors.player, colors.playerStroke, density))
+        style.addImage(IMG_ARROW, MarkerBitmaps.arrow(colors.arrow, colors.player, colors.playerStroke, density))
         MarkerBitmaps.CONE_WIDTHS.forEach { style.addImage("wp-cone-$it", MarkerBitmaps.cone(colors.player, it, density)) }
-        style.addImage(IMG_PIN, MarkerBitmaps.pin(colors.route, colors.playerStroke, density))
-        style.addImage(IMG_STOP, MarkerBitmaps.dot(colors.route, colors.playerStroke, density))
-        style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.playerStroke, colors.route, density, sizeDp = 18))
+        style.addImage(IMG_PIN, MarkerBitmaps.pin(colors.poiShape, colors.route, colors.playerStroke, density))
+        style.addImage(IMG_STOP, MarkerBitmaps.dot(colors.poiShape, colors.route, colors.playerStroke, density))
+        style.addImage(IMG_SAVED, MarkerBitmaps.dot(colors.poiShape, colors.playerStroke, colors.route, density, sizeDp = 20))
+        style.addImage(IMG_TURN, MarkerBitmaps.turnHead(TURN_COLOR, colors.routeCasing, density))
 
         // Place routes beneath the first symbol layer so surrounding road/place names stay legible.
         val firstSymbol = firstSymbolId
@@ -95,28 +103,53 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         style.addSource(callouts)
         style.addSource(markers)
         style.addSource(player)
+        style.addSource(incidents)
+        style.addSource(turn)
 
+        // Lines grow with the zoom, so they always sit on their road.
+        fun wide(at10: Float, at16: Float, at19: Float) = lineWidth(Expression.interpolate(Expression.exponential(1.4f), Expression.zoom(),
+            Expression.stop(10, at10), Expression.stop(16, at16), Expression.stop(19, at19)))
         val isPrimary = Expression.eq(Expression.get("primary"), Expression.literal(true))
         val isFuture = Expression.eq(Expression.get("futureLeg"), Expression.literal(true))
         val isAlt = Expression.all(Expression.not(isPrimary), Expression.not(isFuture))
         addBelowSymbols(LineLayer(LYR_ROUTE_ALT_CASING, SRC_ROUTES).withFilter(isAlt).withProperties(
-            lineColor(colors.routeCasing), lineWidth(10f), lineOpacity(0.5f), lineCap(Property.LINE_CAP_ROUND),
+            lineColor(colors.routeCasing), wide(7f, 11f, 18f), lineOpacity(0.55f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
         ))
         addBelowSymbols(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(isAlt).withProperties(
-            lineColor(colors.routeAlt), lineWidth(6.5f), lineOpacity(0.92f), lineCap(Property.LINE_CAP_ROUND),
+            lineColor(colors.routeAlt), wide(4.5f, 7.5f, 13f), lineOpacity(0.95f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
         ))
         addBelowSymbols(LineLayer(LYR_ROUTE_FUTURE, SRC_ROUTES).withFilter(isFuture).withProperties(
             lineColor(colors.route), lineWidth(5.5f), lineOpacity(0.5f), lineDasharray(arrayOf(2f, 2f)),
             lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND),
         ))
-        addBelowSymbols(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isPrimary).withProperties(
-            lineColor(colors.routeCasing), lineWidth(12f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        val isLine = Expression.all(isPrimary, Expression.not(Expression.has("jam")))
+        if (colors.routeGlow) addBelowSymbols(LineLayer("wp-route-glow", SRC_ROUTES).withFilter(isLine).withProperties(
+            lineColor(colors.route), wide(18f, 30f, 46f), lineBlur(14f), lineOpacity(0.55f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ))
-        addBelowSymbols(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isPrimary).withProperties(
-            lineColor(colors.route), lineWidth(7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        addBelowSymbols(LineLayer(LYR_ROUTE_CASING, SRC_ROUTES).withFilter(isLine).withProperties(
+            lineColor(colors.routeCasing), wide(8f, 13.5f, 22f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        addBelowSymbols(LineLayer(LYR_ROUTE, SRC_ROUTES).withFilter(isLine).withProperties(
+            lineColor(colors.route), wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
             *listOfNotNull(colors.routeDash?.let { lineDasharray(it.toTypedArray()) }).toTypedArray(),
+        ))
+        addBelowSymbols(LineLayer("wp-route-jam", SRC_ROUTES).withFilter(Expression.has("jam")).withProperties(
+            lineColor(Expression.match(Expression.get("jam"), Expression.color(colors.traffic.moderate),
+                Expression.stop("HEAVY", Expression.color(colors.traffic.heavy)), Expression.stop("STOPPED", Expression.color(colors.traffic.severe)))),
+            wide(5f, 9f, 16f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        val isHead = Expression.has("bearing")
+        addBelowSymbols(LineLayer("wp-turn-casing", SRC_TURN).withFilter(Expression.not(isHead)).withProperties(
+            lineColor(colors.routeCasing), wide(4f, 8.5f, 15f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+        addBelowSymbols(LineLayer("wp-turn", SRC_TURN).withFilter(Expression.not(isHead)).withProperties(
+            lineColor(TURN_COLOR), wide(3f, 5.5f, 11f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+        addBelowSymbols(SymbolLayer("wp-turn-head", SRC_TURN).withFilter(isHead).withProperties(
+            iconImage(IMG_TURN), iconRotate(Expression.get("bearing")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true)))
+        style.addLayer(SymbolLayer(LYR_INCIDENTS, SRC_INCIDENTS).withProperties(
+            iconImage(Expression.get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true),
         ))
         style.addLayer(SymbolLayer(LYR_ROUTE_CALLOUTS, SRC_CALLOUTS).withProperties(
             iconImage(Expression.get("icon")),
@@ -213,7 +246,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
                 lineJoin(Property.LINE_JOIN_ROUND),
             )
         }
-        val anchor = listOf(LYR_ROUTE_ALT_CASING, firstSymbolId).firstOrNull { it != null && style.getLayer(it) != null }
+        val anchor = listOf(trafficAnchorId, LYR_ROUTE_ALT_CASING, firstSymbolId).firstOrNull { it != null && style.getLayer(it) != null }
         if (anchor != null) {
             style.addLayerBelow(casing, anchor)
             style.addLayerBelow(layer, anchor)
@@ -232,7 +265,13 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
                 addNumberProperty("routeIndex", r.index)
             }
         }
-        routes.setGeoJson(FeatureCollection.fromFeatures(features))
+        val jams = list.filter { it.primary }.flatMap { it.jams }.filter { it.points.size >= 2 }.map { j ->
+            Feature.fromGeometry(LineString.fromLngLats(j.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+                addBooleanProperty("primary", true)
+                addStringProperty("jam", j.level.name)
+            }
+        }
+        routes.setGeoJson(FeatureCollection.fromFeatures(features + jams))
 
         // Build callout pill images cleanly; reuse cached bitmaps by key so pan/updates stay cheap.
         val activeKeys = HashSet<String>()
@@ -248,7 +287,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
                     r.faster -> Triple(colors.surface, colors.route, colors.route)
                     else -> Triple(colors.surface, colors.onSurface, colors.border)
                 }
-                style.addImage(imgKey, MarkerBitmaps.routeCallout(label, bg, fg, border, density))
+                style.addImage(imgKey, MarkerBitmaps.routeCallout(label, colors.poiShape, bg, fg, border, density))
             }
             Feature.fromGeometry(Point.fromLngLat(pt.lon, pt.lat)).apply {
                 addStringProperty("icon", imgKey)
@@ -264,6 +303,51 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         }
         callouts.setGeoJson(FeatureCollection.fromFeatures(calloutFeatures))
     }
+
+    /** The next turn as an arrow painted on the road; empty = none. */
+    fun setTurnArrow(points: List<GeoPoint>) {
+        if (points.size < 2) {
+            turn.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return
+        }
+        val tip = points.last()
+        val head = Feature.fromGeometry(Point.fromLngLat(tip.lon, tip.lat)).apply {
+            addNumberProperty("bearing", io.github.jeelnadaa.waypoint.core.model.Geo.bearing(points[points.size - 2], tip))
+        }
+        turn.setGeoJson(FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) })), head)))
+    }
+
+    private var hasPlaces = false
+
+    /** Places from the downloaded database, and search results. The world's style owns how they look. */
+    fun setPlaces(places: List<MapPlace>, results: List<MapPlace>) {
+        fun put(source: String, list: List<MapPlace>) = style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(FeatureCollection.fromFeatures(list.map { p ->
+            Feature.fromGeometry(Point.fromLngLat(p.point.lon, p.point.lat)).apply {
+                addStringProperty("name", p.name)
+                addStringProperty("icon", p.icon.ifEmpty { "star" })
+                addNumberProperty("rank", p.rank)
+                addStringProperty("wpId", p.id)
+            }
+        }))
+        if (places.isNotEmpty() || results.isNotEmpty() || hasPlaces) {
+            put("places", places)
+            put("results", results)
+        }
+        hasPlaces = places.isNotEmpty() || results.isNotEmpty()
+    }
+
+    fun setIncidents(list: List<io.github.jeelnadaa.waypoint.core.model.TrafficIncident>) = incidents.setGeoJson(FeatureCollection.fromFeatures(list.map { i ->
+        Feature.fromGeometry(Point.fromLngLat(i.point.lon, i.point.lat)).apply {
+            addStringProperty("icon", when (i.kind) {
+                io.github.jeelnadaa.waypoint.core.model.IncidentKind.ACCIDENT -> "road-accident"
+                io.github.jeelnadaa.waypoint.core.model.IncidentKind.CLOSED -> "roadblock"
+                io.github.jeelnadaa.waypoint.core.model.IncidentKind.ROADWORKS -> "construction"
+                else -> "caution"
+            })
+            addStringProperty("name", listOf(i.description, i.road).filter { it.isNotBlank() }.joinToString(" · "))
+            addStringProperty("incident", i.kind.name)
+        }
+    }))
 
     fun setMarkers(list: List<MapMarker>) {
         val features = list.map { m ->
@@ -313,6 +397,11 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         private const val SRC_FOG = "wp-fog"
         private const val SRC_EXPLORED = "wp-explored"
         private const val SRC_TRAFFIC = "wp-traffic"
+        private const val SRC_INCIDENTS = "wp-incidents"
+        private const val SRC_TURN = "wp-turn"
+        internal const val LYR_INCIDENTS = "wp-incidents"
+        private const val IMG_TURN = "wp-turn-head"
+        private const val TURN_COLOR = 0xFFFFFFFF.toInt()
         private const val LYR_TRAFFIC_CASING = "wp-traffic-casing"
         private const val LYR_TRAFFIC = "wp-traffic-flow"
         private const val LYR_FOG = "wp-fog"

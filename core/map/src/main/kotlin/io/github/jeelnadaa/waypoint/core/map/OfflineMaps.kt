@@ -33,23 +33,31 @@ data class OfflineArea(
 private data class RegionMeta(val name: String, val createdAt: Long)
 
 /** Offline maps (SPEC.md §4.2): ambient cache plus downloadable regions, on top of MapLibre's offline database. */
-class OfflineMaps(context: Context) {
+class OfflineMaps(
+    context: Context,
+    /** Lists the shared tiles and fonts (tools/themegen/offline-style.json). The downloader reads styles over HTTPS only. */
+    private val recipeUrl: String,
+) {
+    private val prefs = context.applicationContext.getSharedPreferences("offline-maps", Context.MODE_PRIVATE)
     private val manager = OfflineManager.getInstance(context.applicationContext)
 
     fun configure() {
-        manager.setMaximumAmbientCacheSize(AMBIENT_CACHE_BYTES, object : OfflineManager.FileSourceCallback {
-            override fun onSuccess() = Unit
-            override fun onError(message: String) = Unit
-        })
+        manager.setMaximumAmbientCacheSize(AMBIENT_CACHE_BYTES, QUIET)
+        // Tiles keep one address for ever, so ask for newer ones once a month. Without internet the old ones still show.
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(REFRESHED, 0) > REFRESH_EVERY_MS) {
+            manager.invalidateAmbientCache(QUIET)
+            prefs.edit().putLong(REFRESHED, now).apply()
+        }
         manager.setOfflineMapboxTileCountLimit(MAX_TILES)
     }
 
     suspend fun list(): List<OfflineArea> = regions().map { it.toArea(status(it)) }
 
-    /** Starts downloading [bounds] for [styleUri]. Tiles are shared by all themes, so one download covers every world. */
-    suspend fun download(name: String, styleUri: String, south: Double, west: Double, north: Double, east: Double, pixelRatio: Float): Long {
+    /** Starts downloading an area. Tiles are shared by all themes, so one download covers every world. */
+    suspend fun download(name: String, south: Double, west: Double, north: Double, east: Double, pixelRatio: Float): Long {
         val bounds = LatLngBounds.from(north, east, south, west)
-        val def = OfflineTilePyramidRegionDefinition(styleUri, bounds, MIN_ZOOM.toDouble(), MAX_ZOOM.toDouble(), pixelRatio)
+        val def = OfflineTilePyramidRegionDefinition(recipeUrl, bounds, MIN_ZOOM.toDouble(), MAX_ZOOM.toDouble(), pixelRatio)
         val meta = json.encodeToString(RegionMeta.serializer(), RegionMeta(name, System.currentTimeMillis())).encodeToByteArray()
         val region = suspendCancellableCoroutine<OfflineRegion> { cont ->
             manager.createOfflineRegion(def, meta, object : OfflineManager.CreateOfflineRegionCallback {
@@ -126,6 +134,12 @@ class OfflineMaps(context: Context) {
         const val MAX_ZOOM = 14
         const val AMBIENT_CACHE_BYTES = 250L * 1024 * 1024
         const val MAX_TILES = 150_000L
+        private const val REFRESHED = "refreshed"
+        private const val REFRESH_EVERY_MS = 30L * 24 * 3600 * 1000
+        private val QUIET = object : OfflineManager.FileSourceCallback {
+            override fun onSuccess() = Unit
+            override fun onError(message: String) = Unit
+        }
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

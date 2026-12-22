@@ -8,104 +8,167 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import kotlin.math.cos
+import kotlin.math.sin
 
-/** Draws the theme-coloured player arrow, heading cones and pins. Sizes are in px for [density]. */
+/** Draws the player arrow, heading cones, pins and route labels in each world's colours and shapes. Sizes are dp x [density]. */
 internal object MarkerBitmaps {
     val CONE_WIDTHS = listOf(30, 45, 60, 75, 90, 105, 120)
 
     fun coneName(widthDeg: Double): String = "wp-cone-" + CONE_WIDTHS.minBy { kotlin.math.abs(it - widthDeg) }
 
-    fun arrow(fill: Int, stroke: Int, density: Float): Bitmap {
-        val s = (44 * density).toInt()
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val u = s / 44f
-        val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(fill, 60) }
-        c.drawCircle(s / 2f, s / 2f, 20 * u, halo)
-        val path = Path().apply {
-            moveTo(22 * u, 6 * u)
-            lineTo(35 * u, 36 * u)
-            lineTo(22 * u, 29 * u)
-            lineTo(9 * u, 36 * u)
-            close()
-        }
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill; style = Paint.Style.FILL })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = stroke; style = Paint.Style.STROKE; strokeWidth = 2.5f * u; strokeJoin = Paint.Join.ROUND
-        })
+    private inline fun draw(widthDp: Int, heightDp: Int, density: Float, block: Canvas.() -> Unit): Bitmap {
+        val bmp = Bitmap.createBitmap((widthDp * density).toInt(), (heightDp * density).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply { scale(density, density) }.block()
         return bmp
+    }
+
+    private fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c }
+    private fun stroke(c: Int, w: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = c
+        style = Paint.Style.STROKE
+        strokeWidth = w
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private fun polygon(vararg xy: Float) = Path().apply {
+        moveTo(xy[0], xy[1])
+        for (i in 2 until xy.size step 2) lineTo(xy[i], xy[i + 1])
+        close()
+    }
+
+    /** The player, 48 dp, pointing up. [kind] is one of MapTokens.ARROWS. */
+    fun arrow(kind: String, color: Int, outline: Int, density: Float): Bitmap = draw(48, 48, density) {
+        // Soft shadow under every arrow: it lifts off busy streets.
+        drawCircle(24f, 25f, 21f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(24f, 25f, 21f, intArrayOf(Color.argb(95, 0, 0, 0), Color.TRANSPARENT), floatArrayOf(0.35f, 1f), Shader.TileMode.CLAMP)
+        })
+        when (kind) {
+            "pixel" -> {
+                // An arrow built from blocks, outline first.
+                val cells = listOf("...XX...", "..XXXX..", ".XXXXXX.", "XXXXXXXX", "XX.XX.XX", "X..XX..X", "...XX...", "...XX...")
+                for (pass in 0..1) cells.forEachIndexed { y, row ->
+                    row.forEachIndexed { x, ch ->
+                        if (ch == 'X') {
+                            val l = 10f + x * 3.5f
+                            val t = 8f + y * 3.9f
+                            if (pass == 0) drawRect(l - 2f, t - 2f, l + 5.5f, t + 5.9f, fill(outline)) else drawRect(l, t, l + 3.6f, t + 4f, fill(color))
+                        }
+                    }
+                }
+            }
+            "chevron" -> {
+                val p = polygon(24f, 7f, 38f, 37f, 24f, 28f, 10f, 37f)
+                drawPath(p, stroke(outline, 5.5f))
+                drawPath(p, fill(color))
+                drawPath(polygon(24f, 14f, 30.5f, 29f, 24f, 24.5f), fill(withAlpha(Color.WHITE, 80)))
+                drawPath(Path().apply { moveTo(13f, 42f); lineTo(24f, 34.5f); lineTo(35f, 42f) }, stroke(color, 2.6f))
+            }
+            "needle" -> {
+                // A compass: disc, rose ticks and a two-tone needle.
+                drawCircle(24f, 24f, 17f, fill(outline))
+                drawCircle(24f, 24f, 17f, stroke(color, 2.4f))
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val r = if (i % 2 == 0) 12.5f else 14f
+                    drawLine(24f + r * sin(a).toFloat(), 24f - r * cos(a).toFloat(), 24f + 15.4f * sin(a).toFloat(), 24f - 15.4f * cos(a).toFloat(), stroke(withAlpha(color, 160), 1.2f))
+                }
+                drawPath(polygon(24f, 3f, 30.5f, 25f, 17.5f, 25f), stroke(outline, 3f))
+                drawPath(polygon(24f, 3f, 30.5f, 25f, 17.5f, 25f), fill(color))
+                drawPath(polygon(24f, 41f, 28.5f, 25f, 19.5f, 25f), fill(withAlpha(color, 110)))
+                drawCircle(24f, 25f, 2.6f, fill(outline))
+            }
+            "blade" -> {
+                val p = polygon(24f, 3f, 29f, 24f, 40f, 38f, 26.5f, 33f, 24f, 44f, 21.5f, 33f, 8f, 38f, 19f, 24f)
+                drawPath(p, stroke(withAlpha(color, 70), 9f))
+                drawPath(p, stroke(outline, 3.6f))
+                drawPath(p, fill(color))
+                drawPath(polygon(24f, 9f, 26.5f, 26f, 24f, 37f, 21.5f, 26f), fill(withAlpha(Color.WHITE, 130)))
+            }
+            else -> {
+                drawCircle(24f, 24f, 18f, fill(withAlpha(color, 55)))
+                val p = polygon(24f, 7f, 37f, 38f, 24f, 31f, 11f, 38f)
+                drawPath(p, stroke(outline, 5f))
+                drawPath(p, fill(color))
+                drawPath(polygon(24f, 7f, 24f, 31f, 11f, 38f), fill(withAlpha(Color.WHITE, 60)))
+            }
+        }
     }
 
     /** A soft wedge pointing up, centred on the bitmap centre so it rotates around the player. */
-    fun cone(color: Int, widthDeg: Int, density: Float): Bitmap {
-        val r = 90 * density
-        val s = (2 * r).toInt()
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
+    fun cone(color: Int, widthDeg: Int, density: Float): Bitmap = draw(180, 180, density) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(r, r, r, intArrayOf(withAlpha(color, 150), withAlpha(color, 0)), floatArrayOf(0.1f, 1f), Shader.TileMode.CLAMP)
+            shader = RadialGradient(90f, 90f, 90f, intArrayOf(withAlpha(color, 150), withAlpha(color, 0)), floatArrayOf(0.1f, 1f), Shader.TileMode.CLAMP)
         }
-        c.drawArc(RectF(0f, 0f, 2 * r, 2 * r), -90f - widthDeg / 2f, widthDeg.toFloat(), true, paint)
-        return bmp
+        drawArc(RectF(0f, 0f, 180f, 180f), -90f - widthDeg / 2f, widthDeg.toFloat(), true, paint)
     }
 
-    fun pin(fill: Int, stroke: Int, density: Float): Bitmap {
-        val w = (34 * density).toInt()
-        val h = (46 * density).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val u = density
-        val path = Path().apply {
-            moveTo(17 * u, 44 * u); lineTo(3 * u, 18 * u); lineTo(17 * u, 2 * u); lineTo(31 * u, 18 * u); close()
+    /** Destination pin, 40 x 52 dp, its tip at the bottom centre. [shape] is one of MapTokens.POI_SHAPES. */
+    fun pin(shape: String, color: Int, outline: Int, density: Float): Bitmap = draw(40, 52, density) {
+        drawOval(RectF(12f, 46f, 28f, 51f), fill(Color.argb(70, 0, 0, 0)))
+        val body = when (shape) {
+            "pixel" -> polygon(8f, 4f, 32f, 4f, 32f, 8f, 36f, 8f, 36f, 26f, 32f, 26f, 32f, 32f, 26f, 32f, 26f, 40f, 22f, 40f, 22f, 48f, 18f, 48f, 18f, 40f, 14f, 40f, 14f, 32f, 8f, 32f, 8f, 26f, 4f, 26f, 4f, 8f, 8f, 8f)
+            "square" -> polygon(5f, 4f, 35f, 4f, 35f, 34f, 26f, 34f, 20f, 48f, 14f, 34f, 5f, 34f)
+            "hex" -> polygon(20f, 3f, 36f, 12f, 36f, 28f, 20f, 48f, 4f, 28f, 4f, 12f)
+            "diamond" -> polygon(20f, 2f, 37f, 20f, 20f, 48f, 3f, 20f)
+            else -> Path().apply {
+                moveTo(20f, 48f)
+                cubicTo(16f, 38f, 4f, 31f, 4f, 19f)
+                arcTo(RectF(4f, 3f, 36f, 35f), 180f, 180f)
+                cubicTo(36f, 31f, 24f, 38f, 20f, 48f)
+                close()
+            }
         }
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stroke; style = Paint.Style.STROKE; strokeWidth = 2.5f * u })
-        c.drawCircle(17 * u, 18 * u, 5 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stroke })
-        return bmp
+        drawPath(body, stroke(outline, 4.5f))
+        drawPath(body, fill(color))
+        val cy = if (shape == "diamond") 20f else 19f
+        if (shape == "pixel") drawRect(14f, cy - 6f, 26f, cy + 6f, fill(outline)) else drawCircle(20f, cy, 6.2f, fill(outline))
     }
 
-    fun dot(fill: Int, stroke: Int, density: Float, sizeDp: Int = 26): Bitmap {
-        val s = (sizeDp * density).toInt()
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawCircle(s / 2f, s / 2f, s / 2f - 2 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-        c.drawCircle(s / 2f, s / 2f, s / 2f - 2 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = stroke; style = Paint.Style.STROKE; strokeWidth = 2.5f * density
-        })
-        return bmp
+    fun dot(shape: String, color: Int, outline: Int, density: Float, sizeDp: Int = 26): Bitmap = draw(sizeDp, sizeDp, density) {
+        val s = sizeDp.toFloat()
+        val c = s / 2
+        val r = c - 2f
+        val path = when (shape) {
+            "pixel", "square" -> Path().apply { addRoundRect(RectF(2f, 2f, s - 2, s - 2), if (shape == "pixel") 0f else 4f, if (shape == "pixel") 0f else 4f, Path.Direction.CW) }
+            "hex" -> polygon(c, 2f, c + r * 0.9f, c - r / 2, c + r * 0.9f, c + r / 2, c, s - 2, c - r * 0.9f, c + r / 2, c - r * 0.9f, c - r / 2)
+            "diamond" -> polygon(c, 1.5f, s - 1.5f, c, c, s - 1.5f, 1.5f, c)
+            else -> Path().apply { addCircle(c, c, r, Path.Direction.CW) }
+        }
+        drawPath(path, fill(color))
+        drawPath(path, stroke(outline, 2.5f))
     }
 
-    /** Rounded route-time pill rendered on the map (Google Maps style), working identically on phone and car. */
-    fun routeCallout(
-        text: String,
-        bgColor: Int,
-        textColor: Int,
-        borderColor: Int,
-        density: Float,
-    ): Bitmap {
+    /** Head of the turn arrow drawn on the road, pointing up. */
+    fun turnHead(color: Int, outline: Int, density: Float): Bitmap = draw(26, 26, density) {
+        val p = polygon(13f, 3f, 23f, 18f, 3f, 18f)
+        drawPath(p, stroke(outline, 5f))
+        drawPath(p, fill(color))
+    }
+
+    /** Travel time or time difference next to a route. */
+    fun routeCallout(text: String, shape: String, bgColor: Int, textColor: Int, borderColor: Int, density: Float): Bitmap {
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
-            textSize = 12f * density
+            textSize = 13f
             isFakeBoldText = true
         }
-        val padH = 10f * density
-        val padV = 5.5f * density
-        val stroke = 1.5f * density
-        val tw = textPaint.measureText(text)
         val fm = textPaint.fontMetrics
-        val th = fm.descent - fm.ascent
-        val w = (tw + padH * 2 + stroke * 2).toInt().coerceAtLeast(1)
-        val h = (th + padV * 2 + stroke * 2).toInt().coerceAtLeast(1)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val rect = RectF(stroke, stroke, w - stroke, h - stroke)
-        val radius = h / 2f
-        c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor })
-        c.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = borderColor; style = Paint.Style.STROKE; strokeWidth = stroke
-        })
-        c.drawText(text, (w - tw) / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, textPaint)
-        return bmp
+        val tw = textPaint.measureText(text)
+        val w = tw + 24
+        val h = fm.descent - fm.ascent + 13
+        return draw(w.toInt() + 1, h.toInt() + 1, density) {
+            val rect = RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f)
+            val radius = when (shape) {
+                "pixel" -> 0f
+                "square", "hex", "diamond" -> 4f
+                else -> h / 2
+            }
+            drawRoundRect(rect, radius, radius, fill(bgColor))
+            drawRoundRect(rect, radius, radius, stroke(borderColor, 1.8f))
+            drawText(text, (w - tw) / 2, h / 2 - (fm.ascent + fm.descent) / 2, textPaint)
+        }
     }
 
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))

@@ -8,3 +8,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.roborazzi) apply false
 }
+
+// Plain Kotlin modules call it "test". With this, one command (and CI) runs every module's unit tests.
+subprojects {
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        tasks.register("testDebugUnitTest") {
+            group = "verification"
+            dependsOn("test")
+        }
+    }
+}

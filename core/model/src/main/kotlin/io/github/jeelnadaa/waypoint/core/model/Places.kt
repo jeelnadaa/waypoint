@@ -10,6 +10,12 @@ data class Place(
     val point: GeoPoint,
     val subtitle: String = "",
     val category: String = "",
+    /** Map badge name (tools/themegen/categories.py), e.g. "cafe"; empty = unknown. */
+    val icon: String = "",
+    val phone: String = "",
+    val website: String = "",
+    /** OpenStreetMap object: id * 10 + type (1 node, 2 way, 3 relation), as in the map tiles; 0 = none. */
+    val osm: Long = 0,
 )
 
 @Serializable

@@ -125,6 +125,18 @@ class PacksTest {
         assertThat(server.requestCount).isEqualTo(0)
     }
 
+    @Test fun aThemePackFindsItsOwnMapPicturesOnThePhone() = runTest {
+        val src = File("../../packs/themes/neon")
+        val bytes = zip(src.walk().filter { it.isFile }.associate { it.relativeTo(src).invariantSeparatorsPath to it.readBytes() })
+        serve(bytes)
+        installer().install(info(PackKind.THEME, "neon", bytes).copy(url = server.url("/neon.zip").toString()))
+        val home = File(tmp.root, "themes/neon")
+        val style = File(home, "style.json").readText()
+        assertThat(style).doesNotContain("wp-pack://")
+        assertThat(style).contains("file://${home.absolutePath}/sprite")
+        assertThat(File(home, "sprite@2x.png").isFile).isTrue()
+    }
+
     @Test fun installsARealThemePack() = runTest {
         val src = File("../../app/src/main/assets/themes/street")
         val files = src.walkTopDown().filter { it.isFile }.associate { it.relativeTo(src).invariantSeparatorsPath to it.readBytes() }

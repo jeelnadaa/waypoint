@@ -3,9 +3,12 @@ package io.github.jeelnadaa.waypoint.core.map
 import io.github.jeelnadaa.waypoint.core.themes.ThemeColor
 import io.github.jeelnadaa.waypoint.core.themes.ThemePack
 
-/** The colours the app draws over a world's map style (route, player, fog), shared by phone and car. */
-fun ThemePack.overlayColors(): MapOverlayColors = with(manifest.map) {
+/** The colours and shapes the app draws over a world's map (route, player, pins), shared by phone and car. */
+fun ThemePack.overlayColors(night: Boolean = manifest.ui.dark): MapOverlayColors = with(manifest.mapFor(night)) {
     MapOverlayColors(
+        arrow = arrow,
+        poiShape = poiShape,
+        routeGlow = routeGlow,
         route = ThemeColor.parse(route),
         routeCasing = ThemeColor.parse(routeCasing),
         routeAlt = ThemeColor.parse(routeAlt),

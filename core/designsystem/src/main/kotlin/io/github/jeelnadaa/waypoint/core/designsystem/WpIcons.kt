@@ -58,5 +58,41 @@ object WpIcons {
     val Star by lazy { icon("star", "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z") }
     val Trophy by lazy { icon("trophy", "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6") }
     val Globe by lazy { icon("globe", "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18") }
+    val SlightLeft by lazy { icon("slight-left", "M14 21v-7L7 7M7 13V7h6") }
+    val SlightRight by lazy { icon("slight-right", "M10 21v-7l7-7M17 13V7h-6") }
+    val SharpLeft by lazy { icon("sharp-left", "M15 21V6l-8 8M7 8v6h6") }
+    val SharpRight by lazy { icon("sharp-right", "M9 21V6l8 8M17 8v6h-6") }
+    val UTurnLeft by lazy { icon("u-turn-left", "M17 21V9a5 5 0 0 0-10 0v8M3 13l4 4 4-4") }
+    val UTurnRight by lazy { icon("u-turn-right", "M7 21V9a5 5 0 0 1 10 0v8M13 13l4 4 4-4") }
+    val KeepLeft by lazy { icon("keep-left", "M12 21v-6L6 8M6 14V8h6M12 15l6-7") }
+    val KeepRight by lazy { icon("keep-right", "M12 21v-6l6-7M18 14V8h-6M12 15L6 8") }
+    val Merge by lazy { icon("merge", "M12 21V3M7 8l5-5 5 5M5 20l7-7") }
+    /** Right-hand traffic goes round counter-clockwise, left-hand traffic clockwise. */
+    val Roundabout by lazy { icon("roundabout", "M12 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM12 16v6M18 10h4M20 7.5l2.5 2.5-2.5 2.5") }
+    val RoundaboutLeftHand by lazy { icon("roundabout-left-hand", "M12 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM12 16v6M6 10H2M4 7.5L1.5 10 4 12.5") }
+    val Ferry by lazy { icon("ferry", "M4 16l1.5-5h13L20 16M8 11V6h8v5M3 20c2 0 2.5-1.5 4.5-1.5S10 20 12 20s2.5-1.5 4.5-1.5S19 20 21 20") }
+    val Phone by lazy { icon("phone", "M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2") }
+    val Moon by lazy { icon("moon", "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z") }
+    val Sun by lazy { icon("sun", "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4") }
+    val Photo by lazy { icon("photo", "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4") }
+    val Tune by lazy { icon("tune", "M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z") }
+    val Warning by lazy { icon("warning", "M12 4l9 16H3zM12 10v4M12 17h.01") }
+    val Info by lazy { icon("info", "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5M12 8h.01") }
+    val Fuel by lazy { icon("fuel", "M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M8 7h4v3H8zM15 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3") }
+    val Food by lazy { icon("food", "M7 3v7a2 2 0 0 1-4 0V3M5 3v18M17 21V3c-3 1-4 5-4 9h4") }
+    val Cash by lazy { icon("cash", "M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM6 9.5v5M18 9.5v5") }
+    val Parking by lazy { icon("parking", "M4 4h16v16H4zM10 17V7h3a3 3 0 0 1 0 6h-3") }
+    val Medical by lazy { icon("medical", "M9 4h6v5h5v6h-5v5H9v-5H4V9h5z") }
+    val Pill by lazy { icon("pill", "M5 13l8-8a4.2 4.2 0 0 1 6 6l-8 8a4.2 4.2 0 0 1-6-6zM9 9l6 6") }
+    val Cart by lazy { icon("cart", "M3 4h2l2.5 11h10L20 7H6M9 18.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM16 18.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2z") }
+    val Bag by lazy { icon("bag", "M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2") }
+    val Bed by lazy { icon("bed", "M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5M7 10a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 7 10") }
+    val Train by lazy { icon("train", "M7 3h10a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2zM5 11h14M9 14.5h.01M15 14.5h.01M8 18l-2 3M16 18l2 3") }
+    val Plug by lazy { icon("plug", "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4") }
+    val Wrench by lazy { icon("wrench", "M14.5 6a4.5 4.5 0 0 1 6-1.5L17.5 7.5l1.5 2 3-1.5a4.5 4.5 0 0 1-6.5 4.5L8 20a2.1 2.1 0 0 1-3-3l7.5-7.5A4.5 4.5 0 0 1 14.5 6") }
+    val Tree by lazy { icon("tree", "M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5") }
+    val Camera by lazy { icon("camera", "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7") }
+    val Toilet by lazy { icon("toilet", "M7 3.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM17 3.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM5 9h4v6H8v6H6v-6H5zM17 9l3 7h-2v5h-2v-5h-2zM12 3v18") }
+    val Book by lazy { icon("book", "M4 5a3 3 0 0 1 3-2h13v15H7a3 3 0 0 0-3 3zM4 5v16h16") }
     val Traffic by lazy { icon("traffic", "M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 7h.01M12 12h.01M12 17h.01") }
 }

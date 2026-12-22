@@ -10,6 +10,10 @@ import androidx.car.app.SurfaceContainer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -22,9 +26,13 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.jeelnadaa.waypoint.core.map.MapMarker
-import io.github.jeelnadaa.waypoint.core.map.MapRoute
+import io.github.jeelnadaa.waypoint.core.map.MapPlace
 import io.github.jeelnadaa.waypoint.core.map.MarkerKind
+import io.github.jeelnadaa.waypoint.core.map.RouteLines
+import io.github.jeelnadaa.waypoint.core.map.VisibleArea
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 
 /**
  * Draws the world's map on the car screen. The car gives us a Surface; a private VirtualDisplay on it
@@ -117,38 +125,11 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     val pin by map.pin.collectAsStateWithLifecycle()
     if (world.styleUri.isEmpty()) return
     val t = trip
-    val routes = when {
-        t != null -> buildList {
-            val legIdx = (t.guidance?.currentLegIndex ?: 0).coerceIn(0, (t.route.legs.size - 1).coerceAtLeast(0))
-            if (t.route.legs.size > 1 && legIdx < t.route.legs.lastIndex) {
-                val splitIdx = t.route.legs.take(legIdx + 1).sumOf { (it.points.size - 1).coerceAtLeast(0) }
-                    .coerceIn(0, (t.route.points.size - 1).coerceAtLeast(0))
-                val currentPts = t.route.points.take(splitIdx + 1)
-                val futurePts = t.route.points.drop(splitIdx)
-                add(MapRoute(currentPts, primary = true, index = 0))
-                if (futurePts.size >= 2) {
-                    add(MapRoute(futurePts, primary = false, index = -1, futureLeg = true))
-                }
-            } else {
-                add(MapRoute(t.route.points, primary = true, index = 0))
-            }
-            t.alternatives.forEachIndexed { idx, alt ->
-                val i = idx + 1
-                val delta = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(alt, t.route)
-                val pt = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutPoint(alt, listOf(t.route))
-                add(MapRoute(alt.points, primary = false, index = i, callout = delta, calloutPoint = pt,
-                    faster = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.isFaster(alt, t.route)))
-            }
-        }
-        else -> preview.mapIndexed { i, r ->
-            val ref = preview.first()
-            val callout = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutLabel(r, ref, isPrimary = i == 0)
-            val others = preview.filterIndexed { j, _ -> j != i }
-            val pt = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.calloutPoint(r, others)
-            MapRoute(r.points, primary = i == 0, index = i, callout = callout, calloutPoint = pt,
-                faster = i != 0 && io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.isFaster(r, ref))
-        }.reversed() // primary drawn last, on top
+    val routes = remember(t, preview) {
+        if (t != null) RouteLines.trip(t.route, t.guidance, t.alternatives, t.alternativeDeltas) else RouteLines.planning(preview, 0)
     }
+    var area by remember { mutableStateOf<VisibleArea?>(null) }
+    val places by produceState(emptyList<MapPlace>(), area) { area?.let { value = host.placesOnMap(it) } }
     val markers = buildList {
         val dest = t?.route?.points?.lastOrNull() ?: pin
         if (dest != null) add(MapMarker("car-destination", dest, MarkerKind.DESTINATION))
@@ -166,10 +147,16 @@ private fun CarMap(host: CarHost, map: CarMapController) {
         contentPadding = padding,
         onMapClick = {},
         onMapLongClick = {},
-        onCameraIdle = {},
+        onCameraIdle = { a ->
+            // A small move needs no new query: the last one covered more than the screen.
+            val last = area
+            if (last == null || kotlin.math.abs(last.zoom - a.zoom) > 0.5 || Geo.distance(last.center, a.center) > Geo.distance(GeoPoint(a.south, a.west), GeoPoint(a.north, a.west)) * 0.25) area = a
+        },
         onUserGesture = {},
         onRouteClick = if (t != null) host::switchRoute else null,
         trafficApiKey = world.trafficApiKey,
+        places = places,
+        turnArrow = if (t != null) RouteLines.turnArrow(t.route, t.guidance) else emptyList(),
         modifier = Modifier.fillMaxSize(),
     )
 }

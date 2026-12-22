@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,10 +59,12 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSegmented
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSheet
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.Route
+import io.github.jeelnadaa.waypoint.core.model.RouteOptions
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.nav.ValhallaClient
@@ -200,14 +203,26 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                     Text(stringResource(R.string.add_stop, Wp.lex("stop", 1)), style = WpType.label, color = t.accent)
                 }
             }
-            WpSegmented(
-                options = TravelMode.entries,
-                selected = mode.mode,
-                label = { stringResource(when (it) { TravelMode.DRIVE -> R.string.mode_drive; TravelMode.WALK -> R.string.mode_walk; TravelMode.BIKE -> R.string.mode_bike }) },
-                icon = { when (it) { TravelMode.DRIVE -> WpIcons.Car; TravelMode.WALK -> WpIcons.Walk; TravelMode.BIKE -> WpIcons.Bike } },
-                onSelect = vm::setTravelMode,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            var optionsOpen by remember { mutableStateOf(false) }
+            val options = state.settings?.routeOptions ?: RouteOptions()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpSegmented(
+                    options = TravelMode.entries,
+                    selected = mode.mode,
+                    label = { stringResource(when (it) { TravelMode.DRIVE -> R.string.mode_drive; TravelMode.WALK -> R.string.mode_walk; TravelMode.BIKE -> R.string.mode_bike }) },
+                    icon = { when (it) { TravelMode.DRIVE -> WpIcons.Car; TravelMode.WALK -> WpIcons.Walk; TravelMode.BIKE -> WpIcons.Bike } },
+                    onSelect = vm::setTravelMode,
+                    modifier = Modifier.weight(1f),
+                )
+                if (mode.mode == TravelMode.DRIVE) {
+                    SmallIcon(WpIcons.Tune, stringResource(R.string.route_options), tint = if (options != RouteOptions()) t.accent else t.onSurfaceDim) { optionsOpen = !optionsOpen }
+                }
+            }
+            if (optionsOpen && mode.mode == TravelMode.DRIVE) Column {
+                WpSwitchRow(stringResource(R.string.avoid_tolls), options.avoidTolls, { vm.setRouteOptions(options.copy(avoidTolls = it)) })
+                WpSwitchRow(stringResource(R.string.avoid_highways), options.avoidHighways, { vm.setRouteOptions(options.copy(avoidHighways = it)) })
+                WpSwitchRow(stringResource(R.string.avoid_ferries), options.avoidFerries, { vm.setRouteOptions(options.copy(avoidFerries = it)) })
+            }
         }
 
         WpSheet(Modifier.align(Alignment.BottomCenter)) {
@@ -262,7 +277,7 @@ private fun RouteOption(route: Route, badge: String, selected: Boolean, units: U
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val arrive = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (route.durationSeconds * 1000).toLong()))
+        val arrive = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(rememberNow() + (route.durationSeconds * 1000).toLong()))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(Format.duration(route.durationSeconds), style = WpType.display(28.sp, bold = true), color = if (selected) t.accent else t.onSurface)
             Text("${Format.distance(route.distanceMeters, units)} · ${stringResource(R.string.route_arrive, arrive)}", style = WpType.label, color = t.onSurfaceDim)
@@ -272,6 +287,13 @@ private fun RouteOption(route: Route, badge: String, selected: Boolean, units: U
             listOfNotNull(via?.let { stringResource(R.string.route_via, it) }, badge).joinToString(" · "),
             style = WpType.small, color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        route.traffic?.let { live ->
+            val slow = live.delaySeconds >= 60
+            Text(
+                if (slow) stringResource(R.string.traffic_delay, Format.duration(live.delaySeconds)) else stringResource(R.string.traffic_no_delay),
+                style = WpType.label, color = trafficColor(slow),
+            )
+        }
         if (hasStops && selected) {
             route.legs.forEachIndexed { li, leg ->
                 Text(stringResource(R.string.leg_summary, li + 1, Format.duration(leg.durationSeconds), Format.distance(leg.distanceMeters, units)), style = WpType.small, color = t.onSurfaceDim)
