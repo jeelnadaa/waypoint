@@ -247,9 +247,16 @@ class TourTest {
         Shots.take("tour_13_small_window")
         val g = state.nav!!.guidance!!
         check(!g.arrived && g.next != null && g.distanceRemaining < before) { "the small window stands still: ${g.distanceRemaining} of $before" }
-        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // The same intent the test began with: with another one it would not see the app close at the end.
+        activity.startActivity(Intent(activity.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         until("the whole screen again") { !activity.isInPictureInPictureMode && !state.floating && activity.lifecycle.currentState == Lifecycle.State.RESUMED }
         shot("14_back_from_small_window")
+        var tries = 0
+        while (Shots.coloursOnTheMap() < 40) {
+            check(++tries < 12) { "the map stays empty after the small window" }
+            run(3_000)
+            shot("14_back_from_small_window")
+        }
     }
 
     /** "Download this area" finishes: a small box, all shared tiles and fonts. */

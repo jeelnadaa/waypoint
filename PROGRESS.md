@@ -21,6 +21,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
   - **Bike means motorbike:** new mode; the bicycle is now "Cycle". An earlier choice of Bike stays the bicycle.
   - **Search no longer offers downloads;** they are in Settings, Offline maps, now the second section there.
   - **Tested:** 363 unit tests, lint clean, screens reviewed. **Not tested:** a real walk or drive.
+- 2026-12-22 — **Found in the emulator pictures:** arrow and pins were drawn at a third of their size on car screens (their picture carried the phone's density); the map could stay black after coming back from the small window until something moved. Both fixed; the tour now fails on an empty map. The tour's own clean-up also failed although the app had closed.
 - 2026-12-22 — **The car map fits landscape screens** (SPEC.md §4 Phase 3): sizes, positions and the arrow's place depend on the free part of the screen. Tests for six cases; the emulator tour draws three screen sizes. **Not tested:** a real car.
 - 2026-12-22 — **Android Auto caught up with the phone** (SPEC.md §4 Phase 3): the car had been part of the same app all along, but newer features never got a car screen.
   - **New in the car:** a menu with the stops ahead (go there next, leave out), other ways, world, voice and day/night; Continue for a trip that was cut short; one-tap searches and last places; the turn after the next; all lanes in one picture; turn card in the world's colour; numbered stops, saved places, accidents, satellite, speed and speed limit on the map; the map zooms with the speed.
