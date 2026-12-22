@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import build_places as b  # noqa: E402
+import localities  # noqa: E402
 
 DELHI = {"id": "india", "name": "India", "bbox": [68, 6.5, 97.5, 35.7]}
 
@@ -105,3 +106,43 @@ def test_names_are_tidied():
     assert b.tidy_name("  SHARMA  SWEET HOUSE ") == "Sharma Sweet House"
     assert b.tidy_name("12345") is None and b.tidy_name("|") is None
     assert b.website("https://www.haldirams.com/?utm=1") == "haldirams.com"
+
+
+def test_addresses_name_areas_chowks_and_societies():
+    got = set(localities.named_in("Shop 4, Anupam Plaza, near Yogi Chowk, opp. Swagat Soc, Palasia Main Rd, Palanpur Jakat Naka, Indore 452001", "indore"))
+    assert got == {("building", "Anupam Plaza"), ("junction", "Yogi Chowk"), ("society", "Swagat Society"), ("street", "Palasia Main Road"), ("junction", "Palanpur Jakat Naka")}
+    assert set(localities.named_in("B-12, 1st Floor, Sector-62, Noida")) == {("area", "Sector 62"), ("locality", "Noida")}
+    assert list(localities.named_in("Ground Floor, Shop No 3, near petrol pump")) == []
+    assert localities.canon("Palanpur Jakat Naka") == localities.canon("palanpur jakatnaka") and localities.canon("Yogi Chouk") == localities.canon("yogichowk")
+
+
+def test_areas_nobody_mapped_come_from_the_addresses_around_them(tmp_path):
+    def shop(i, addr, lat, lon):
+        return (f"Shop {chr(65 + i)}x", "cafe", ["x", "cafe"], 0.9, lat, lon, addr, "Indore", "IN-MP", None, None, None)
+
+    here = [shop(i, "12, near Vraj Chowk, Khajrana", 22.72 + i * 0.0002, 75.86) for i in range(14)]
+    spread = [shop(i, "Ghost Chowk", 21.0 + i * 0.05, 72.5 + i * 0.05) for i in range(6)]  # nobody agrees where that is
+    db = make(tmp_path, [*here, *spread], areas=[("Indore", "city", 22.7, 75.85, 4_500_000, 11)], roads=[("MG Road", "primary", 22.71, 75.88, 900, 32)])
+    rows = {n: (l, a, lat, osm) for n, l, a, lat, osm in db.execute("select p.name, l.text, a.text, p.lat, p.osm from place p join label l on l.id = p.label left join area a on a.id = p.area")}
+    assert rows["Vraj Chowk"][:2] == ("Junction", "Indore, Madhya Pradesh") and rows["Vraj Chowk"][3] is None
+    assert abs(rows["Vraj Chowk"][2] - 22_721_400) < 400
+    assert rows["Khajrana"][0] == "Locality" and "Ghost Chowk" not in rows
+    assert rows["MG Road"][1] == "Indore, Madhya Pradesh"  # streets and areas can be searched with their city
+    hits = [r[0] for r in db.execute("select p.name from search s join place p on p.id = s.rowid where search match 'cafe khajrana'")]
+    assert len(hits) == 14
+
+
+def test_every_kind_of_named_area_in_the_map_data_is_kept():
+    def kind(name="X", node=True, **tags):
+        return b.area_kind({k.replace("__", ":"): v for k, v in tags.items()}, name, node)
+
+    assert kind(junction="yes") == "junction" and kind("Ravi Nagar Chowk", highway="traffic_signals") == "junction"
+    assert kind("Muktanand Society", node=False, landuse="residential") == "society" and kind("ONGC Colony", node=False, landuse="residential") == "locality"
+    assert kind(node=False, building="apartments") == "society" and kind("Gurjar Chowk") == "junction" and kind("Vishal Colony") == "locality"
+    assert kind(place="suburb") == "suburb" and kind(boundary="administrative", admin_level="5") == "district"
+    assert kind("Sharma Ji") is None and kind(highway="bus_stop") is None and kind("Fence Society", barrier="wall") is None
+
+
+def test_the_town_of_a_spot_depends_on_the_size_of_the_town():
+    near = b.Nearest([("Delhi", 28.65, 77.23, b.city_reach("city", 11_000_000)), ("Noida", 28.57, 77.33, b.city_reach("city", 640_000))], 60_000)
+    assert near(28.58, 77.34) == "Noida" and near(28.62, 77.21) == "Delhi" and near(20.0, 70.0) is None

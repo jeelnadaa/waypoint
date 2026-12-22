@@ -4,7 +4,8 @@
 
 Sources: Overture Maps places (CDLA-Permissive-2.0 / Apache-2.0 / CC0: Meta, Microsoft, Foursquare, ...), and
 OpenStreetMap (ODbL) for towns, localities, streets and precisely placed POIs. A place known to both keeps the
-OpenStreetMap position and the Overture phone/website.
+OpenStreetMap position and the Overture phone/website. Areas, chowks and societies that OpenStreetMap lacks are worked
+out from the addresses of the businesses around them (localities.py). Every row knows its locality, city and state.
 
 The file is SQLite. A place's id starts with the quadkey of its zoom-16 tile, so "what is in this part of the map" and
 "nearest first" searches are plain id ranges and need no extra index:
@@ -38,6 +39,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "themegen"))
 import categories as cat  # noqa: E402
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import localities  # noqa: E402
+
 REGIONS = ROOT / "tools" / "routing" / "regions.json"
 SCHEMA = 1
 TILE_ZOOM = 16
@@ -48,7 +52,7 @@ PART_SIZE = 1_900_000_000
 S3 = "overturemaps-us-west-2"
 
 # Icons that are not map badges: search shows them, the map already draws them.
-AREA_ICONS = ["city", "town", "village", "locality", "road"]
+AREA_ICONS = ["city", "town", "village", "locality", "road", "junction"]
 ICONS = cat.all_icons() + AREA_ICONS
 
 # Overture basic_category -> (icon, importance 0..60). Unlisted ones fall back to their top-level group.
@@ -87,10 +91,16 @@ WORDS = {
     "rail-metro": "metro station", "bus": "bus stop stand", "airport": "airport", "park": "park garden", "gym": "gym fitness", "beauty-salon": "salon parlour spa haircut", "cinema": "cinema movie theatre multiplex",
     "car-repair": "car service mechanic garage puncture", "school": "school", "college": "college university", "police": "police station", "post": "post office", "hinduism": "temple mandir",
     "religious-muslim": "mosque masjid", "sikhism": "gurudwara gurdwara", "religious-christian": "church", "mobile-phone": "mobile phone electronics store", "clothing-store": "clothes garments fashion",
-    "toilet": "toilet washroom restroom",
+    "toilet": "toilet washroom restroom", "junction": "chowk circle crossing junction chauraha char rasta square", "building": "society apartment building residency",
 }
 PLACE_KINDS = {"city": ("city", 100), "town": ("town", 88), "suburb": ("locality", 74), "quarter": ("locality", 66), "village": ("village", 62),
-               "neighbourhood": ("locality", 60), "hamlet": ("village", 48), "locality": ("locality", 44)}
+               "neighbourhood": ("locality", 60), "hamlet": ("village", 48), "locality": ("locality", 44), "borough": ("locality", 66),
+               # Not place=* values: what read_osm and localities.py make of other tags and of addresses.
+               "district": ("locality", 62), "subdistrict": ("locality", 50), "block": ("locality", 42), "junction": ("junction", 44), "society": ("building", 32), "building": ("building", 22)}
+KIND_LABEL = {"suburb": "Locality", "quarter": "Locality", "neighbourhood": "Locality", "borough": "Locality", "block": "Locality", "hamlet": "Village", "subdistrict": "Taluka", "society": "Housing society"}
+JUNCTION_NAME = re.compile(r"\b(?:chowk|chouk|chok|chauraha|circle|char ?rasta|junction|crossing|tiraha|naka)\b|चौक|चौराहा|ચોક|સર્કલ|ચાર રસ્તા", re.I)
+AREA_NAME = re.compile(r"\b(?:nagar|colony|vihar|enclave|society|soc|residency|apartments?|township|sector|block|pocket|phase|layout|gam|gaon|wadi|puram|mohalla|gali|bagh|park|heights|bungalows|market)\b|नगर|कॉलोनी|नगर|નગર|સોસાયટી", re.I)
+SOCIETY_NAME = re.compile(r"\b(?:society|soc|residency|apartments?|appartments?|heights|towers?|bungalows|bunglows|row houses?|villas?|chs|chsl|enclave|flats|greens|homes|township)\b", re.I)
 ROADS = {"motorway": 46, "trunk": 45, "primary": 42, "secondary": 38, "tertiary": 33, "residential": 24, "unclassified": 24, "living_street": 22, "pedestrian": 24}
 
 
@@ -133,6 +143,38 @@ def meters(a_lat, a_lon, b_lat, b_lon) -> float:
     return math.hypot((a_lat - b_lat) * 111_195, (a_lon - b_lon) * 111_195 * math.cos(math.radians(a_lat)))
 
 
+def city_reach(kind: str, population: int) -> float:
+    """How far a city's name is used around its centre, in metres: Delhi about 50 km, a small town 6."""
+    return (8_000 if kind == "city" else 4_000) + math.sqrt(population) * 12.5
+
+
+class Nearest:
+    """The named spot a position belongs to: the smallest distance relative to the spot's own reach."""
+
+    def __init__(self, spots, far: float, limit: float = 4.0):
+        self.cell = far / 111_195
+        self.far, self.limit = far, limit
+        self.grid: dict = defaultdict(list)
+        self.memo: dict = {}
+        for name, lat, lon, reach in spots:
+            self.grid[(math.floor(lat / self.cell), math.floor(lon / self.cell))].append((name, lat, lon, reach))
+
+    def __call__(self, lat: float, lon: float) -> str | None:
+        fine = min(0.01, self.cell / 12)
+        key = (round(lat / fine), round(lon / fine))
+        if key not in self.memo:
+            y, x = math.floor(lat / self.cell), math.floor(lon / self.cell)
+            best, best_d = None, self.limit
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    for name, a, o, reach in self.grid.get((y + dy, x + dx), ()):
+                        d = meters(key[0] * fine, key[1] * fine, a, o)
+                        if d < self.far and d / reach < best_d:
+                            best, best_d = name, d / reach
+            self.memo[key] = best
+        return self.memo[key]
+
+
 def is_landmark(icon: str) -> bool:
     return icon == "shopping-mall" or icon in cat.ICONS and cat.family(icon) in ("culture", "outdoor", "transit")
 
@@ -166,7 +208,9 @@ def other_names(tags, name: str) -> str:
 
 
 def tidy_name(name: str) -> str | None:
-    name = re.sub(r"\s+", " ", name).strip(" -|,.")
+    name = re.sub(r"[\s_]+", " ", name).strip(" -|,.")
+    if len(name) > 5 and max(map(len, name.split(" ")), default=0) == 1:
+        return None  # "u m a n g"
     if not 2 <= len(name) <= 90 or not re.search(r"\w", name) or re.fullmatch(r"[\d\W]+", name):
         return None
     if re.match(r"[A-Za-z]{3}", name):  # "Dilli Haat | दिल्ली हाट": the same name again in another script
@@ -209,12 +253,48 @@ def osm_icon(tags) -> tuple[str, str] | None:
     return None
 
 
+def area_kind(tags, name: str, node: bool) -> str | None:
+    """The PLACE_KINDS key of anything that is a part of town rather than a business: areas, chowks, societies, buildings."""
+    place = tags.get("place")
+    if place in PLACE_KINDS and place not in ("district", "subdistrict", "block", "junction", "society", "building"):
+        return place
+    if place == "square":
+        return "junction"
+    if tags.get("boundary") == "administrative":
+        level = tags.get("admin_level", "")
+        return {"5": "district", "6": "subdistrict"}.get(level) or ("locality" if level.isdigit() and int(level) >= 8 else None)
+    if tags.get("junction") in ("yes", "roundabout", "circular") or (node and tags.get("highway") in ("traffic_signals", "crossing", "motorway_junction", "mini_roundabout", "turning_circle") and JUNCTION_NAME.search(name)):
+        return "junction"
+    if any(k in tags for k in ("highway", "railway", "public_transport", "barrier", "route", "waterway")):
+        return None
+    if osm_icon(tags):
+        return None
+    use = tags.get("landuse")
+    if use == "residential":
+        return "society" if SOCIETY_NAME.search(name) or tags.get("residential") == "apartments" else "locality"
+    if use in ("commercial", "retail", "industrial"):
+        return "locality" if AREA_NAME.search(name) or use == "industrial" else "building"
+    if place:
+        return "block"  # city_block, plot, and the values people make up
+    if "building" in tags:
+        return "society" if tags["building"] in ("apartments", "residential") or SOCIETY_NAME.search(name) else "building"
+    # A bare name on a point: only when the name itself says what it is.
+    if any(k in tags for k in ("amenity", "shop", "office", "craft", "man_made", "power", "natural", "tourism", "leisure", "historic", "healthcare")):
+        return None
+    if JUNCTION_NAME.search(name):
+        return "junction"
+    if SOCIETY_NAME.search(name):
+        return "society"
+    return "locality" if AREA_NAME.search(name) else None
+
+
 def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
     """(pois, areas, roads) from an OSM extract."""
     import osmium
 
     pois, areas, roads = [], [], []
-    keys = ("amenity", "shop", "tourism", "leisure", "historic", "healthcare", "office", "craft", "railway", "aeroway", "place", "highway")
+    keys = ("amenity", "shop", "tourism", "leisure", "historic", "healthcare", "office", "craft", "railway", "aeroway", "place", "highway",
+            "junction", "landuse", "building", "boundary", "public_transport", "name")
     # Areas, because the largest places (campuses, malls, forts, whole neighbourhoods) are often relations.
     fp = (osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations(index)
           .with_areas(osmium.filter.KeyFilter("name"), osmium.filter.KeyFilter(*keys))
@@ -222,8 +302,9 @@ def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
     for o in fp:
         tags = o.tags
         name = tidy_name(tags.get("name:en") or tags.get("name") or "")
-        if not name:
+        if not name or "route" in tags:
             continue
+        kind = None
         if o.is_node():
             lat, lon, ref = o.location.lat, o.location.lon, o.id * 10 + 1
         elif o.is_area():
@@ -237,18 +318,26 @@ def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
             pts = [(n.location.lat, n.location.lon) for n in o.nodes if n.location.valid()]
             if not pts:
                 continue
-            if "highway" in tags and len(pts) >= 2:
+            if tags.get("junction") in ("roundabout", "circular") and JUNCTION_NAME.search(name):
+                pass  # "Rajiv Circle" is a place, not a street
+            elif "highway" in tags and len(pts) >= 2:
                 if tags["highway"] in ROADS:
                     mid = pts[len(pts) // 2]
                     size = meters(*pts[0], *pts[-1])
                     roads.append((name, tags["highway"], mid[0], mid[1], size, o.id * 10 + 2))
                 continue
             lat, lon, ref = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), o.id * 10 + 2
-        kind = tags.get("place")
-        if kind in PLACE_KINDS:
+        kind = area_kind(tags, name, o.is_node())
+        if kind:
             areas.append((name, kind, lat, lon, int(re.sub(r"\D", "", tags.get("population", "")) or 0), ref, other_names(tags, name)))
             continue
         hit = osm_icon(tags)
+        if not hit and (tags.get("highway") == "bus_stop" or (tags.get("public_transport") in ("platform", "station") and tags.get("train") != "yes" and "railway" not in tags)):
+            hit = ("bus", "Bus stop")
+        if not hit and tags.get("amenity") and tags["amenity"] not in cat.HIDDEN_CLASSES:
+            hit = ("briefcase", pretty(tags["amenity"]))
+        if hit and hit[0] in ("rail", "rail-metro") and (tags.get("construction") == "yes" or tags.get("opening_date", "")[:4] >= str(datetime.date.today().year)):
+            hit = (hit[0], "Station under construction")
         if hit:
             addr = ", ".join(x for x in (" ".join(y for y in (tags.get("addr:housenumber"), tags.get("addr:street")) if y), tags.get("addr:suburb")) if x)
             pois.append({"name": name, "icon": hit[0], "label": hit[1], "lat": lat, "lon": lon, "addr": addr, "brand": tags.get("brand", ""),
@@ -330,6 +419,26 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     icon_no = {k: i for i, k in enumerate(ICONS)}
     dup: set = set()
     overture = [r for r in overture if tidy_name(r[0] or "")]
+    city_of = Nearest(((a[0], a[2], a[3], city_reach(a[1], a[4])) for a in areas if a[1] in ("city", "town")), 60_000)
+    votes: dict = defaultdict(lambda: defaultdict(int))  # OpenStreetMap towns do not say their state: the shops there do
+    for r in overture:
+        code = (r[8] or "").split("-")[-1]
+        if code in STATES:
+            votes[city_of(r[4], r[5])][STATES[code]] += 1
+    state_of = {c: max(v, key=v.get) for c, v in votes.items()}
+    town_names = {norm(a[0]) for a in areas if a[1] in ("city", "town")}
+
+    def town(lat, lon):
+        """"Indore, Madhya Pradesh" for any spot."""
+        c = city_of(lat, lon)
+        return ", ".join(x for x in (c, state_of.get(c, "") if norm(c or "") not in ("delhi", "new delhi") else "") if x)
+
+    scratch = dest.with_suffix(".mentions")
+    scratch.unlink(missing_ok=True)
+    mentions = localities.Mentions(str(scratch))
+    # What is known already, by spelling-free name: an address must not add it again.
+    known_names: dict[str, list] = defaultdict(list)
+    sights: dict[str, list] = defaultdict(list)  # "near Red Fort" does not make Red Fort a neighbourhood
     # Businesses without a real address are often pinned to one spot in the middle of the city: many unrelated
     # names on exactly the same point. Their position means nothing, so they are left out.
     crowd: dict = defaultdict(int)
@@ -342,6 +451,13 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     for p in pois:
         if is_landmark(p["icon"]):
             landmarks[landmark_key(p["n"])].append((p["lat"], p["lon"], 2_000 if p["icon"] in ("park", "garden", "bus") else 15_000))
+
+    def note_name(name, lat, lon, always=False):
+        key = localities.canon(name)
+        # A shop called "Swagat Society" does not stand for the society; a mall or an arcade is itself.
+        if always or localities.SUFFIX.get(localities.canon(name.split()[-1])) == "building":
+            known_names[key].append((lat, lon))
+
     while overture:
         name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand = overture.pop()
         if crowd[(round(lat, 5), round(lon, 5))] >= CROWD:
@@ -363,6 +479,8 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         if icon == "fuel" and LPG.search(name):
             icon, label, rank = "shop", "Gas agency", rank - 20  # cooking gas: nobody can fill up a car there
         twin = osm_twin(n, lat, lon, icon)
+        if icon == "airport" and twin is None:
+            rank -= 45  # OpenStreetMap has every real one
         if twin is None and is_landmark(icon):
             near = landmarks[landmark_key(n)]
             if any(meters(lat, lon, a, o) < radius for a, o, radius in near):
@@ -384,8 +502,15 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
                 icon, label = o["icon"], o["label"]
             if o["icon"] == icon and len(o["n"]) >= 4 and f"{n} ".startswith(o["n"] + " ") and o["n"] != n:
                 name, alt = o["name"], f"{alt} {name}"  # "Domino's Pizza | Soch, Regal Cinema, CP" is "Domino's Pizza"
+        if addr:
+            mentions.add(addr, city or "", lat, lon)
+        note_name(name, lat, lon)
+        if is_landmark(icon):
+            sights[localities.canon(name)].append((lat, lon))
         region_name = "" if norm(city or "") in ("delhi", "new delhi") else STATES.get((state or "").split("-")[-1], "")
         where = ", ".join(dict.fromkeys(x for x in ((city or "").strip().title() if (city or "").isupper() or (city or "").islower() else (city or "").strip(), region_name) if x))
+        if norm(city or "") not in town_names:
+            where = town(lat, lon) or where  # "Opp. Kargil Chowk" is not a city
         addr = re.sub(r"\s+", " ", addr or "").strip(" ,")[:110]
         add(name, icon_no[icon], label, rank, lat, lon, addr, where, tel, web, ref, " ".join(x for x in (alt, brand if brand and norm(brand) not in n else "", WORDS.get(icon, "")) if x))
         stats["overture"] += 1
@@ -399,18 +524,28 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         twice = any(meters(p["lat"], p["lon"], *s) < 400 for s in spots)
         spots.append((p["lat"], p["lon"]))
         if not p.get("used") and not twice:
-            add(p["name"], icon_no[p["icon"]], p["label"], weights.get(p["icon"], 16) + 16, p["lat"], p["lon"], p["addr"], None, p["phone"], p["web"], p["ref"],
+            building_soon = p["label"] == "Station under construction"
+            if is_landmark(p["icon"]):
+                sights[localities.canon(p["name"])].append((p["lat"], p["lon"]))
+            note_name(p["name"], p["lat"], p["lon"], always=p["icon"] in ("park", "bus", "shopping-mall"))
+            add(p["name"], icon_no[p["icon"]], p["label"], 30 if building_soon else weights.get(p["icon"], 16) + (0 if p["label"] == "Bus stop" else 16), p["lat"], p["lon"], p["addr"], town(p["lat"], p["lon"]), p["phone"], p["web"], p["ref"],
                 " ".join(x for x in (p.get("alt", ""), p["brand"] if norm(p["brand"]) not in p["n"] else "", WORDS.get(p["icon"], "")) if x))
             stats["osm"] += 1
     seen_areas: dict = {}
-    for a in sorted(areas, key=lambda a: a[5] % 10):  # a neighbourhood mapped as a point and as an outline is one
-        if any(meters(a[2], a[3], *p) < 3_000 for p in seen_areas.setdefault(norm(a[0]), [])):
-            continue
-        seen_areas[norm(a[0])].append((a[2], a[3]))
+    # The best known kind first; a neighbourhood mapped as a point and as an outline is one, and so are a city and its district.
+    for a in sorted(areas, key=lambda a: (-PLACE_KINDS[a[1]][1], a[5] % 10)):
         name, kind, lat, lon, population, ref, *alt = a
+        near = {"district": 60_000, "subdistrict": 25_000, "junction": 500, "society": 300, "building": 150}.get(kind, 3_000)
+        if any(meters(lat, lon, *p) < near for p in seen_areas.setdefault(norm(name), [])):
+            continue
+        seen_areas[norm(name)].append((lat, lon))
+        note_name(name, lat, lon, always=True)
         icon, rank = PLACE_KINDS[kind]
-        add(name, icon_no[icon], pretty({"suburb": "locality", "quarter": "locality", "neighbourhood": "locality", "hamlet": "village"}.get(kind, kind)),
-            rank + min(12, math.log10(population + 1) * 2 if population else 0) - (0 if population or kind not in ("city", "town") else 6), lat, lon, None, None, None, None, ref, " ".join(alt))
+        if kind in ("junction", "society", "building"):
+            ref = None  # the base map does not draw these, so the app does
+            alt = [" ".join(x for x in (*alt, WORDS[icon]) if x)]
+        add(name, icon_no[icon], KIND_LABEL.get(kind) or pretty(kind),
+            rank + min(12, math.log10(population + 1) * 2 if population else 0) - (0 if population or kind not in ("city", "town") else 6), lat, lon, None, None if kind in ("city", "town") and city_of(lat, lon) == name and not state_of.get(name) else state_of.get(name) if kind == "city" else town(lat, lon), None, None, ref, " ".join(alt))
         stats["areas"] += 1
     # One entry per street and ~5 km square: the longest piece's midpoint.
     best_road: dict = {}
@@ -419,8 +554,26 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         if k not in best_road or size > best_road[k][4]:
             best_road[k] = (name, kind, lat, lon, size, ref)
     for name, kind, lat, lon, _, ref in best_road.values():
-        add(name, icon_no["road"], "Road", ROADS[kind], lat, lon, None, None, None, None, ref, "")
+        note_name(name, lat, lon, always=True)
+        add(name, icon_no["road"], "Road", ROADS[kind], lat, lon, None, town(lat, lon), None, None, ref, "")
         stats["roads"] += 1
+
+    # What only the addresses know: Khajrana, Vraj Chowk, Swagat Society.
+    reach = {"junction": 700, "society": 500, "area": 2_500, "building": 400, "street": 7_000, "locality": 2_500}
+    region_words = {localities.canon(x) for x in (*STATES.values(), region["name"], "Gujrat", "Bharat")} | {localities.canon(a[0]) for a in areas if a[1] == "city"}
+    mined = mentions.places(skip=lambda key, kind, lat, lon: any(meters(lat, lon, *p) < reach[kind] for p in (*known_names.get(key, ()), *(sights.get(key, ()) if kind == "locality" else ()))), ignore=region_words)
+    scratch.unlink(missing_ok=True)
+    for name, kind, lat, lon, n, alt in mined:
+        icon, rank = ("road", 20) if kind == "road" else PLACE_KINDS[kind]
+        rank += min({"locality": 20, "junction": 16}.get(kind, 8), 3 * math.log2(n))
+        label = {"road": "Road", "society": "Housing society"}.get(kind) or pretty(kind)
+        add(name, icon_no[icon], label, rank, lat, lon, None, town(lat, lon), None, None, None, " ".join(x for x in (alt, WORDS.get(icon, "")) if x))
+        stats["from addresses"] += 1
+
+    # The locality of every row: shown where there is no address, and searchable ("pharmacy palanpur").
+    around = {"suburb": 1_800, "quarter": 1_200, "neighbourhood": 1_000, "village": 1_500, "hamlet": 800, "locality": 900, "borough": 2_000}
+    locality_of = Nearest([*((a[0], a[2], a[3], around[a[1]]) for a in areas if a[1] in around),
+                           *((m[0], m[2], m[3], 700 + 60 * math.log2(m[4])) for m in mined if m[1] == "locality" and m[4] >= 8)], 2_500, limit=1.0)
 
     dest.unlink(missing_ok=True)
     db = sqlite3.connect(dest)
@@ -441,8 +594,10 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         # Most important first inside a tile, so the map can stop early.
         for seq, r in enumerate(sorted(rows.pop(q), key=lambda r: -r[3])):
             id_ = q << SEQ_BITS | seq
-            db.execute("insert into place values(?,?,?,?,?,?,?,?,?,?,?,?)", (id_, *r[:11]))
-            extra = " ".join(x for x in (r[11], label_text.get(r[2], ""), area_text.get(r[7], "")) if x)
+            part = locality_of(r[4] / 1e6, r[5] / 1e6) if ICONS[r[1]] not in ("city", "town") else None
+            part = None if part == r[0] or norm(part or "") in norm(area_text.get(r[7], "")) else part
+            db.execute("insert into place values(?,?,?,?,?,?,?,?,?,?,?,?)", (id_, *r[:6], r[6] or part, *r[7:11]))
+            extra = " ".join(x for x in (r[11], label_text.get(r[2], ""), part or "", area_text.get(r[7], "")) if x)
             db.execute("insert into search(rowid, name, extra) values(?,?,?)", (id_, fold(r[0]), fold(extra)))
             if r[3] >= PROMINENT:
                 prominent.append((-r[3], id_, r[0], extra))
