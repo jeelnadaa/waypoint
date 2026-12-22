@@ -1,7 +1,7 @@
 # Waypoint — Product & Technical Spec
 
 > App name: **Waypoint**. Repo: `jeelnadaa/waypoint` (public). applicationId: `io.github.jeelnadaa.waypoint` (permanent).
-> Status: pre-development. This spec is the source of truth. Change it on purpose, in its own commit.
+> Status: in daily development; releases ship from `main`. This spec is the source of truth. Change it on purpose, in its own commit.
 
 ## 1. What it is
 
@@ -35,7 +35,8 @@ Feature parity target: **Game Maps IRL** (Retry Apps), plus character voices, ga
 | Min / target SDK | minSdk 26 (Android 8), target latest stable | Matches Game Maps IRL's minimum |
 | Map rendering | MapLibre Native Android | Open source, vector tiles, runtime styling, renders on Android Auto surfaces |
 | Map tiles | OpenFreeMap (OpenMapTiles schema), no API key | Free; all theme styles target the OpenMapTiles schema |
-| Search / geocoding | Photon (komoot), Nominatim as fallback | Free, autocomplete-friendly |
+| Search / geocoding | Downloaded places database (Overture Maps + OpenStreetMap, SQLite FTS5) first, Photon online on top; Nominatim for opening hours | Every shop, instantly and offline (§7.3) |
+| Live traffic, incidents, satellite | TomTom, with the owner's own free key | The only good free tier; everything works without it (§7.4) |
 | Routing | Valhalla (public FOSSGIS server first, self-host option) | Turn-by-turn maneuvers, lanes, multiple modes |
 | Location | Fused Location Provider | Battery and accuracy |
 | Storage | DataStore (settings; saved places and recents as one JSON file); explored cells in a compact binary file; totals and achievements as JSON | No database or annotation processing needed: fast builds, fast start |
@@ -106,9 +107,9 @@ The player arrow always points where the phone is facing, also when standing sti
 
 ### 4.2 Offline maps (Phase 1)
 - **Ambient cache:** every tile the map has shown stays cached (MapLibre ambient cache, 250 MB, least-recently-used eviction). Areas you have seen work offline.
-- **Download a region:** pick an area on the map and download its tiles (zoom 0–14 by default; vector tiles overzoom beyond that), plus the style, glyphs and sprites of every installed theme. Shows size estimate, progress, pause/resume, delete. Uses MapLibre `OfflineManager` regions.
-- **Offline search:** saved places and recent searches work without network. Online search falls back to these when offline.
-- **Offline routing:** not in Phase 1 (needs on-device routing data, Phase 3). Without network, route requests fail with a clear message.
+- **Download a region:** pick an area on the map and download its tiles (zoom 0–14 by default; vector tiles overzoom beyond that), plus terrain and every font. The downloader only reads styles over HTTPS, so it is given a small shared recipe, `tools/themegen/offline-style.json` (raw GitHub URL in build config); the worlds' own styles and pictures are already on the phone. Tiles use one fixed address (`/planet/latest/`): the versioned address of the TileJSON changes weekly and would orphan downloaded areas. Cached tiles are revalidated once a month. Shows size estimate, progress, pause/resume, delete. Uses MapLibre `OfflineManager` regions.
+- **Offline search:** the places database (§7.3), saved places and recent searches work without network.
+- **Offline routing:** §7.2. Outside downloaded regions, route requests without network fail with a clear message.
 - The app is fully usable with the network off: map, player arrow, compass, saved places, theme switching.
 
 ### Phase 2 — Navigation and voices
@@ -156,6 +157,17 @@ The player arrow always points where the phone is facing, also when standing sti
 - iOS + CarPlay (needs a Mac, a paid Apple developer account and Apple's CarPlay navigation entitlement).
 - Transit directions.
 
+### Phase 4 — Everyday map (agreed 2026-12-22)
+The owner's goal: good enough to replace Google Maps, in our own way, with everything different per world.
+- **The map shows everything the data has:** §5.2.
+- **Places:** §7.3. Place page with opening hours, call, website, save, share, coordinates; category search ("petrol", "medical store") with pins and "search this area"; tap anything on the map.
+- **Traffic:** §7.4. ETAs, route choice and rerouting use it.
+- **Quick menu** (layers button, on the map and during a trip): world, voice, day/night, traffic, satellite. Switching never interrupts guidance; the next spoken line already uses the new voice.
+- **During a trip:** tap another route on the map or in the list; each shows its difference from *staying on the current route from here*. A route that is at least 90 s faster is offered. The camera widens with speed and closes in before a turn; an arrow painted on the road shows the turn.
+- **Route options:** avoid tolls, highways, ferries; phone and online router.
+- **Driving side:** roundabouts turn clockwise where people drive on the left, with the exit number, on the phone and in the car.
+- **Not possible with open data, on purpose not faked:** reviews, photos, live busyness, Street View, public-transport times.
+
 ## 5. Theme system
 
 A theme is a folder. Built-in themes live in `app/src/main/assets/themes/<id>/`. Downloaded themes go to app storage, same layout.
@@ -163,8 +175,8 @@ A theme is a folder. Built-in themes live in `app/src/main/assets/themes/<id>/`.
 ```
 themes/<id>/
   theme.json        manifest (below)
-  style.json        MapLibre style, OpenMapTiles schema, may use asset:// URLs
-  sprites/          sprite sheet (png + json, @1x and @2x)
+  style*.json       MapLibre styles (base, day, night), generated by tools/themegen; never edited by hand
+  sprite*.png/json  badges, shields and arrows in the world's shape and colours (@1x and @2x), generated
   glyphs/           optional custom fonts as PBF glyph ranges
   markers/          player.png (or .svg converted), waypoint.png, saved-place icons
   sounds/           ui_click.ogg, objective_complete.ogg, reroute.ogg ...
@@ -201,6 +213,16 @@ themes/<id>/
 - A unit test loads and validates every built-in theme.
 - Built-in launch themes (original): **Street City** (90s west-coast sandbox), **Frontier** (parchment western), **Neon Grid** (cyberpunk), **Blockworld** (voxel sandbox), **Retro 8-bit** (pixel), **Tactical Ops** (military radar), **Fantasy Realm** (hand-drawn RPG). Phase 1 needs any 3.
 
+Look of the interface and of what the app draws on the map (`theme.json`, all optional, defaults in brackets):
+
+| Field | Values | Used for |
+|---|---|---|
+| `ui.corners` | `round` (default), `cut`, `pixel`, `notch` | Every panel, button and tile |
+| `map.poiShape` | `circle` (default), `square`, `diamond`, `hex`, `pixel` | Place badges and pins |
+| `map.arrow` | `dart` (default), `chevron`, `needle`, `pixel`, `blade` | Player arrow |
+| `map.routeGlow` | `true` / `false` (default) | Glow under the route |
+| `map.traffic` | `free`, `moderate`, `heavy`, `severe` | Traffic colours |
+
 ### 5.1 Themed wording (lexicon)
 Words on screen change with the theme, not just colors. Example: "Saved places" is called **Waypoints** in Tactical Ops and **Hideouts** in Frontier.
 
@@ -227,6 +249,13 @@ Core keys with the launch themes' wording:
 | `xp` | XP | Rep | Notoriety | Data | XP | Points | Rank XP | Renown |
 
 Any other string key can be overridden the same way; this table is the minimum each launch theme defines.
+
+### 5.2 Generated map styles
+`tools/themegen/generate.py` turns each world's colours into three complete styles (base, day, night). CI fails when they are out of date (`--check`).
+- **Layers:** land use (residential, commercial, industrial, school, hospital, military, cemetery, farm, sand, forest), hill shading (terrarium tiles), water with names, parks, runways, tunnels, bridges, every road class with its casing, one-way arrows, paths, rail, metro, borders, 3D buildings, house numbers, street names, route shields, airports, peaks, place names by importance.
+- **Places:** `categories.py` maps every OpenMapTiles class to one of about 80 badges. Pictures are from Maki and Temaki (both CC0), drawn by `sprites.py` in the world's own badge shape and colours. Landmarks appear first, corner shops last.
+- **Sources:** `omt` (vector tiles), `terrain`, and two that the app fills itself: `places` (from the places database) and `results` (search pins).
+- Downloadable packs name their pictures `wp-pack://…`; the installer rewrites that to the folder on the phone.
 
 ### 5.4 Downloadable packs (themes and voices)
 
@@ -274,7 +303,7 @@ voices/<id>/
 }
 ```
 - Inner keys are distance bucket keys (`200m`, `1.5km`, `500ft`, `0.25mi`...) or `now`. Every clip carries its `text`, which is shown as the on-screen subtitle.
-- Event keys: `depart`, `continue`, `turn_left`, `turn_right`, `slight_left`, `slight_right`, `sharp_left`, `sharp_right`, `uturn`, `keep_left`, `keep_right`, `ramp_left`, `ramp_right`, `exit_left`, `exit_right`, `merge`, `roundabout`, `ferry`, `arrive_soon`, `arrive`, `arrive_stop`, `reroute`, `back_on_route`. Valhalla maneuver types map onto these (`VoiceEvents`).
+- Event keys: `depart`, `continue`, `turn_left`, `turn_right`, `slight_left`, `slight_right`, `sharp_left`, `sharp_right`, `uturn`, `keep_left`, `keep_right`, `ramp_left`, `ramp_right`, `exit_left`, `exit_right`, `merge`, `roundabout`, `roundabout_exit` (inner keys `1`–`6`: the exit number, spoken inside the roundabout), `ferry`, `arrive_soon`, `arrive`, `arrive_stop`, `reroute`, `back_on_route`. Valhalla maneuver types map onto these (`VoiceEvents`).
 - Required in every pack: `depart`, `turn_left`, `turn_right`, `arrive_soon`, `arrive`, `arrive_stop`, `reroute`. Anything missing falls back to the phone's text-to-speech reading a themed sentence.
 
 - **Events** (Phase 2 ships the set listed under the format below; speeding, speed cameras, traffic, chatter, saved-place and GPS events arrive with Phase 2b): depart, continue, turn left/right, slight left/right, sharp left/right, U-turn, keep left/right, merge, on-ramp, off-ramp, roundabout exit 1–6, ferry, arrive soon, arrive, arrive at a stop, arrive home, arrive at work, arrive at a saved place, depart home, reroute, missed turn, speeding, speed camera, traffic ahead, long straight (chatter), GPS lost, GPS back.
@@ -299,16 +328,10 @@ voices/<id>/
 8. **Package** to the voice pack format; built-in packs are copied into app assets, extra packs are zipped for Releases.
 
 ### 6.4 Model choice
-Open TTS rankings change month to month, so the pipeline is model-agnostic and the choice is made by a **blind listening bake-off** on the same 20 lines per character, re-run when a new model appears.
-
-Shortlist (Dec 2026), checked for local use on an NVIDIA GPU:
-- **Higgs Audio V3**: top of the open-weight blind-test rankings. Non-commercial license: fine for personal use only.
-- **IndexTTS2**: explicit emotion control and duration control (good for fitting lines to timing).
-- **Fish Audio S2 Pro**, **Step Audio EditX** (can edit emotion/style of an existing clip), **Breeze TTS 2**: newer high-ranking candidates to include in the bake-off.
-- **Chatterbox**: MIT license, emotion-exaggeration control; marked retired research since Aug 2026 but still usable.
-- **Kokoro**: fast, small, less expressive. Used for the neutral fallback voice.
-
-If the app is ever distributed beyond personal use, every model license must be re-checked.
+**ElevenLabs `eleven_v4`** (since 2026-12-22, owner's paid Starter plan, which includes a commercial licence). Each character uses a *stock library voice* directed with style tags; nothing is cloned. The key is read from the `ELEVENLABS_API_KEY` environment variable and never stored in the repo. The app still only plays finished clips.
+- Each line gets up to 3 takes; Whisper must hear the exact words, otherwise the best take is kept and reported. Radio, bit-crush and similar effects are applied afterwards.
+- Packs are metric only (199 lines); imperial falls back to the phone's voice reading the same themed sentence.
+- Local open models (Qwen3-TTS, Chatterbox, Kokoro) remain as adapters, for lines without credits.
 
 ### 6.5 Launch characters (original)
 | Voice id | Character | Default theme |
@@ -363,7 +386,21 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 - **Install** (`:core:routing`): Settings → Offline maps → Offline routing lists regions with size and state. The phone streams the parts one after another, checks each part's size and SHA-256 while downloading, unpacks the gzip on the fly (no second copy on disk), checks the unpacked `tiles.tar` size and SHA-256, then swaps it in (`files/routing/<id>/tiles.tar` + `area.json`). Free space for the unpacked tiles plus 200 MB is required first. Areas built for another Valhalla version are ignored.
 - **Routing:** `HybridRouter` routes on the phone when a downloaded region's bbox contains every stop, else with the online server; if the phone's engine fails it falls back online. The engine stays open between routes and reopens when regions change. Same request and response JSON as the server, so `ValhallaClient.parse` and the guidance engine are unchanged.
 - **Size:** the stripped arm64 engine is 7.6 MB (release APK about 26 MB); stripping needs the NDK (`ndkVersion` pinned, installed in CI).
-- **Not offline yet:** search beyond saved places and recents (needs a geocoding index per region, later).
+
+### 7.3 Places database and search
+- **Build:** `tools/places/build_places.py <region>` in `.github/workflows/places.yml` (manual, and monthly). Overture Maps places (CDLA-Permissive-2.0) give businesses, phones and websites; OpenStreetMap (ODbL) gives streets, localities and exact positions. The same place in both becomes one. Entries pinned in crowds on one point, and duplicates, are dropped. Regions come from `tools/routing/regions.json`; a build with fewer than `minPlaces` is not published.
+- **File:** SQLite, opened with the bundled driver (`androidx.sqlite`), schema 1. A row's id starts with the quadkey of its zoom-16 tile, so "in this part of the map" and "nearest first" are id ranges. `search` is an FTS5 index over names (also Hindi, short and old names), brand, category words and area; `top` is the same over well-known places only, best first, so a famous place is found from anywhere.
+- **Text folding:** the builder (`fold`) and the app (`PlacesDb.normalize`) must treat text the same way: lower case, no accents or nonspacing marks, no apostrophe before a final s.
+- **Hosting:** the `places` pre-release (never "latest"): `places.json` + parts, installed like routing tiles (§7.2).
+- **Ranking:** how well the name fits, then how well known, then how near; distance counts less for famous places.
+- **Online on top:** Photon results are merged by the same ranking. Without a database, category search uses Photon's tag filter. Opening hours, cuisine and access come from Nominatim for the one open place, on demand.
+
+### 7.4 Live traffic (optional, the owner's own TomTom key)
+The key is entered in Settings and stays on the phone. Without it nothing is shown or guessed.
+- **ETAs:** each route is sent as it is and comes back with its time now, delay and jams. Routes are ordered by live time. If one route cannot be checked, live and normal times are never compared. An answer whose length differs by more than 15% is a different road and is ignored.
+- **During a trip:** every 2 minutes the running route's times, jams and the alternatives are refreshed.
+- **On the map:** flow in the world's traffic colours, jams on the route line, accidents, closures and roadworks as signs that can be tapped. Satellite photos use the same key.
+
 
 ## 8. Auto-update
 - Each push to `main` publishes a GitHub Release `vX.Y.Z` with `app-release.apk` and `update.json`:
@@ -383,6 +420,7 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
   The workflow file must not be renamed (that resets the run counter).
 - Local builds get `versionCode 1` and `versionName MAJOR.MINOR.0-local`.
 - **Every push, any branch**: lint, unit tests, assemble debug + release APK, upload as workflow artifact.
+- **Run by hand on a branch** (`workflow_dispatch`): also the emulator tests, to review the screenshots before a release.
 - **Push to `main`**: also emulator instrumented tests, then publish the GitHub Release that phones auto-update to.
 - **Caching**: `gradle/actions/setup-gradle` (dependency + build cache), Gradle build cache and configuration cache enabled in `gradle.properties`, AVD snapshot cache for the emulator job.
 - Signing secrets (set in the repo): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
@@ -394,7 +432,7 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 
 | Layer | Tools | What |
 |---|---|---|
-| Unit (JVM) | JUnit5, Turbine, MockK | Guidance engine against GPX traces, off-route/reroute, distance bucketing, route parsing from fixtures, ETA |
+| Unit (JVM) | JUnit4, Truth, coroutines-test | Guidance engine against GPX traces, off-route/reroute, distance bucketing, route parsing from fixtures, ETA |
 | Packs | JUnit | Every built-in theme and voice pack loads and validates |
 | Network clients | MockWebServer | Search, routing, update checker (newer / same / older / corrupt download / bad hash) |
 | Data | Room in-memory | Saved places, fog of war, XP |
@@ -402,7 +440,7 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 | Screenshots | Roborazzi | Each theme's HUD and key screens; diffs reviewed on change |
 | Heading | JUnit + fake sensor/GPS streams | Compass heading while stationary, switch to GPS course above 10 km/h and back below 7, smoothing across 359°→0°, accuracy → cone width |
 | Offline | Instrumented | Region download state machine, app works with network off (map, saved places, theme switch) |
-| Instrumented | Emulator in CI | App launch smoke, map renders per theme, simulated drive with mock locations end to end |
+| Instrumented | Emulator in CI, with internet through `tools/ci/proxy.py` | First run; every world by day and night on the real engine; a tour of the real app (search, place page, plan, simulated drive, world change on the way); an offline area downloads completely; the routing engine. Screenshots are kept as the artifact `emulator-screenshots-*` |
 | Performance | Macrobenchmark (Phase 1.5) | Cold start, frame timing while panning; budgets in §13 |
 | Android Auto | `androidx.car.app:app-testing` | Screens/templates unit tests; manual check on the Desktop Head Unit (DHU) before Phase 3 sign-off |
 | Voicegen | pytest | Script covers all events × buckets, packager output matches schema |
@@ -411,7 +449,7 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 ## 11. Permissions and privacy
 - Location (fine, background only while navigating via foreground service), notifications, `REQUEST_INSTALL_PACKAGES`, internet, foreground service.
 - All personal data (saved places, history, fog of war, stats) stays on the device. No analytics.
-- Search and routing requests go to the configured servers; nothing else leaves the phone.
+- Search, routing and place-detail requests go to the configured servers; with a TomTom key, routes and the visible area go to TomTom. Nothing else leaves the phone.
 
 ## 12. Open decisions
 - Self-host Valhalla on the owner's Oracle instance (Ampere A1 free tier is enough for one country's routing data; the planet is not). Needs: which region, instance shape/disk, HTTPS endpoint. The app only needs `VALHALLA_URL` changed.
