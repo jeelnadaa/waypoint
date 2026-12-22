@@ -68,6 +68,34 @@ class PlayerGlideTest {
         assertThat(glide.settled).isTrue()
     }
 
+    /** 60 m up the street and back on foot, with what a phone in the hand really reports. */
+    private fun walkUpAndBack(speed: Double, course: (Double) -> Double?): MutableList<PlayerMarker> {
+        val road = listOf(p(0.0), p(500.0))
+        val random = Random(3)
+        val shown = mutableListOf<PlayerMarker>()
+        val turn = (60 / speed).toInt()
+        drive(turn * 2, road, shown) { s ->
+            val back = s > turn
+            val at = if (back) 60 - (s - turn) * speed else s * speed
+            marker(p(at + random.nextGaussian() * 1.5, random.nextGaussian() * 3), s.toDouble(), speed, course(if (back) 180.0 else 0.0)).copy(headingDeg = if (back) 180.0 else 0.0)
+        }
+        return shown
+    }
+
+    @Test fun walkingBackTakesTheArrowBackAndTurnsIt() {
+        for (speed in listOf(0.6, 1.4, 2.0)) {
+            val shown = walkUpAndBack(speed) { it }
+            assertThat(shown.maxOf { it.point.lat / m }).isWithin(8.0).of(60.0)
+            assertThat(shown.last().point.lat / m).isLessThan(10.0)
+            assertThat(kotlin.math.abs(Geo.angleDelta(shown.last().headingDeg, 180.0))).isLessThan(5.0)
+        }
+    }
+
+    @Test fun walkingBackWorksWithoutAGpsDirectionToo() {
+        val shown = walkUpAndBack(1.2) { null }
+        assertThat(shown.last().point.lat / m).isLessThan(12.0)
+    }
+
     @Test fun theArrowCarriesOnThroughATunnel() {
         val road = listOf(p(0.0), p(1_000.0))
         val glide = PlayerGlide()

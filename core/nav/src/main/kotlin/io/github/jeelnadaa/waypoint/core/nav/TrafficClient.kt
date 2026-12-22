@@ -49,7 +49,7 @@ class TrafficClient(
 
     /** Every route with live times, quickest first. Routes that could not be checked keep their normal time. */
     suspend fun apply(routes: List<Route>): List<Route> {
-        if (!enabled || routes.isEmpty() || routes.first().mode != TravelMode.DRIVE) return routes
+        if (!enabled || routes.isEmpty() || !routes.first().mode.motor) return routes
         val live = coroutineScope { routes.map { r -> async { attempt { onRoute(r) } } }.awaitAll() }
         // Never compare a live time with a traffic-free one: that would crown the route we know least about.
         if (live.any { it == null }) return routes.mapIndexed { i, r -> live[i]?.let(r::withTraffic) ?: r }

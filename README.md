@@ -22,12 +22,13 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Speak instead of typing. Your parked car is remembered after a drive.
 
 **Navigation**
-- Driving, walking and cycling, up to 8 stops (drag to reorder), avoid tolls, highways or ferries. Start anywhere, not only where you are.
+- By car, motorbike, bicycle or on foot, each with realistic times for Indian roads that follow your pace on the way. Up to 8 stops (drag to reorder), avoid tolls, highways or ferries. Start anywhere, not only where you are.
 - "Distance" on any place page: by road and in a straight line to any other place.
 - Change a running trip: tap the destination to move, remove or add stops. A trip that was cut short can be continued.
 - The next turn stays on screen in a small window when you open another app. Long-press the app icon for home, work, the parked car or fuel.
 - Alternatives on the map with the time they save or cost from where you are; tap one to take it, also while driving.
 - Lane guidance, speed limits, roundabout exits, an arrow painted on the road at the next turn, a camera that adapts to speed.
+- Position off or arrow pointing the wrong way? **Recalibrate position** (World button or Settings) starts GPS and compass again; most of the time the app corrects itself.
 - Offline routing on the phone for downloaded regions.
 - **World button, also mid-trip:** change world, voice, day/night, traffic or satellite without interrupting guidance. Worlds and voices you do not have yet are downloaded from there with one tap.
 - **Live traffic** (optional): ETAs and routes with real traffic, jams on your route, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone. The free plan is enough for hours of driving every day.
@@ -37,7 +38,7 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 
 **Android Auto**
 - The same themed map, search, saved places, route choice with traffic delays, lanes, turn cards and voice in the car. Phone and car share one trip.
-- Change world, voice, day or night, the stops ahead or the way in the middle of a trip, from the car's own menu. One-tap searches for fuel, food, cash and parking while driving. Speed and speed limit on the map. An interrupted trip can be continued.
+- Change world, voice, day or night, the stops ahead or the way in the middle of a trip, from the car's own menu. The map fits small and wide car screens. One-tap searches for fuel, food, cash and parking while driving. Speed and speed limit on the map. An interrupted trip can be continued.
 
 **Game layer** (optional): fog of war, XP and ranks, achievements, mission checklist, heat meter.
 

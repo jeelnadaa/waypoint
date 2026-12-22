@@ -1,8 +1,10 @@
 package io.github.jeelnadaa.waypoint.core.location
 
 import android.hardware.GeomagneticField
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,8 +17,9 @@ class PlayerTracker(
     private val locations: LocationSource,
     private val compass: CompassSensor,
 ) {
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun states(): Flow<PlayerState> = channelFlow {
-        val fusion = HeadingFusion()
+        var fusion = HeadingFusion()
         val lock = Mutex()
         var lastFix: LocationFix? = null
         var declination = 0.0
@@ -34,7 +37,11 @@ class PlayerTracker(
             }
         }
         launch {
-            compass.readings().collect { r ->
+            // A recalibration also starts the compass and what was learned about it over.
+            locations.recalibrations.flatMapLatest { n ->
+                lock.withLock { if (n > 0) fusion = HeadingFusion() }
+                compass.readings()
+            }.collect { r ->
                 lock.withLock {
                     val heading = fusion.onCompass(r.azimuthMagneticDeg + declination, r.accuracyDeg, r.timeMs)
                     send(PlayerState(lastFix, heading))

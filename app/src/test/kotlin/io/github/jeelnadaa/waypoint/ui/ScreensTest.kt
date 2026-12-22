@@ -579,6 +579,26 @@ class ScreensTest {
         vm.endTrip()
     }
 
+    @Test fun recalibratingShowsWhatGpsAndCompassSay() {
+        val vm = viewModel("street")
+        fun player(accuracy: Float, unsure: Boolean) = io.github.jeelnadaa.waypoint.core.location.PlayerState(
+            io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(22.72, 75.88), accuracy, null, 0.0, 0.0, 1),
+            io.github.jeelnadaa.waypoint.core.location.HeadingState(0.0, io.github.jeelnadaa.waypoint.core.location.HeadingSource.COMPASS, 60.0, unsure),
+        )
+        var shown by androidx.compose.runtime.mutableStateOf(player(60f, true))
+        show(vm) { s -> s.calibration?.let { io.github.jeelnadaa.waypoint.ui.home.PositionSheet(it, shown, io.github.jeelnadaa.waypoint.core.model.Units.METRIC, vm::recalibrate, vm::closeCalibration) } }
+        vm.recalibrate()
+        waitFor { vm.state.value.calibration != null }
+        compose.onNodeWithText("Finding you again").assertIsDisplayed()
+        compose.onNodeWithText("Waiting for a fresh position").assertIsDisplayed()
+        compose.onNodeWithText("figure 8", substring = true).assertIsDisplayed()
+        shown = player(6f, false)
+        compose.onNodeWithText("Accurate to 6 m").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/recalibrate_street.png")
+        assertThat(vm.back()).isTrue()
+        assertThat(vm.state.value.calibration).isNull()
+    }
+
     @Test fun trafficWithoutAKeySaysWhereToGetOne() {
         val vm = viewModel("tactical")
         vm.setTrafficEnabled(true)

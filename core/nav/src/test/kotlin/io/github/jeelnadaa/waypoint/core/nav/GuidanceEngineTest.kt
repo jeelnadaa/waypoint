@@ -296,4 +296,42 @@ class GuidanceEngineTest {
         val reachedNextStop = engine.update(c, 10.0, 5.0).events
         assertThat(reachedNextStop.map { it.type }).contains(GuidanceEventType.ARRIVED_STOP)
     }
+
+    /** Walks to [to] metres and back to [back], 1.3 m/s, with GPS noise. Returns where a new route was asked for. */
+    private fun walk(to: Double, back: Double): Double? {
+        val drive = Drive(lRoute())
+        val random = java.util.Random(5)
+        fun step(d: Double): Boolean {
+            val p = drive.at(d)
+            val u = drive.engine.update(GeoPoint(p.lat + random.nextGaussian() * 2e-5, p.lon + random.nextGaussian() * 3e-5), 1.3, 8.0, null)
+            drive.time += 1000
+            return u.rerouteNeeded
+        }
+        var d = 0.0
+        while (d < to) { if (step(d)) error("a new route while walking on, at $d"); d += 1.3 }
+        while (d > back) { if (step(d)) return d; d -= 1.3 }
+        return null
+    }
+
+    @Test fun walkingBackAsksForANewWay() {
+        val at = walk(to = 150.0, back = 20.0)
+        assertThat(at).isNotNull()
+        assertThat(150.0 - at!!).isIn(com.google.common.collect.Range.closed(25.0, 50.0))
+    }
+
+    @Test fun aFewStepsBackDoNot() = assertThat(walk(to = 150.0, back = 132.0)).isNull()
+
+    @Test fun crawlingBesideTheOtherLaneAfterAUTurnIsNotTurningBack() {
+        // Out 200 m, U-turn, back 8 m beside it: standing in a queue the GPS jumps between the lanes.
+        val lat = { m: Double -> m / 1000 * deg1km }
+        val lane = 8.0 / 1000 * deg1km
+        val pts = listOf(GeoPoint(0.0, 0.0), GeoPoint(lat(200.0), 0.0), GeoPoint(lat(200.0), lane), GeoPoint(0.0, lane))
+        val drive = Drive(Route(listOf(RouteLeg(pts, 408.0, 60.0, listOf(m(1, 0, "A"), m(12, 1, "A"), m(4, 3, "")))), 408.0, 60.0, TravelMode.DRIVE))
+        val random = java.util.Random(11)
+        repeat(130) { i ->
+            val u = drive.engine.update(GeoPoint(lat(i * 1.5), lane * 0.4 + random.nextGaussian() * 3e-5), 1.5, 8.0, null)
+            drive.time += 1000
+            assertThat(u.rerouteNeeded).isFalse()
+        }
+    }
 }

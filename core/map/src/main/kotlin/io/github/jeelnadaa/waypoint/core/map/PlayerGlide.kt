@@ -29,6 +29,11 @@ class PlayerGlide {
     private var along = 0.0
     private var alongError = 0.0
     private var held = false
+    /** Fixes in a row that lie behind the arrow, and that say it moves against the road. */
+    private var behind = 0
+    private var against = 0
+    /** Turned around: the arrow moves and points the other way along the road. */
+    private val goingBack get() = against >= 2
 
     /** Metres between what is shown and where the arrow belongs; melts away. */
     private var east = 0.0
@@ -69,10 +74,13 @@ class PlayerGlide {
             alongError = 0.0
             east = 0.0
             north = 0.0
+            behind = 0
         } else if (onRoad && wasOnRoad) {
-            alongError = along - fixAlong - speed * age
+            if (moved) behind = if (along - fixAlong > (marker.accuracyMeters * 0.5).coerceIn(4.0, 10.0)) behind + 1 else 0
+            alongError = along - fixAlong - pace() * age
         } else {
-            along = if (onRoad) (fixAlong + speed * min(age, coastLimit())).coerceAtMost(road!!.length) else 0.0
+            behind = 0
+            along = if (onRoad) (fixAlong + pace() * min(age, coastLimit())).coerceIn(0.0, road!!.length) else 0.0
             alongError = 0.0
             offsetFrom(from, target(marker))
         }
@@ -80,6 +88,7 @@ class PlayerGlide {
 
     private fun matchRoad(m: PlayerMarker, wasOnRoad: Boolean): Boolean {
         val r = road ?: return false
+        if (!wasOnRoad) against = 0
         val course = m.courseDeg?.takeIf { speed > 3 }
         val match = r.match(m.point, course, fixAlong.takeIf { wasOnRoad })
         val far = match.progress.offRouteDistance > (if (wasOnRoad) 35.0 else 25.0) + min(m.accuracyMeters, 20f)
@@ -87,6 +96,9 @@ class PlayerGlide {
         strayed = if (course != null && abs(Geo.angleDelta(match.roadBearing, course)) > 55) strayed + 1 else 0
         if (far || strayed >= 2) return false
         fixAlong = match.progress.distanceAlong
+        // On foot the direction of travel says little about the road, but much about which way along it.
+        val turned = m.courseDeg?.takeIf { speed > WALKING_MPS }?.let { abs(Geo.angleDelta(match.roadBearing, it)) }
+        if (turned != null) against = if (turned > AGAINST_DEG) against + 1 else 0
         return true
     }
 
@@ -100,9 +112,9 @@ class PlayerGlide {
         east *= melt
         north *= melt
         if (onRoad) {
-            val next = fixAlong + speed * min(age, coastLimit()) + alongError
-            // Cars do not roll backwards when a fix says the arrow was a little early.
-            held = next < along && along - next <= MAX_HOLD_M
+            val next = fixAlong + pace() * min(age, coastLimit()) + alongError
+            // Cars do not roll backwards when a fix says the arrow was a little early. Several that say so mean it.
+            held = next < along && along - next <= MAX_HOLD_M && behind < MAX_BEHIND && !goingBack
             if (held) alongError += along - next else along = next
             along = along.coerceIn(0.0, road!!.length)
         }
@@ -120,7 +132,14 @@ class PlayerGlide {
         return offset(f.point, d * kotlin.math.sin(Geo.toRad(course)), d * cos(Geo.toRad(course)))
     }
 
-    private fun wantedHeading(f: PlayerMarker): Double = if (onRoad && speed > 1.5) road!!.bearingAt(along) else f.headingDeg
+    private fun wantedHeading(f: PlayerMarker): Double = when {
+        !onRoad || speed <= 1.5 -> f.headingDeg
+        goingBack -> Geo.normalizeDegrees(road!!.bearingAt(along) + 180)
+        else -> road!!.bearingAt(along)
+    }
+
+    /** Metres a second along the road; negative against it. */
+    private fun pace() = if (goingBack) -speed else speed
 
     /** On a known road the arrow can carry on through a tunnel; without one, a guess is good for a moment only. */
     private fun coastLimit() = if (onRoad) 10.0 else 1.5
@@ -139,6 +158,9 @@ class PlayerGlide {
         const val METERS_PER_DEGREE = 111_195.08
         const val JUMP_M = 250.0
         const val MAX_HOLD_M = 25.0
+        const val MAX_BEHIND = 3
+        const val WALKING_MPS = 0.6
+        const val AGAINST_DEG = 120.0
         const val CORRECTION_S = 0.8
         const val TO_ROAD_S = 0.35
         const val TURN_DRIVING_S = 0.28

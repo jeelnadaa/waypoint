@@ -65,7 +65,11 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
         WpListRow(stringResource(R.string.voice), subtitle = voiceName, trailing = chevron, onClick = { vm.open(Screen.Voices) })
         WpSwitchRow(stringResource(R.string.voice_follows_world), s?.voiceFollowsTheme ?: true, vm::setVoiceFollows, description = stringResource(R.string.voice_follows_sub))
 
+        WpSectionHeader(stringResource(R.string.section_maps))
+        WpListRow(stringResource(R.string.offline_maps), subtitle = stringResource(R.string.offline_maps_sub), trailing = chevron, onClick = { vm.open(Screen.Offline) })
+
         WpSectionHeader(stringResource(R.string.section_navigation))
+        WpListRow(stringResource(R.string.recalibrate), subtitle = stringResource(R.string.recalibrate_sub), trailing = chevron, onClick = vm::recalibrate)
         WpListRow(
             stringResource(R.string.units),
             subtitle = stringResource(if (s?.units == Units.IMPERIAL) R.string.units_imperial else R.string.units_metric),
@@ -99,9 +103,6 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
 
         WpSectionHeader(stringResource(R.string.section_game))
         WpSwitchRow(stringResource(R.string.fog_on_map), s?.fogOnMap ?: false, vm::setFogOnMap, description = stringResource(R.string.fog_on_map_sub))
-
-        WpSectionHeader(stringResource(R.string.section_maps))
-        WpListRow(stringResource(R.string.offline_maps), subtitle = stringResource(R.string.offline_maps_sub), trailing = chevron, onClick = { vm.open(Screen.Offline) })
 
         WpSectionHeader(stringResource(R.string.section_app))
         WpSwitchRow(stringResource(R.string.auto_download_updates), s?.autoDownloadUpdates ?: true, vm::setAutoUpdates)

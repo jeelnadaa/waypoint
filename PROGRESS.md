@@ -13,6 +13,15 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-22 — **Walking back, recalibration and travel times** (owner report from 0.1.34):
+  - **The arrow stuck when walking back:** the rule against rolling backwards on small GPS errors never let go. Two new tests fail on the old code. The arrow also always pointed forward along the route above 1.5 m/s. Now it returns and turns around, and the route is worked out anew (SPEC.md §4.1, §7.1).
+  - **Wrong direction on foot:** only the compass was used. Steady walking now corrects it.
+  - **Recalibration:** automatic when the GPS falls silent, and by hand (World button, Settings).
+  - **Times:** cars were given 14–18 km/h in cities online and 43–57 km/h on the phone. Both are now 18–27 km/h in the recorded city trips and 50–62 km/h on a highway trip, and agree within 18% (SPEC.md §7.5). The speeds per road class are set from published city averages, **not from the owner's own drives**.
+  - **Bike means motorbike:** new mode; the bicycle is now "Cycle". An earlier choice of Bike stays the bicycle.
+  - **Search no longer offers downloads;** they are in Settings, Offline maps, now the second section there.
+  - **Tested:** 363 unit tests, lint clean, screens reviewed. **Not tested:** a real walk or drive.
+- 2026-12-22 — **The car map fits landscape screens** (SPEC.md §4 Phase 3): sizes, positions and the arrow's place depend on the free part of the screen. Tests for six cases; the emulator tour draws three screen sizes. **Not tested:** a real car.
 - 2026-12-22 — **Android Auto caught up with the phone** (SPEC.md §4 Phase 3): the car had been part of the same app all along, but newer features never got a car screen.
   - **New in the car:** a menu with the stops ahead (go there next, leave out), other ways, world, voice and day/night; Continue for a trip that was cut short; one-tap searches and last places; the turn after the next; all lanes in one picture; turn card in the world's colour; numbered stops, saved places, accidents, satellite, speed and speed limit on the map; the map zooms with the speed.
   - **Fixed:** an endless loading spinner on the last stretch (it now shows the stop); a stop that could not be added failed silently; zoom buttons did almost nothing while the map followed; fast finger moves were partly lost; taps on another way never reached the map; the map stayed on a route preview after leaving it; the car's own display got the next street as the current one; white icons without a tint; night came only after driving 50 km or restarting.
@@ -99,6 +108,9 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-22 — Driving times in India are our own (`RoadTimes`), not Valhalla's: neither data source is close to reality there. Correcting them in the app keeps the downloaded road data (1.8 GB) as it is.
+- 2026-12-22 — "Bike" is the motorbike, "Cycle" the bicycle, as people say it in India.
+- 2026-12-22 — Downloads are offered only in Settings, not in search (owner).
 - 2026-12-22 — Voices are designed from a description (ElevenLabs Voice Design) instead of stock voices, because the stock ones did not fit their worlds. Distances and instructions are recorded separately and joined: 64 recordings instead of 364, so imperial fits too.
 - 2026-12-22 — New worlds are downloads, not built in: the APK stays small.
 - 2026-12-22 — Voices: ElevenLabs `eleven_v4` stock voices on the owner's Starter plan replace the local models; metric only, to spend the credits on more careful takes. No cloning.

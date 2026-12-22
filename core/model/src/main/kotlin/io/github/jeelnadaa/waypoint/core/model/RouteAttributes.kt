@@ -29,6 +29,11 @@ data class EdgeAttribute(
     val laneCount: Int? = null,
     val lanes: List<LaneInfo> = emptyList(),
     val wayId: Long? = null,
+    val lengthMeters: Double? = null,
+    /** Valhalla's class: motorway, trunk, primary … service_other. */
+    val roadClass: String? = null,
+    /** Many roads around: a town or city. */
+    val urban: Boolean = false,
 )
 
 /** Optional edge-level speed limit and turn-lane data fetched via Valhalla trace_attributes. */

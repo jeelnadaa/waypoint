@@ -5,6 +5,7 @@ import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
 import io.github.jeelnadaa.waypoint.core.model.Units
+import io.github.jeelnadaa.waypoint.core.nav.RoadTimes
 import io.github.jeelnadaa.waypoint.core.nav.RouteAttributeLookup
 import io.github.jeelnadaa.waypoint.core.nav.Router
 import io.github.jeelnadaa.waypoint.core.nav.RoutingException
@@ -53,15 +54,21 @@ class HybridRouter(
 
     private suspend fun onDevice(area: InstalledArea, stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> =
         withContext(Dispatchers.Default) {
-            val body = lock.withLock {
+            lock.withLock {
                 val engine = open?.takeIf { it.first == area.tilesPath + area.area.version }?.second ?: run {
                     open?.second?.close()
                     engineFor(area).also { open = area.tilesPath + area.area.version to it }
                 }
-                engine.routeJson(request.requestJson(stops, mode, units))
+                val body = engine.routeJson(request.requestJson(stops, mode, units))
+                ValhallaClient.errorMessage(body)?.takeIf { !body.contains("\"trip\"") }?.let { throw RoutingException(it) }
+                val routes = ValhallaClient.parse(body, mode).map { route ->
+                    if (!RoadTimes.applies(route)) return@map route
+                    // What roads it takes decides the time; the engine answers in milliseconds, but not over 200 km.
+                    val roads = runCatching { ValhallaClient.parseTraceAttributes(engine.traceAttributesJson(ValhallaClient.traceAttributesRequestJson(route))) }.getOrDefault(RouteAttributes())
+                    RoadTimes.onPhone(route.copy(attributes = roads))
+                }
+                if (routes.any(RoadTimes::applies)) routes.sortedBy { it.durationSeconds } else routes
             }
-            ValhallaClient.errorMessage(body)?.takeIf { !body.contains("\"trip\"") }?.let { throw RoutingException(it) }
-            ValhallaClient.parse(body, mode)
         }
 
     override suspend fun attributes(route: Route): RouteAttributes {

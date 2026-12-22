@@ -216,6 +216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun back(): Boolean {
         val s = _state.value
         when {
+            s.calibration != null && s.screen == Screen.Map -> closeCalibration()
             s.quickOpen -> showQuick(false)
             s.stopsOpen && s.screen == Screen.Map -> showStops(false)
             s.screen is Screen.WorldPicker && s.screen.firstRun -> return false
@@ -242,6 +243,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(quickOpen = on) }
         val p = graph.packs.state.value
         if (on && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
+    }
+
+    private var calibrationJob: Job? = null
+
+    /** Forgets what the GPS and the compass said so far and finds the position again; a trip is matched to the road anew. */
+    fun recalibrate() {
+        calibrationJob?.cancel()
+        _state.update { it.copy(calibration = Calibration.RUNNING, quickOpen = false, screen = Screen.Map, follow = if (it.follow == FollowMode.NONE) FollowMode.FOLLOW else it.follow) }
+        calibrationJob = viewModelScope.launch {
+            val old = player.value?.fix
+            graph.navigation.rematch()
+            graph.locationSource.recalibrate()
+            val good = kotlinx.coroutines.withTimeoutOrNull(CALIBRATION_MS) {
+                player.filterNotNull().first { p -> p.fix.let { it != null && it.timeMs != old?.timeMs && it.accuracyMeters <= Calibration.GOOD_M } }
+            }
+            _state.update { if (it.calibration == null) it else it.copy(calibration = if (good != null) Calibration.DONE else Calibration.WEAK) }
+        }
+    }
+
+    fun closeCalibration() {
+        calibrationJob?.cancel()
+        _state.update { it.copy(calibration = null) }
     }
 
     /** The world or voice tapped last while it was still downloading: it comes on as soon as it is here. */
@@ -1070,6 +1093,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val WAITING_FOR_GPS = "waiting-for-gps"
+        private const val CALIBRATION_MS = 15_000L
         private const val MAX_BACKUP_BYTES = 20_000_000
     }
 }

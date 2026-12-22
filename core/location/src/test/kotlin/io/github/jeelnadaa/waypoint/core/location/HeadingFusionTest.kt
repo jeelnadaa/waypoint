@@ -80,4 +80,41 @@ class HeadingFusionTest {
         assertThat(f.onCompass(0.0, 90.0, 4_500).needsCalibration).isTrue()
         assertThat(f.onCompass(0.0, 10.0, 5_000).needsCalibration).isFalse()
     }
+
+    /** [seconds] of walking [way], the compass saying [compass] 16 times a second. */
+    private fun walk(f: HeadingFusion, way: Double, compass: Double, seconds: Int, from: Long, accuracy: Double? = 10.0): HeadingState {
+        repeat(seconds) { s ->
+            f.onGps(way + (if (s % 2 == 0) 6 else -6), 1.2, from + s * 1000L)
+            repeat(16) { f.onCompass(compass, accuracy, from + s * 1000L + it * 60L) }
+        }
+        return f.state
+    }
+
+    @Test fun walkingCorrectsAWrongCompass() {
+        val f = HeadingFusion()
+        settle(f, 0.0)
+        val s = walk(f, way = 180.0, compass = 0.0, seconds = 8, from = 10_000)
+        assertThat(s.source).isEqualTo(HeadingSource.GPS_COURSE)
+        assertThat(s.heading).isWithin(8.0).of(180.0)
+    }
+
+    @Test fun walkingWithAGoodCompassStillTurnsWithThePhone() {
+        val f = HeadingFusion()
+        val s = walk(f, way = 180.0, compass = 200.0, seconds = 8, from = 10_000)
+        assertThat(s.source).isEqualTo(HeadingSource.COMPASS)
+        assertThat(s.heading).isWithin(1.0).of(200.0)
+    }
+
+    @Test fun standingAfterWalkingGivesTheCompassBack() {
+        val f = HeadingFusion()
+        walk(f, way = 180.0, compass = 0.0, seconds = 8, from = 10_000)
+        f.onGps(null, 0.0, 19_000)
+        assertThat(settle(f, 40.0, start = 19_100).heading).isWithin(1.0).of(40.0)
+    }
+
+    @Test fun theCompassTakesOverWhenTheGpsGoesSilent() {
+        val f = HeadingFusion()
+        walk(f, way = 180.0, compass = 0.0, seconds = 8, from = 10_000)
+        assertThat(settle(f, 40.0, start = 24_000).heading).isWithin(1.0).of(40.0)
+    }
 }

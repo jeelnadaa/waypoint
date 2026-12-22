@@ -38,8 +38,12 @@ data class SavedPlace(
 
 enum class TravelMode(val valhallaCosting: String) {
     DRIVE("auto"),
+    MOTORBIKE("motorcycle"),
     WALK("pedestrian"),
-    BIKE("bicycle"),
+    BIKE("bicycle");
+
+    /** Uses the roads for cars: road times, live traffic and "avoid tolls" apply. */
+    val motor: Boolean get() = this == DRIVE || this == MOTORBIKE
 }
 
 enum class Units { METRIC, IMPERIAL }

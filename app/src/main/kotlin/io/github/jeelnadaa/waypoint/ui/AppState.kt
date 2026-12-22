@@ -105,6 +105,13 @@ sealed interface UpdateUi {
     data class Failed(val message: String) : UpdateUi
 }
 
+/** Finding the position again: under way, done, or the GPS is too weak for a good one here. */
+enum class Calibration {
+    RUNNING, DONE, WEAK;
+
+    companion object { const val GOOD_M = 25f }
+}
+
 data class AppUiState(
     val ready: Boolean = false,
     val themes: List<ThemePack> = emptyList(),
@@ -139,6 +146,8 @@ data class AppUiState(
     val muted: Boolean = false,
     /** World, voice and layers sheet over the map (also during a trip). */
     val quickOpen: Boolean = false,
+    /** The position is being found again (sheet over the map); null = closed. */
+    val calibration: Calibration? = null,
     /** The stops still ahead, open for changes during a trip; [stopsBusy] while a change is worked out. */
     val stopsOpen: Boolean = false,
     val stopsBusy: Boolean = false,
