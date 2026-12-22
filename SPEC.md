@@ -161,6 +161,7 @@ The player arrow always points where the phone is facing, also when standing sti
 ### Phase 4 — Everyday map (agreed 2026-12-22)
 The owner's goal: good enough to replace Google Maps, in our own way, with everything different per world.
 - **The map shows everything the data has:** §5.2.
+- **Everyday extras (agreed 2026-12-22):** stops on the way, open now, shared map links, speak to search (§7.3); share your arrival time and position as text from the trip's quick menu; the parked car is remembered when a drive ends at its destination, forgotten when the next drive starts, and walking is the default way back to it.
 - **Places:** §7.3. Place page with opening hours, call, website, save, share, coordinates; category search ("petrol", "medical store") with pins and "search this area"; tap anything on the map.
 - **Traffic:** §7.4. ETAs, route choice and rerouting use it.
 - **Quick menu** (layers button, on the map and during a trip): world, voice, day/night, traffic, satellite. Switching never interrupts guidance; the next spoken line already uses the new voice.
@@ -408,7 +409,13 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 - **Text folding:** the builder (`fold`) and the app (`PlacesDb.normalize`) must treat text the same way: lower case, no accents or nonspacing marks, no apostrophe before a final s.
 - **Hosting:** the `places` pre-release (never "latest"): `places.json` + parts, installed like routing tiles (§7.2).
 - **Ranking:** how well the name fits, then how well known, then how near; distance counts less for famous places.
-- **Online on top:** Photon results are merged by the same ranking. Without a database, category search uses Photon's tag filter. Opening hours, cuisine and access come from Nominatim for the one open place, on demand.
+- **Online on top:** Photon results are merged by the same ranking. Without a database, category search uses Photon's tag filter. Opening hours, cuisine and access come from Nominatim, on demand.
+
+- **Everyday words:** `PlaceCategory` knows 23 kinds of places by what people call them ("fuel station", "petrol bunk", "mandir", "puncture shop"), with or without "near me", "nearest" or "show me". With an area ("atm in palasia", "palasia petrol pump") they are looked for there. A name wins over a kind: "Apollo Hospital" and "Bank of Baroda" stay names. The grid shows twelve kinds, the rest unfold.
+- **Results list:** each row has its distance, whether it is open, and one-tap directions. "Open now" filters the list and the pins; a place whose hours are not known is never called open. Hours come in one Nominatim request for up to 50 places.
+- **On the way:** adding a stop by kind, in the planner, on a trip or in the car, lists what lies within 1 km of the route ahead, in driving order, with how far ahead and how far off it is (straight-line to the route). Up to 300 km ahead; a long way is looked at in ten pieces so the list reaches the end. The stop goes where it costs the least extra way.
+- **Shared places** (`SharedPlace.kt`): text shared to the app, opened links and pasted searches are understood as Google Maps, Apple Maps and OpenStreetMap links, coordinates and Plus Codes. Short links (`maps.app.goo.gl`) are followed only on the known hosts, only to read the address they lead to. On a trip the place becomes a stop.
+- **Speak to search** uses the phone's own speech service.
 
 ### 7.4 Live traffic (optional, the owner's own TomTom key)
 The key is entered in Settings and stays on the phone. Without it nothing is shown or guessed.
