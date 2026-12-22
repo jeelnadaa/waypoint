@@ -27,6 +27,8 @@ class HeadingFusion(
     private val enterGpsSpeedMps: Double = 10.0 / 3.6,
     private val exitGpsSpeedMps: Double = 7.0 / 3.6,
     private val smoothing: Double = 0.25,
+    /** GPS speaks once a second, the compass 16 times: smoothing it as much would turn the arrow seconds late. */
+    private val gpsSmoothing: Double = 0.8,
     private val unreliableAccuracyDeg: Double = 45.0,
     private val calibrationHintAfterMs: Long = 4_000,
 ) {
@@ -63,7 +65,7 @@ class HeadingFusion(
 
     private fun apply(target: Double, source: HeadingSource, timeMs: Long) {
         val t = Geo.normalizeDegrees(target)
-        val next = smoothed?.let { Geo.normalizeDegrees(it + smoothing * Geo.angleDelta(it, t)) } ?: t
+        val next = smoothed?.let { Geo.normalizeDegrees(it + (if (source == HeadingSource.GPS_COURSE) gpsSmoothing else smoothing) * Geo.angleDelta(it, t)) } ?: t
         smoothed = next
         state = HeadingState(
             heading = next,

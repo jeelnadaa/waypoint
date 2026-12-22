@@ -99,17 +99,20 @@ class MapStylesTest {
             )
         }
         val late = mutableListOf<String>()
+        val pictures = mutableMapOf<String, Int>()
         for (pack in worlds) for (night in listOf(false, true)) for ((center, zoom) in listOf(place to 16.3, gate to 14.6)) {
             compose.runOnUiThread { scene = Scene(pack, night, zoom, center) }
-            Thread.sleep(1_200) // the camera flight
+            val flown = android.os.SystemClock.uptimeMillis() + 1_500
+            compose.waitUntil(10_000) { android.os.SystemClock.uptimeMillis() > flown } // the new world and the camera flight
             val name = "map_${pack.id}_${if (night) "night" else "day"}_${if (center == gate) "drive" else "streets"}"
             if (!Shots.awaitMap({ compose.activity.window.decorView })) late += name
-            Shots.take(name)
+            pictures[name] = Shots.take(name)
         }
         // The engine reports a broken layer, expression or picture only in its log.
         val complaints = Shots.shell("logcat -d").lines().filter { "Mbgl" in it && (" E " in it || "ParseStyle" in it) }.distinctBy { it.substringAfter("Mbgl") }
         check(complaints.none { "ParseStyle" in it }) { complaints.take(10).joinToString("\n") }
         println("map log: ${complaints.take(20)}; still loading: $late")
+        check(pictures.values.toSet().size == pictures.size) { "worlds that look the same: ${pictures.entries.groupBy { it.value }.values.filter { it.size > 1 }.map { g -> g.map { it.key } }}" }
         check(late.size < 6) { "maps that never finished: $late" }
     }
 }

@@ -24,8 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
@@ -37,6 +36,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 
@@ -78,6 +78,8 @@ fun WaypointMap(
     followZoom: Double? = null,
     /** Satellite photos under the roads and names; needs the TomTom key. */
     satelliteKey: String? = null,
+    /** The route being driven: the arrow glides along it. Null off route and without a trip. */
+    road: List<GeoPoint>? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -94,6 +96,9 @@ fun WaypointMap(
     // Remembered outside LaunchedEffect(overlays, map) so theme/day-night switches never re-fly the camera.
     var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
     val currentPlayer by rememberUpdatedState(player)
+    val currentRoad by rememberUpdatedState(road)
+    // Outlives a change of world, so the arrow keeps gliding through it.
+    val glide = remember { PlayerGlide() }
     val currentFollow by rememberUpdatedState(follow)
     val currentFollowZoom by rememberUpdatedState(followZoom)
     val onClick by rememberUpdatedState(onMapClick)
@@ -256,70 +261,77 @@ fun WaypointMap(
         }
     }
 
-    // Player arrow: animate toward the latest target on every frame until it settles.
+    // Player arrow and following camera, moved together on every frame until nothing changes any more.
     LaunchedEffect(overlays, map) {
         val o = overlays ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        var shownPoint: GeoPoint? = null
-        var shownHeading = 0.0
+        var entry = 1.0
+        var entryFrom: CameraPosition? = null
         var lastFrame = 0L
-        // Deadband: compass noise of a fraction of a degree must not keep the arrow (and the GPU) busy.
-        snapshotFlow { currentPlayer to currentFollow }.distinctUntilChanged { old, new ->
-            val a = old.first
-            val b = new.first
-            old.second == new.second && (a === b || (a != null && b != null && PlayerDeadband.same(a, b)))
-        }.collectLatest { (target, followMode) ->
+        while (true) {
+            val target = currentPlayer
+            val road = currentRoad
+            val mode = currentFollow
+            val zoomWanted = currentFollowZoom
             if (target == null) {
                 o.setPlayer(null)
-                return@collectLatest
+                snapshotFlow { currentPlayer }.first { it != null }
+                continue
             }
-            if (followMode == FollowMode.NONE) appliedFollow = FollowMode.NONE
-            if (followMode != FollowMode.NONE && followMode != appliedFollow) {
-                // Recenter: fly to the player at street zoom, north-up and flat (FOLLOW) or turned to the
-                // heading and tilted (HEADING_UP). Not cancelled by the next GPS fix, so it always lands.
-                withContext(NonCancellable) {
-                    if (shownPoint == null) shownHeading = target.headingDeg
-                    m.animateTo(FollowCamera.position(target.point, shownHeading, followMode), FollowCamera.ENTRY_MS)
-                    shownPoint = target.point
-                    o.setPlayer(PlayerMarker(target.point, target.accuracyMeters, shownHeading, target.coneWidthDeg))
-                    appliedFollow = followMode
+            glide.retarget(target, road)
+            if (mode == FollowMode.NONE) appliedFollow = FollowMode.NONE
+            if (mode != appliedFollow) {
+                // Recenter: ease to the player at street zoom, north-up and flat (FOLLOW) or turned to the heading and
+                // tilted (HEADING_UP), while the arrow keeps moving. From far away, fly there first.
+                val at = m.cameraPosition.target
+                val far = at == null || Geo.distance(GeoPoint(at.latitude.coerceIn(-90.0, 90.0), at.longitude.wrapLon()), target.point) > FAR_M || m.cameraPosition.zoom < 12
+                if (far) {
+                    withContext(NonCancellable) { m.animateTo(FollowCamera.position(target.point, target.headingDeg, mode), FollowCamera.ENTRY_MS) }
+                    lastFrame = 0L
                 }
+                entry = if (far) 1.0 else 0.0
+                entryFrom = m.cameraPosition
+                appliedFollow = mode
             }
-            val from = shownPoint ?: target.point
-            val jump = Geo.distance(from, target.point) > 250
-            val startPoint = if (jump) target.point else from
-            var t = 0f
-            lastFrame = 0L
-            while (true) {
+            var zoomSettled = false
+            do {
                 val now = withFrameNanos { it }
-                val dt = if (lastFrame == 0L) 0.016 else ((now - lastFrame) / 1e9).coerceIn(0.0, 0.1)
+                val dt = (if (lastFrame == 0L) 0.0 else (now - lastFrame) / 1e9).coerceIn(0.0, 0.5)
                 lastFrame = now
-                t = (t + (dt / POSITION_GLIDE_S).toFloat()).coerceAtMost(1f)
-                val p = GeoPoint(
-                    startPoint.lat + (target.point.lat - startPoint.lat) * t,
-                    startPoint.lon + (target.point.lon - startPoint.lon) * t,
-                )
-                val k = 1 - exp(-dt / HEADING_TIME_CONSTANT_S)
-                shownHeading = Geo.normalizeDegrees(shownHeading + k * Geo.angleDelta(shownHeading, target.headingDeg))
-                shownPoint = p
-                o.setPlayer(PlayerMarker(p, target.accuracyMeters, shownHeading, target.coneWidthDeg))
-                if (followMode != FollowMode.NONE) {
+                val shown = glide.frame(dt) ?: break
+                o.setPlayer(shown)
+                val following = currentFollow
+                if (following != FollowMode.NONE && following == appliedFollow) {
                     // Orientation is always the mode's own; the zoom eases toward [followZoom], or stays the user's.
-                    val builder = CameraPosition.Builder().target(LatLng(p.lat, p.lon))
-                    currentFollowZoom?.let { z ->
-                        val at = m.cameraPosition.zoom
-                        if (kotlin.math.abs(z - at) > 0.01) builder.zoom(at + (z - at) * (1 - exp(-dt / ZOOM_TIME_CONSTANT_S)))
+                    val zoom = m.cameraPosition.zoom
+                    val want = currentFollowZoom
+                    zoomSettled = want == null || abs(want - zoom) <= 0.01
+                    val to = FollowCamera.position(shown.point, shown.headingDeg, following)
+                    if (entry < 1.0) {
+                        entry = (entry + dt * 1000 / FollowCamera.ENTRY_MS).coerceAtMost(1.0)
+                        m.moveCamera(CameraUpdateFactory.newCameraPosition(FollowCamera.between(entryFrom!!, to, entry, want)))
+                    } else {
+                        val next = if (want == null || zoomSettled) zoom else zoom + (want - zoom) * (1 - exp(-dt / ZOOM_TIME_CONSTANT_S))
+                        m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(to).zoom(next).build()))
                     }
-                    if (followMode == FollowMode.HEADING_UP) builder.bearing(shownHeading).tilt(FollowCamera.HEADING_UP_TILT)
-                    else builder.bearing(0.0).tilt(0.0)
-                    m.moveCamera(CameraUpdateFactory.newCameraPosition(builder.build()))
+                } else {
+                    zoomSettled = true
+                    entry = 1.0
                 }
-                val settled = t >= 1f && kotlin.math.abs(Geo.angleDelta(shownHeading, target.headingDeg)) < 0.3
-                if (settled) break
+                val changed = currentRoad !== road || currentFollow != mode || currentPlayer.let { it !== target && (it == null || !PlayerDeadband.same(it, target)) }
+            } while (!changed && !(glide.settled && zoomSettled && entry >= 1.0))
+            // At rest: no frames until something real changes.
+            if (glide.settled && zoomSettled && entry >= 1.0) {
+                snapshotFlow { Follow(currentPlayer, currentRoad, currentFollow, currentFollowZoom) }.first {
+                    it.road !== road || it.mode != mode || it.zoom != zoomWanted || it.player == null || !PlayerDeadband.same(it.player, target)
+                }
+                lastFrame = 0L
             }
         }
     }
 }
+
+private class Follow(val player: PlayerMarker?, val road: List<GeoPoint>?, val mode: FollowMode, val zoom: Double?)
 
 /** Photos between the ground and the roads: roads become see-through, blocks and terrain shading go. */
 internal object Satellite {
@@ -341,15 +353,15 @@ internal object Satellite {
 
 /** How close the camera sits while driving: a wide view at speed, close in for the turn. */
 object DriveZoom {
+    private val STEPS = listOf(10.0 to 17.6, 35.0 to 17.2, 60.0 to 16.6, 90.0 to 15.9, 120.0 to 15.3)
+
     fun at(speedMps: Double, metersToTurn: Double?): Double {
-        val kmh = speedMps * 3.6
-        val cruising = when {
-            kmh < 20 -> 17.6
-            kmh < 45 -> 17.2
-            kmh < 70 -> 16.6
-            kmh < 100 -> 15.9
-            else -> 15.3
-        }
+        // In between the steps, so holding a speed near one of them does not pump the zoom in and out.
+        val kmh = (speedMps * 3.6).coerceIn(STEPS.first().first, STEPS.last().first)
+        val i = STEPS.indexOfLast { it.first <= kmh }.coerceAtMost(STEPS.size - 2)
+        val (k0, z0) = STEPS[i]
+        val (k1, z1) = STEPS[i + 1]
+        val cruising = z0 + (z1 - z0) * (kmh - k0) / (k1 - k0)
         // Start closing in about 12 seconds before the turn.
         val near = metersToTurn != null && metersToTurn < maxOf(120.0, speedMps * 12)
         return if (near) maxOf(cruising, 17.4) else cruising
@@ -369,6 +381,19 @@ internal object FollowCamera {
         .bearing(if (mode == FollowMode.HEADING_UP) headingDeg else 0.0)
         .tilt(if (mode == FollowMode.HEADING_UP) HEADING_UP_TILT else 0.0)
         .build()
+
+    /** The way from one camera to another, [t] of 0..1, gentle at both ends. */
+    fun between(from: CameraPosition, to: CameraPosition, t: Double, zoom: Double?): CameraPosition {
+        val e = t * t * (3 - 2 * t)
+        val a = from.target ?: return to
+        val b = to.target ?: return to
+        return CameraPosition.Builder()
+            .target(LatLng(a.latitude + (b.latitude - a.latitude) * e, a.longitude + (b.longitude - a.longitude) * e))
+            .zoom(from.zoom + ((zoom ?: to.zoom) - from.zoom) * e)
+            .bearing(Geo.normalizeDegrees(from.bearing + Geo.angleDelta(from.bearing, to.bearing) * e))
+            .tilt(from.tilt + (to.tilt - from.tilt) * e)
+            .build()
+    }
 }
 
 /** Animates the camera and returns when it has arrived (or was interrupted). */
@@ -386,14 +411,15 @@ internal object PlayerDeadband {
     const val CONE_DEG = 10.0
 
     fun same(a: PlayerMarker, b: PlayerMarker): Boolean =
+        (a.timeMs == b.timeMs || maxOf(a.speedMps ?: 0.0, b.speedMps ?: 0.0) < 0.3) &&
         kotlin.math.abs(Geo.angleDelta(a.headingDeg, b.headingDeg)) < HEADING_DEG &&
             Geo.distance(a.point, b.point) < POSITION_M &&
             kotlin.math.abs(a.coneWidthDeg - b.coneWidthDeg) < CONE_DEG &&
             kotlin.math.abs(a.accuracyMeters - b.accuracyMeters) < 2f
 }
 
-private const val POSITION_GLIDE_S = 0.9
-private const val HEADING_TIME_CONSTANT_S = 0.12
+/** Farther away than this, recentring flies instead of sliding. */
+private const val FAR_M = 3_000.0
 private const val ZOOM_TIME_CONSTANT_S = 1.1
 
 private fun Double.wrapLon(): Double {

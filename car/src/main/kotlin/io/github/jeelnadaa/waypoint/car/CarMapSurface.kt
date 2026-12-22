@@ -138,6 +138,7 @@ private fun CarMap(host: CarHost, map: CarMapController) {
         styleUri = world.styleUri,
         colors = world.colors,
         player = player,
+        road = t?.takeIf { it.guidance?.offRoute != true }?.route?.points,
         routes = routes,
         markers = markers,
         follow = follow,

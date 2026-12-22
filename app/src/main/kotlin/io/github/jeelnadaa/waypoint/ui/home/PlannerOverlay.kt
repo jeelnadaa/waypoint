@@ -256,7 +256,7 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                     else -> {
                         val fastest = mode.routes.minByOrNull { it.durationSeconds }
                         mode.routes.forEachIndexed { i, r ->
-                            val badge = if (r === fastest || (fastest != null && r.durationSeconds <= fastest.durationSeconds + 30)) {
+                            val badge = if (r === fastest) {
                                 stringResource(R.string.route_fastest)
                             } else if (fastest != null) {
                                 io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.deltaLabel(r, fastest)

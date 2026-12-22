@@ -45,14 +45,21 @@ class TourTest {
     private val gps by lazy { LocationServices.getFusedLocationProviderClient(compose.activity) }
 
     private fun until(what: String, seconds: Long = 40, condition: () -> Boolean) {
-        val end = SystemClock.uptimeMillis() + seconds * 1000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < end) { "timed out: $what (screen ${state.screen}, map ${state.mapMode::class.simpleName}, message ${state.message})" }
-            Thread.sleep(150)
+        try {
+            compose.waitUntil(seconds * 1000) { condition() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("timed out: $what (screen ${state.screen}, map ${state.mapMode::class.simpleName}, message ${state.message})", e)
         }
     }
 
+    /** Lets the app run for a moment; the screen is redrawn only while the test waits like this. */
+    private fun run(millis: Long) {
+        val end = SystemClock.uptimeMillis() + millis
+        compose.waitUntil(millis + 20_000) { SystemClock.uptimeMillis() >= end }
+    }
+
     private fun shot(name: String) {
+        run(1_200)
         Shots.awaitMap({ compose.activity.window.decorView }, 12)
         Shots.take("tour_$name")
     }
@@ -90,7 +97,7 @@ class TourTest {
         shot("3_results")
         compose.onAllNodesWithText("India Gate")[0].performClick()
         until("the place page") { state.mapMode is MapMode.PlaceSelected }
-        Thread.sleep(4_000) // address and opening hours arrive
+        run(4_000) // address and opening hours arrive
         shot("4_place")
 
         compose.onNodeWithText("SET THE DROP").performClick()
@@ -108,7 +115,7 @@ class TourTest {
             while (at < to) {
                 val (p, bearing) = along(points, at)
                 stand(p, bearing, 11.0)
-                Thread.sleep(500)
+                run(500)
                 at += 11.0
             }
         }

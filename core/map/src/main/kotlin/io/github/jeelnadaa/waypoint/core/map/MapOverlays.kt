@@ -41,6 +41,7 @@ import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.TileSet
 import org.maplibre.android.style.sources.VectorSource
@@ -55,7 +56,8 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
     private val routes = GeoJsonSource(SRC_ROUTES)
     private val callouts = GeoJsonSource(SRC_CALLOUTS)
     private val markers = GeoJsonSource(SRC_MARKERS)
-    private val player = GeoJsonSource(SRC_PLAYER)
+    /** Applied in the same frame as the camera: otherwise the arrow trembles against the map while driving. */
+    private val player = GeoJsonSource(SRC_PLAYER, GeoJsonOptions().withSynchronousUpdate(true))
     private val explored = GeoJsonSource(SRC_EXPLORED)
     private val fogLayer: FillLayer
     private val exploredLayer: CircleLayer

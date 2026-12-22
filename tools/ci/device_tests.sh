@@ -10,6 +10,7 @@ trap 'kill $proxy' EXIT
 adb reverse tcp:8899 tcp:8899
 adb shell settings put global http_proxy 127.0.0.1:8899
 adb shell settings put secure location_mode 3
+adb shell settings put global hide_error_dialogs 1
 # Without this Android calls the network offline, because its own check cannot get out.
 adb shell settings put global captive_portal_mode 0
 adb shell svc wifi enable; adb shell svc data enable

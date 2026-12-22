@@ -170,7 +170,7 @@ class NavigationSession(
         val e = engine ?: return
         lastFix = fix
         val now = clock()
-        val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble())
+        val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble(), fix.bearingDeg)
         tracker?.onFix(fix.point, fix.accuracyMeters.toDouble(), fix.speedMps)
         val heat = tracker?.onSpeedSample(fix.speedMps, update.state.speedLimitKmh, now) ?: 0
         update.events.forEach { ev ->

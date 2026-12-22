@@ -19,6 +19,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
 
 /** GPS fixes from the fused provider, falling back to the platform LocationManager without Play services. */
 class LocationSource(private val context: Context) {
@@ -27,8 +28,14 @@ class LocationSource(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]). */
+    fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = flow {
+        val filter = FixFilter()
+        rawFixes(intervalMs).collect { raw -> filter.accept(raw)?.let { emit(it) } }
+    }
+
     @SuppressLint("MissingPermission")
-    fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = callbackFlow {
+    private fun rawFixes(intervalMs: Long): Flow<LocationFix> = callbackFlow {
         if (!hasPermission()) {
             close()
             return@callbackFlow

@@ -22,9 +22,25 @@ internal object Shots {
         (out?.let(::File) ?: File(instrumentation.targetContext.cacheDir, "shots")).apply { mkdirs() }
     }
 
-    fun take(name: String) {
-        val shot = instrumentation.uiAutomation.takeScreenshot() ?: return
+    /** Saves the screen and returns a number that is the same only for the same picture (the status bar aside). */
+    fun take(name: String): Int {
+        closeSystemDialog()
+        val shot = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot" }
         File(dir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val soft = shot.copy(Bitmap.Config.ARGB_8888, false)
+        val pixels = IntArray(soft.width * (soft.height - 200))
+        soft.getPixels(pixels, 0, soft.width, 0, 200, soft.width, soft.height - 200)
+        return pixels.contentHashCode()
+    }
+
+    /** The slow emulator's launcher often "isn't responding"; its dialog would cover every picture. */
+    private fun closeSystemDialog() {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return
+        if (root.findAccessibilityNodeInfosByText("responding").isEmpty()) return
+        var button = root.findAccessibilityNodeInfosByText("Close app").firstOrNull()
+        while (button != null && !button.isClickable) button = button.parent
+        button?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        Thread.sleep(800)
     }
 
     fun shell(command: String): String =

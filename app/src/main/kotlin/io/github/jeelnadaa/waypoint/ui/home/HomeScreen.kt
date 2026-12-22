@@ -23,11 +23,11 @@ import io.github.jeelnadaa.waypoint.core.map.FollowMode
 import io.github.jeelnadaa.waypoint.core.map.MapMarker
 import io.github.jeelnadaa.waypoint.core.map.RouteLines
 import io.github.jeelnadaa.waypoint.core.map.MarkerKind
-import io.github.jeelnadaa.waypoint.core.map.PlayerMarker
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
 import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
+import io.github.jeelnadaa.waypoint.ui.toMarker
 import io.github.jeelnadaa.waypoint.ui.MapMode
 import io.github.jeelnadaa.waypoint.ui.Screen
 import io.github.jeelnadaa.waypoint.ui.toMapPlace
@@ -71,7 +71,8 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
         WaypointMap(
             styleUri = theme.styleUriFor(state.mapIsNight),
             colors = colors,
-            player = player?.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, player.heading.heading, player.heading.coneWidthDeg) },
+            player = player?.toMarker(),
+            road = if (trip) nav?.takeIf { it.guidance?.offRoute != true }?.route?.points else null,
             routes = routes,
             markers = markersFor(state),
             follow = state.follow,

@@ -8,6 +8,10 @@ data class PlayerMarker(
     val accuracyMeters: Float,
     val headingDeg: Double,
     val coneWidthDeg: Double,
+    /** Speed and driving direction carry the arrow on between two fixes; null while unknown or standing. */
+    val speedMps: Double? = null,
+    val courseDeg: Double? = null,
+    val timeMs: Long = 0,
 )
 
 data class MapRoute(

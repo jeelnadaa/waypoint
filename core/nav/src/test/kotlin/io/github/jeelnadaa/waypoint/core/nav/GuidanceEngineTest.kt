@@ -86,18 +86,58 @@ class GuidanceEngineTest {
         assertThat(keys).containsExactly("0.25mi", "500ft").inOrder()
     }
 
-    @Test fun drivingOffRouteTriggersOneRerouteAfterFiveSeconds() {
-        val route = lRoute()
+    /** Drives [fixes] (metres north and east of the start, course) once a second; the seconds at which it asks for a new route. */
+    private fun reroutes(speed: Double, fixes: List<Triple<Double, Double, Double?>>, accuracy: (Int) -> Double = { 6.0 }): List<Int> {
         var time = 0L
-        val engine = GuidanceEngine(route, Units.METRIC, { time })
-        val off = GeoPoint(0.005, 0.002) // ~220 m east of the route
-        val reroutes = mutableListOf<Long>()
-        repeat(20) {
-            val u = engine.update(off, 10.0, 8.0)
-            if (u.rerouteNeeded) reroutes += time
-            time += 1000
+        val engine = GuidanceEngine(lRoute(), Units.METRIC, { time })
+        val m = 1 / 111_195.0
+        return fixes.mapIndexedNotNull { i, (north, east, course) ->
+            time = i * 1000L
+            i.takeIf { engine.update(GeoPoint(north * m, east * m), speed, accuracy(i), course).rerouteNeeded }
         }
-        assertThat(reroutes).containsExactly(5000L, 15000L).inOrder() // first after 5 s off route, then at most every 10 s
+    }
+
+    @Test fun aMissedTurnIsNoticedWithinSecondsOfDrivingAway() {
+        // North on the route for 10 s, then a right turn and east.
+        val away = reroutes(12.0, (0..10).map { Triple(it * 12.0, 0.0, 0.0) } + (1..12).map { Triple(120.0, it * 12.0, 90.0) })
+        assertThat(away.first()).isAtMost(17)
+        assertThat(away).hasSize(1) // and not again within 10 s
+    }
+
+    @Test fun withoutADirectionItTakesFiveSecondsAndComesAtMostEveryTen() {
+        val away = reroutes(10.0, listOf<Triple<Double, Double, Double?>>(Triple(500.0, 0.0, null)) + (1..25).map { Triple(500.0, 50.0 + it * 10.0, null) })
+        assertThat(away).containsExactly(6, 16).inOrder()
+    }
+
+    @Test fun gpsSpikesNeverReroute() {
+        // Between tall buildings: 30 m beside the road all the time, with a wild fix every four seconds.
+        val fixes = (0..120).map { Triple(it * 12.0, if (it % 4 == 0) 95.0 else 30.0, if (it % 4 == 0) 70.0 else 0.0) }
+        assertThat(reroutes(12.0, fixes)).isEmpty()
+        assertThat(reroutes(12.0, fixes.map { Triple(it.first, it.second, null) })).isEmpty()
+    }
+
+    @Test fun driftWhileStandingNeverReroutes() {
+        assertThat(reroutes(0.0, listOf<Triple<Double, Double, Double?>>(Triple(500.0, 0.0, null)) + (1..60).map { Triple(500.0 + it % 3, 60.0 + it % 5, null) })).isEmpty()
+    }
+
+    @Test fun aServiceLaneBesideTheRouteIsStillTheRoute() {
+        assertThat(reroutes(12.0, (0..60).map { Triple(it * 12.0, 50.0, 2.0) })).isEmpty()
+    }
+
+    @Test fun walkingOutOfACarParkToTheRouteDoesNotReroute() {
+        assertThat(reroutes(1.4, (0..60).map { Triple(300.0, 150.0 - it * 1.4, null) })).isEmpty()
+    }
+
+    @Test fun drivingTheRouteBackwardsAsksForANewOne() {
+        assertThat(reroutes(12.0, (0..12).map { Triple(1_000.0 - it * 12.0, 3.0, 180.0) })).containsExactly(8)
+    }
+
+    @Test fun walkingAroundAfterArrivingDoesNotReroute() {
+        var time = 0L
+        val engine = GuidanceEngine(lRoute(), Units.METRIC, { time })
+        val end = lRoute().points.last()
+        assertThat(engine.update(end, 5.0, 5.0).state.arrived).isTrue()
+        repeat(60) { time += 1000; assertThat(engine.update(GeoPoint(end.lat, end.lon - it * 2 / 111_195.0), 1.4, 5.0).rerouteNeeded).isFalse() }
     }
 
     @Test fun poorGpsAccuracyWidensTheOffRouteLimit() {

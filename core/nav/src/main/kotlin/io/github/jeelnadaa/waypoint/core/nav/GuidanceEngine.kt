@@ -5,6 +5,7 @@ import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.LaneDirection
 import io.github.jeelnadaa.waypoint.core.model.LaneInfo
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteProgress
@@ -81,7 +82,13 @@ class GuidanceEngine(
     private var maneuvers: List<Pair<Maneuver, Int>> = emptyList()
     private var legEnds: List<Double> = emptyList()
     private val fired = HashSet<String>()
+    private var road: RoadLine? = null
+    private var lastAlong: Double? = null
     private var offSince: Long? = null
+    private var offFrom: GeoPoint? = null
+    private var offFixes = 0
+    /** How far from the route the trip began (a car park, a courtyard); 0 once the route has been reached. */
+    private var startDistance: Double? = null
     private var offRoute = false
     private var lastReroute = Long.MIN_VALUE / 2
     private var arriveSoonDone = false
@@ -127,6 +134,9 @@ class GuidanceEngine(
 
     private fun load(r: Route) {
         val pts = r.points
+        road = pts.takeIf { it.size >= 2 }?.let(::RoadLine)
+        lastAlong = null
+        startDistance = null
         cumulative = DoubleArray(pts.size)
         for (i in 1 until pts.size) cumulative[i] = cumulative[i - 1] + Geo.distance(pts[i - 1], pts[i])
         timeline = r.timeline()
@@ -138,30 +148,27 @@ class GuidanceEngine(
         }
     }
 
-    fun update(position: GeoPoint, speedMps: Double?, accuracyMeters: Double): GuidanceUpdate {
+    /** [courseDeg] is the direction of travel, when moving. */
+    fun update(position: GeoPoint, speedMps: Double?, accuracyMeters: Double, courseDeg: Double? = null): GuidanceUpdate {
         val events = ArrayList<GuidanceEvent>(pending).also { pending.clear() }
         val now = clock()
-        val pts = route.points
-        if (pts.size < 2) return GuidanceUpdate(GuidanceState(null, null, 0.0, 0.0, false, true, null), events, false)
-        val p = RouteProgress.compute(pts, position)
+        val road = road ?: return GuidanceUpdate(GuidanceState(null, null, 0.0, 0.0, false, true, null), events, false)
+        val speed = speedMps ?: 0.0
+        val course = courseDeg?.takeIf { speed >= COURSE_MIN_MPS }
+        val match = road.match(position, course, lastAlong)
+        val p = match.progress
+        lastAlong = p.distanceAlong
         val total = cumulative.last()
         val remaining = (total - p.distanceAlong).coerceAtLeast(0.0)
-        val speed = speedMps ?: 0.0
 
         // Off route and rerouting.
-        var reroute = false
-        val offLimit = max(OFF_ROUTE_MIN_M, 1.5 * accuracyMeters)
-        if (p.offRouteDistance > offLimit) {
-            val since = offSince ?: now.also { offSince = it }
-            if (now - since >= OFF_ROUTE_AFTER_MS && now - lastReroute >= REROUTE_EVERY_MS) {
-                offRoute = true
-                lastReroute = now
-                reroute = true
-                events += GuidanceEvent(GuidanceEventType.REROUTING)
-            }
-        } else if (p.offRouteDistance <= BACK_ON_ROUTE_M) {
-            if (offRoute) events += GuidanceEvent(GuidanceEventType.BACK_ON_ROUTE)
-            offSince = null
+        val reroute = !arrived && leftTheRoute(position, match, course, accuracyMeters, now)
+        if (reroute) {
+            if (!offRoute) events += GuidanceEvent(GuidanceEventType.REROUTING)
+            offRoute = true
+            lastReroute = now
+        } else if (offRoute && match.nearestDistance <= BACK_ON_ROUTE_M && offSince == null) {
+            events += GuidanceEvent(GuidanceEventType.BACK_ON_ROUTE)
             offRoute = false
         }
 
@@ -273,6 +280,44 @@ class GuidanceEngine(
         )
     }
 
+    /**
+     * True when the driver has really taken another way. One bad fix, standing still, a car park beside the route or a
+     * service lane next to it is not that; a clear turn away is noticed within three seconds.
+     */
+    private fun leftTheRoute(position: GeoPoint, match: RoadLine.Match, course: Double?, accuracyMeters: Double, now: Long): Boolean {
+        val distance = match.nearestDistance
+        val turned = course?.let { kotlin.math.abs(Geo.angleDelta(match.roadBearing, it)) }
+        val base = max(OFF_ROUTE_MIN_M, 1.5 * accuracyMeters)
+        val limit = when {
+            turned == null -> base
+            turned >= TURNED_AWAY_DEG -> max(TURNED_AWAY_M, 1.5 * accuracyMeters)
+            turned <= ALONGSIDE_DEG -> max(ALONGSIDE_M, base)
+            else -> base
+        }
+        // Until the route is reached, only getting farther from it counts.
+        if (distance <= base) startDistance = 0.0 else if (startDistance == null) startDistance = distance
+        val backwards = turned != null && turned >= BACKWARDS_DEG && distance <= limit
+        if (!backwards && distance <= limit + (startDistance ?: 0.0)) {
+            offSince = null
+            return false
+        }
+        val since = offSince
+        if (since == null) {
+            offSince = now
+            offFrom = position
+            offFixes = 1
+            return false
+        }
+        offFixes++
+        val patience = when {
+            backwards -> BACKWARDS_AFTER_MS
+            turned != null && turned >= TURNED_AWAY_DEG -> TURNED_AWAY_AFTER_MS
+            else -> OFF_ROUTE_AFTER_MS
+        }
+        return offFixes >= 3 && now - since >= patience && now - lastReroute >= REROUTE_EVERY_MS &&
+            Geo.distance(offFrom ?: position, position) >= MOVED_AWAY_M
+    }
+
     /** Seconds from the start of the route to [meters] along it. */
     private fun timeAt(meters: Double): Double {
         if (timeline.size < 2) return 0.0
@@ -313,6 +358,17 @@ class GuidanceEngine(
     companion object {
         const val OFF_ROUTE_MIN_M = 40.0
         const val OFF_ROUTE_AFTER_MS = 5_000L
+        /** Below this a GPS direction is noise. */
+        const val COURSE_MIN_MPS = 3.0
+        const val TURNED_AWAY_DEG = 50.0
+        const val TURNED_AWAY_M = 25.0
+        const val TURNED_AWAY_AFTER_MS = 3_000L
+        /** Driving the same way next to the route: a service lane, or a flyover above it. */
+        const val ALONGSIDE_DEG = 30.0
+        const val ALONGSIDE_M = 65.0
+        const val BACKWARDS_DEG = 140.0
+        const val BACKWARDS_AFTER_MS = 8_000L
+        const val MOVED_AWAY_M = 20.0
         const val REROUTE_EVERY_MS = 10_000L
         const val BACK_ON_ROUTE_M = 25.0
         const val ARRIVED_M = 25.0

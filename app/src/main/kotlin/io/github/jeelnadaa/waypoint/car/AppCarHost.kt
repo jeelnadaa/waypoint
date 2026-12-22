@@ -22,6 +22,7 @@ import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.themes.SunTimes
 import io.github.jeelnadaa.waypoint.navigation.NavState
 import io.github.jeelnadaa.waypoint.ui.PlayerChange
+import io.github.jeelnadaa.waypoint.ui.toMarker
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,7 +46,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
     /** GPS + compass only while the car map is on screen. */
     override val player: StateFlow<PlayerMarker?> = flow {
         if (locationAllowed()) emitAll(graph.player.states().distinctUntilChanged { a, b -> PlayerChange.insignificant(a, b) })
-    }.map { s -> s.fix?.let { f -> PlayerMarker(f.point, f.accuracyMeters, s.heading.heading, s.heading.coneWidthDeg) } }
+    }.map { s -> s.toMarker() }
         .stateIn(scope, SharingStarted.WhileSubscribed(3_000), null)
 
     override val world: StateFlow<CarWorld> = combine(

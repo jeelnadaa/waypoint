@@ -65,7 +65,8 @@ class NavigationSessionTest {
         val requests = mutableListOf<List<RouteStop>>()
         val session = NavigationSession(this, router = { s, _, _ -> requests += s; listOf(route()) }, say = {}, clock = { now })
         session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
-        repeat(7) { session.onFix(fix(0.004, 0.003, now, bearing = 95.0)); now += 1000 } // ~330 m east of the route
+        session.onFix(fix(0.004, 0.0, now)); now += 1000
+        repeat(7) { session.onFix(fix(0.004, 0.003 + it * 0.00013, now, bearing = 95.0)); now += 1000 } // driving away, ~330 m east of the route
         assertThat(requests).hasSize(1)
         val req = requests.single()
         assertThat(req.first().headingDeg).isEqualTo(95.0)
@@ -77,7 +78,8 @@ class NavigationSessionTest {
         var now = 0L
         val session = NavigationSession(this, router = { _, _, _ -> throw java.io.IOException("offline") }, say = {}, clock = { now })
         session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
-        repeat(7) { session.onFix(fix(0.004, 0.003, now)); now += 1000 }
+        session.onFix(fix(0.004, 0.0, now)); now += 1000
+        repeat(7) { session.onFix(fix(0.004, 0.003 + it * 0.00013, now, bearing = 90.0)); now += 1000 }
         assertThat(session.state.value!!.rerouteError).isEqualTo("offline")
     }
 
