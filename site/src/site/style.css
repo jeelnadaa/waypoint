@@ -216,6 +216,11 @@ footer li a{display:inline-block;padding:.2rem 0}
 
 @media (max-width:1180px){.dial output{display:none}}
 @media (max-width:1080px){.nav a:not(.btn){display:none}}
+/* Low windows (small laptops): the start fits above the world bar. */
+@media (min-width:761px) and (max-height:780px){
+  .hero{padding-top:5.75rem;padding-bottom:7.25rem}
+  .hero h1{font-size:min(7.4rem*var(--fs),12svh*var(--fs),(min(100vw - 8vw,60rem,34rem + 24vw))/var(--em))}
+}
 @media (max-width:900px){
   .app{grid-template-columns:1fr;padding-top:9rem;gap:3rem;align-items:start}
   .phone{position:relative;top:0;margin:0}

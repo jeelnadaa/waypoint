@@ -19,6 +19,19 @@ Once the address is known, set it before building so that shared links show thei
 $env:SITE_URL = "https://your-address"; npx wrangler deploy
 ```
 
+### Or let Cloudflare deploy from GitHub
+
+In the worker's *Settings → Build*:
+
+| Setting | Value |
+|---|---|
+| Root directory | `site` (without it: "Could not detect a directory containing static files") |
+| Build command | empty |
+| Deploy command | `npx wrangler deploy` |
+| Build variable `SITE_URL` | the site's address, once known |
+
+The worker's name there must be the `name` in `wrangler.jsonc` (`waypoint`).
+
 To look at it first: `npx wrangler dev`.
 
 Changing only `site/` does not build or release the Android app.
