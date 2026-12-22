@@ -498,7 +498,7 @@ private fun Subtitle(u: Utterance) {
             Text(u.speaker.take(1), style = WpType.display(13.sp, bold = true), color = t.onAccent)
         }
         Column {
-            Text(u.speaker.uppercase(), style = WpType.overline, color = t.accent)
+            Text(u.speaker.uppercase(), style = WpType.overline, color = Color.White.copy(alpha = 0.75f))
             Text(u.text, style = WpType.body.copy(fontSize = 15.sp), color = Color.White)
         }
     }
