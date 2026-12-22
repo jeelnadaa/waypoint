@@ -100,7 +100,7 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
         when (val mode = state.mapMode) {
             MapMode.Browse -> BrowseOverlay(state, player, vm, onRequestLocation)
             is MapMode.PlaceSelected -> PlaceSheet(state, player, mode, vm)
-            is MapMode.Planning -> PlannerOverlay(state, mode, vm)
+            is MapMode.Planning -> PlannerOverlay(state, mode, vm, player?.fix?.point)
             is MapMode.Results -> ResultsOverlay(state, player, mode, vm)
             is MapMode.Trip -> TripOverlay(state, player, mode, vm)
         }

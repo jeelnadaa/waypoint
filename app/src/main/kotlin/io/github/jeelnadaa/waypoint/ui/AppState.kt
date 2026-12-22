@@ -16,7 +16,8 @@ import io.github.jeelnadaa.waypoint.core.update.AvailableUpdate
 
 sealed interface Screen {
     data object Map : Screen
-    data class Search(val target: SearchTarget, val initialQuery: String = "") : Screen
+    /** [row]: the line of the route plan to change. [from]: the place a distance is measured from. */
+    data class Search(val target: SearchTarget, val initialQuery: String = "", val row: Int = 0, val from: Place? = null) : Screen
     data object Saved : Screen
     data object Settings : Screen
     data object Offline : Screen
@@ -25,7 +26,13 @@ sealed interface Screen {
     data class WorldPicker(val firstRun: Boolean) : Screen
 }
 
-enum class SearchTarget { DESTINATION, STOP }
+enum class SearchTarget {
+    DESTINATION, STOP,
+    /** Another place for one line of the route plan, the start included. */
+    ROW,
+    /** The other end of a distance. */
+    DISTANCE,
+}
 
 /** One entry in a route plan. [place] null means "your position". */
 data class PlanStop(val place: Place?, val passThrough: Boolean = false) {
@@ -61,13 +68,32 @@ sealed interface MapMode {
         val selected: Int = 0,
         val loading: Boolean = false,
         val error: String? = null,
+        /** The line of the plan whose place is being picked on the map; [NEW_STOP] adds one. */
+        val choosing: Int? = null,
     ) : MapMode {
+        companion object { const val NEW_STOP = -1 }
+
+        /** Straight line through all the stops; null while a position is unknown. */
+        fun straightMeters(here: io.github.jeelnadaa.waypoint.core.model.GeoPoint?): Double? {
+            val points = stops.map { it.place?.point ?: here ?: return null }
+            return points.zipWithNext { a, b -> io.github.jeelnadaa.waypoint.core.model.Geo.distance(a, b) }.sum()
+        }
+
+        /** The plan begins somewhere else than where the phone is: it can be looked at, but not driven from here. */
+        fun startsElsewhere(here: io.github.jeelnadaa.waypoint.core.model.GeoPoint?): Boolean {
+            val start = stops.first().place ?: return false
+            return here == null || io.github.jeelnadaa.waypoint.core.model.Geo.distance(start.point, here) > ELSEWHERE_M
+        }
+
         val destination: Place? get() = stops.last().place
         val intermediate: List<PlanStop> get() = stops.drop(1).dropLast(1)
     }
     /** Navigating. Live route, guidance and remaining stops are in [AppUiState.nav]. */
     data class Trip(val stops: List<PlanStop>, val hud: Boolean = false) : MapMode
 }
+
+/** Farther from the start of a plan than this, "start" would send the driver there first. */
+private const val ELSEWHERE_M = 300.0
 
 sealed interface UpdateUi {
     data object Idle : UpdateUi

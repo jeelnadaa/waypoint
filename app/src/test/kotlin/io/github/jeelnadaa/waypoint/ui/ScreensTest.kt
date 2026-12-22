@@ -681,6 +681,66 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/search_kinds_street.png")
     }
 
+    private val gate = Place("gate", "India Gate", GeoPoint(28.6129, 77.2295))
+    private val fort = Place("fort", "Red Fort", GeoPoint(28.6562, 77.2410))
+    private fun plan(vm: MainViewModel) = vm.state.value.mapMode as MapMode.Planning
+
+    @Test fun theStartCanBeAnyPlace() {
+        val vm = viewModel("tactical")
+        vm.planTo(fort)
+        assertThat(plan(vm).stops.first().isMyPosition).isTrue()
+        show(vm) { if (it.screen is Screen.Search) SearchScreen(it, null, vm, (it.screen as Screen.Search).target, row = (it.screen as Screen.Search).row) else io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, it.mapMode as MapMode.Planning, vm, gate.point) }
+        compose.onNodeWithText("Your position").performClick()
+        assertThat(vm.state.value.screen).isEqualTo(Screen.Search(SearchTarget.ROW, row = 0))
+        compose.onNodeWithText("Choose on the map").performClick()
+        compose.onNodeWithText("Tap the place on the map").assertIsDisplayed()
+        // A tap on a shop or landmark answers the question instead of adding a stop.
+        vm.onFeatureClick(io.github.jeelnadaa.waypoint.core.map.TappedFeature("Lodhi Garden", "Park", GeoPoint(28.5931, 77.2197)))
+        assertThat(plan(vm).stops.map { it.place?.name }).containsExactly("Lodhi Garden", "Red Fort").inOrder()
+        assertThat(plan(vm).choosing).isNull()
+        // Driving off is offered only from where the phone is.
+        compose.onNodeWithText("Go from your position instead").performClick()
+        assertThat(plan(vm).stops.first().isMyPosition).isTrue()
+    }
+
+    @Test fun distanceBetweenAnyTwoPlaces() {
+        val vm = viewModel("street")
+        vm.selectPlace(gate)
+        show(vm) {
+            when (val m = it.mapMode) {
+                is MapMode.PlaceSelected -> io.github.jeelnadaa.waypoint.ui.home.PlaceSheet(it, null, m, vm)
+                is MapMode.Planning -> io.github.jeelnadaa.waypoint.ui.home.PlannerOverlay(it, m.copy(loading = false, error = null, routes = listOf(io.github.jeelnadaa.waypoint.core.model.Route(
+                    listOf(io.github.jeelnadaa.waypoint.core.model.RouteLeg(listOf(gate.point, fort.point), 6400.0, 1080.0, emptyList())), 6400.0, 1080.0, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE))), vm)
+                else -> Unit
+            }
+        }
+        compose.onNodeWithText("Distance").performClick()
+        val asked = vm.state.value.screen as Screen.Search
+        assertThat(asked.target).isEqualTo(SearchTarget.DISTANCE)
+        assertThat(asked.from!!.name).isEqualTo("India Gate")
+        compose.onRoot().captureRoboImage("src/test/screenshots/place_distance_street.png")
+        vm.planBetween(asked.from!!, fort)
+        assertThat(plan(vm).straightMeters(null)!!).isWithin(50.0).of(4_944.0)
+        compose.onNodeWithText("4.9 km in a straight line").assertIsDisplayed()
+        compose.onNodeWithText("6.4 km", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/planner_distance_street.png")
+    }
+
+    @Test fun pickingAStopOnTheMapAddsItAndBackOnlyCancelsThePicking() {
+        val vm = viewModel("tactical")
+        vm.planTo(fort)
+        vm.chooseOnMap(MapMode.Planning.NEW_STOP)
+        vm.back()
+        assertThat(plan(vm).choosing).isNull()
+        assertThat(plan(vm).stops).hasSize(2)
+        vm.chooseOnMap(MapMode.Planning.NEW_STOP)
+        vm.onMapClick(gate.point)
+        assertThat(plan(vm).stops.map { it.place?.point }).containsExactly(null, gate.point, fort.point).inOrder()
+        // The same place once more is a stop like any other.
+        vm.addStop(plan(vm).stops[1].place!!)
+        assertThat(plan(vm).stops).hasSize(4)
+    }
+
     @Test fun plannerOffersTheBestOrderOnlyWhenItHelps() {
         val vm = viewModel("tactical")
         fun at(x: Double, name: String) = PlanStop(Place(name, name, GeoPoint(28.6, 77.2 + x / 100)))

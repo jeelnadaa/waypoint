@@ -87,7 +87,7 @@ fun WaypointRoot(vm: MainViewModel) {
             ) { screen ->
                 when (screen) {
                     Screen.Map -> Unit
-                    is Screen.Search -> SearchScreen(state, player, vm, screen.target, screen.initialQuery)
+                    is Screen.Search -> SearchScreen(state, player, vm, screen.target, screen.initialQuery, screen.row, screen.from)
                     Screen.Saved -> SavedPlacesScreen(state, vm)
                     Screen.Settings -> SettingsScreen(state, vm)
                     Screen.Offline -> OfflineMapsScreen(state, vm)

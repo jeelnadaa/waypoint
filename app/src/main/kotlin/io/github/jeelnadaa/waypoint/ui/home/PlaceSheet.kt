@@ -65,6 +65,8 @@ import io.github.jeelnadaa.waypoint.core.search.OpeningHours
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.MapMode
+import io.github.jeelnadaa.waypoint.ui.Screen
+import io.github.jeelnadaa.waypoint.ui.SearchTarget
 import io.github.jeelnadaa.waypoint.ui.placeIcon
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -111,6 +113,7 @@ fun PlaceSheet(state: AppUiState, player: PlayerState?, mode: MapMode.PlaceSelec
                     if (website.isNotBlank()) Action(WpIcons.Globe, stringResource(R.string.website), Modifier.weight(1f)) {
                         context.open(Intent(Intent.ACTION_VIEW, (if (website.startsWith("http")) website else "https://$website").toUri()))
                     }
+                    Action(WpIcons.Ruler, stringResource(R.string.distance), Modifier.weight(1f)) { vm.open(Screen.Search(SearchTarget.DISTANCE, from = place.copy(name = title))) }
                     if (mode.savedId == null) Action(WpIcons.Save, stringResource(R.string.save_place), Modifier.weight(1f)) { saving = true }
                     Action(WpIcons.Share, stringResource(R.string.share), Modifier.weight(1f)) {
                         val at = "%.6f,%.6f".format(java.util.Locale.ROOT, place.point.lat, place.point.lon)

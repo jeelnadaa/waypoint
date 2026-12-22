@@ -59,6 +59,15 @@
     <string name="route_error">Could not find a route: %1$s</string>
     <string name="retry">Retry</string>
     <string name="leg_summary">Leg %1$d · %2$s · %3$s</string>
+    <string name="change_place">Change %1$s</string>
+    <string name="choose_start">Choose a start</string>
+    <string name="choose_place">Choose a place</string>
+    <string name="choose_on_map">Choose on the map</string>
+    <string name="choose_on_map_hint">Tap the place on the map</string>
+    <string name="distance">Distance</string>
+    <string name="distance_to">Distance to…</string>
+    <string name="straight_line">%1$s in a straight line</string>
+    <string name="start_from_here">Go from your position instead</string>
     <string name="swap">Swap start and destination</string>
 
     <!-- Trip -->

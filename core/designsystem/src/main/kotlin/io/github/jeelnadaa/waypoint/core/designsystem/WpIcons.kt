@@ -36,6 +36,7 @@ object WpIcons {
     val Clock by lazy { icon("clock", "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 7v5l3 2") }
     val Save by lazy { icon("save", "M6 3h12v18l-6-5-6 5z") }
     val Share by lazy { icon("share", "M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6") }
+    val Ruler by lazy { icon("ruler", "M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2") }
     val Route by lazy { icon("route", "M6 17a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM18 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7") }
     val Swap by lazy { icon("swap", "M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4") }
     val Car by lazy { icon("car", "M5 17h14v-5l-2-5H7l-2 5zM5 12h14M8 15v4M16 15v4") }

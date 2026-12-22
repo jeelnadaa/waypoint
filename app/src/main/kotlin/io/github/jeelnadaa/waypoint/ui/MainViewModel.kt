@@ -192,6 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             s.mapMode is MapMode.Trip && s.mapMode.hud -> toggleHud()
             s.mapMode is MapMode.Trip -> endTrip()
+            s.mapMode is MapMode.Planning && s.mapMode.choosing != null -> chooseOnMap(null)
             s.mapMode is MapMode.Planning -> {
                 routeJob?.cancel()
                 val dest = s.mapMode.destination
@@ -458,7 +459,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val mode = _state.value.mapMode
         val pin = Place(id = "pin:${point.lat},${point.lon}", name = "", point = point)
         if (mode is MapMode.Planning) {
-            addStop(pin)
+            placeInPlan(pin)
         } else if (mode !is MapMode.Trip) {
             selectPlace(pin)
         }
@@ -600,6 +601,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recalculate()
     }
 
+    /** How far it is from [from] to [to] by road and in a straight line; [to] null = still to be picked on the map. */
+    fun planBetween(from: Place, to: Place?) {
+        val mode = _state.value.settings?.travelMode ?: TravelMode.DRIVE
+        _state.update { it.copy(mapMode = MapMode.Planning(listOf(PlanStop(from), PlanStop(to)), mode, choosing = if (to == null) 1 else null), screen = Screen.Map) }
+        recalculate()
+    }
+
+    /** Another place for line [row] of the plan; null = the phone's own position. */
+    fun setPlanRow(row: Int, place: Place?) {
+        _state.update { it.copy(screen = Screen.Map) }
+        editStops { list -> if (row in list.indices) list[row] = list[row].copy(place = place) }
+        if (place != null && place.name.isNotBlank() && !place.id.startsWith("saved:")) viewModelScope.launch { graph.places.addRecent(place) }
+    }
+
+    /** The next tap on the map answers line [row] of the plan ([MapMode.Planning.NEW_STOP]: a new stop); null = never mind. */
+    fun chooseOnMap(row: Int?) = _state.update { s ->
+        val m = s.mapMode as? MapMode.Planning ?: return@update s
+        s.copy(mapMode = m.copy(choosing = row), screen = Screen.Map, follow = FollowMode.NONE)
+    }
+
+    private fun placeInPlan(place: Place) {
+        val row = (_state.value.mapMode as? MapMode.Planning)?.choosing
+        if (row != null) chooseOnMap(null)
+        if (row == null || row == MapMode.Planning.NEW_STOP) addStop(place) else setPlanRow(row, place)
+    }
+
     /** [onTheWay]: put it where it costs the least extra way instead of last before the destination. A trip always does. */
     fun addStop(place: Place, onTheWay: Boolean = false) {
         when (val m = _state.value.mapMode) {
@@ -704,7 +731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             id = "poi:${feature.point.lat},${feature.point.lon}:${feature.name}",
             name = feature.name, point = feature.point, category = feature.category, icon = feature.icon.ifEmpty { io.github.jeelnadaa.waypoint.core.search.PlaceBadges.of(feature.category) }, osm = feature.osm,
         )
-        if (mode is MapMode.Planning) addStop(place) else selectPlace(place)
+        if (mode is MapMode.Planning) placeInPlan(place) else selectPlace(place)
     }
 
     /** Tap on the map: selects an alternative route line if one is close enough at the current zoom. */
@@ -714,7 +741,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val metersPerPx = 156_543.03 * kotlin.math.cos(Math.toRadians(point.lat)) / Math.pow(2.0, zoom)
         val tol = (28.0 * metersPerPx).coerceIn(18.0, 2_500.0)
         when (val m = s.mapMode) {
-            is MapMode.Planning -> {
+            is MapMode.Planning -> if (m.choosing != null) onMapLongPress(point) else {
                 val hit = io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives.nearestAlternativeIndex(point, m.routes, m.selected, tol)
                 if (hit != null) selectRoute(hit)
             }

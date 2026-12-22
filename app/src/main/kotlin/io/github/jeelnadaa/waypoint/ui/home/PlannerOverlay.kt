@@ -55,6 +55,7 @@ import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import io.github.jeelnadaa.waypoint.R
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.designsystem.WpBanner
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSecondaryButton
@@ -64,6 +65,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteOptions
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
@@ -78,8 +80,17 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel) {
+fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel, here: GeoPoint? = null) {
     val t = Wp.tokens
+    if (mode.choosing != null) {
+        Box(Modifier.fillMaxSize()) {
+            WpBanner(
+                WpIcons.Pin, stringResource(R.string.choose_on_map_hint), null, stringResource(R.string.cancel), { vm.chooseOnMap(null) },
+                Modifier.statusBarsPadding().padding(12.dp),
+            )
+        }
+        return
+    }
     val units = state.settings?.units ?: Units.METRIC
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -186,8 +197,13 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                                 Icon(WpIcons.Drag, null, tint = if (isDragging) t.accent else t.onSurfaceDim, modifier = Modifier.size(18.dp))
                             }
                             StopBadge(i, mode.stops.lastIndex, stop.passThrough)
-                            Text(name, style = WpType.label.copy(fontSize = 15.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(start = 10.dp))
+                            val change = stringResource(R.string.change_place, name)
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 44.dp).clickable(role = Role.Button, onClickLabel = change) { vm.open(Screen.Search(SearchTarget.ROW, row = i)) }.padding(start = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(name, style = WpType.label.copy(fontSize = 15.sp), color = t.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                             if (!isEnd) {
                                 SmallIcon(WpIcons.Route, stringResource(R.string.pass_through), tint = if (stop.passThrough) t.accent else t.onSurfaceDim) { vm.togglePassThrough(i) }
                                 SmallIcon(WpIcons.Close, stringResource(R.string.remove_stop, Wp.lex("stop", 1))) { vm.removeStop(i) }
@@ -267,12 +283,20 @@ fun PlannerOverlay(state: AppUiState, mode: MapMode.Planning, vm: MainViewModel)
                         }
                     }
                 }
-                WpPrimaryButton(
-                    Wp.lex("start_navigation", 1),
-                    onClick = vm::startTrip,
-                    enabled = mode.routes.isNotEmpty() && !mode.loading,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (!mode.loading) mode.straightMeters(here)?.takeIf { it > 0 }?.let {
+                    Text(stringResource(R.string.straight_line, Format.distance(it, units)), style = WpType.small, color = t.onSurfaceDim)
+                }
+                if (mode.startsElsewhere(here)) {
+                    // Between two other places there is nothing to drive yet: offer the way there from here instead.
+                    WpSecondaryButton(stringResource(R.string.start_from_here), { vm.setPlanRow(0, null) }, Modifier.fillMaxWidth())
+                } else {
+                    WpPrimaryButton(
+                        Wp.lex("start_navigation", 1),
+                        onClick = vm::startTrip,
+                        enabled = mode.routes.isNotEmpty() && !mode.loading,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
