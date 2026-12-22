@@ -162,6 +162,7 @@ The player arrow always points where the phone is facing, also when standing sti
 The owner's goal: good enough to replace Google Maps, in our own way, with everything different per world.
 - **The map shows everything the data has:** §5.2.
 - **Everyday extras (agreed 2026-12-22):** stops on the way, open now, shared map links, speak to search (§7.3); share your arrival time and position as text from the trip's quick menu; the parked car is remembered when a drive ends at its destination, forgotten when the next drive starts, and walking is the default way back to it.
+- **Every building:** §5.3, also offline and while navigating (agreed 2026-12-22).
 - **Places:** §7.3. Place page with opening hours, call, website, save, share, coordinates; category search ("petrol", "medical store") with pins and "search this area"; tap anything on the map.
 - **Traffic:** §7.4. ETAs, route choice and rerouting use it.
 - **Quick menu** (layers button, on the map and during a trip): world, voice, day/night, traffic, satellite. Switching never interrupts guidance; the next spoken line already uses the new voice.
@@ -258,6 +259,13 @@ Any other string key can be overridden the same way; this table is the minimum e
 - **Places:** `categories.py` maps every OpenMapTiles class to one of about 80 badges. Pictures are from Maki and Temaki (both CC0), drawn by `sprites.py` in the world's own badge shape and colours. Landmarks appear first, corner shops last.
 - **Sources:** `omt` (vector tiles), `terrain`, and two that the app fills itself: `places` (from the places database) and `results` (search pins).
 - Downloadable packs name their pictures `wp-pack://…`; the installer rewrites that to the folder on the phone.
+
+### 5.3 Buildings OpenStreetMap does not have
+OpenStreetMap, and so the base map, has only a small part of India's buildings. The rest is drawn from outlines found in aerial photos (Google Open Buildings and Microsoft, through Overture Maps, which already leaves out what OpenStreetMap has).
+- **Build:** `tools/buildings/build_buildings.py` in `.github/workflows/buildings.yml` (manual, and twice a year). The country is cut into zoom-8 squares (about 145 km); each becomes one PMTiles file with a single zoom-14 vector layer, `building`, outlines only. No building is dropped to save size.
+- **Hosting:** the `buildings` pre-release (never "latest"): one `.pmtiles` per square and `buildings.json` (schema 1): `{schema, areas: [{id, name, version (yyyymmdd), cells: [{x, y, file, size, sha256, count}]}]}`. Files carry the version in their name and are uploaded before the catalog; older ones are deleted after.
+- **Drawing** (`MapOverlays.setBuildings`): the squares in view are opened, from the phone when downloaded, else streamed. They take each world's own building colour and sit directly above its own building layers: flat from zoom 14, blocks from zoom 15. Their height is unknown, so all are 5 m, like base-map buildings without one. Same on the browsing map, during navigation and in the car.
+- **Offline:** Settings → Offline maps → Buildings: around you (the squares within reach of where you are) or the whole country. Square by square, checked by size and SHA-256; an interrupted download carries on where it stopped. Downloading a map area also downloads the building squares it touches.
 
 ### 5.4 Downloadable packs (themes and voices)
 
@@ -401,7 +409,7 @@ Valhalla runs on the phone (`io.github.rallista:valhalla-mobile`, MIT, embeds Va
 
 ### 7.3 Places database and search
 - **Build:** `tools/places/build_places.py <region>` in `.github/workflows/places.yml` (manual, and monthly). Overture Maps places (CDLA-Permissive-2.0) give businesses, phones and websites; OpenStreetMap (ODbL) gives streets, localities and exact positions. The same place in both becomes one. Entries pinned in crowds on one point, and duplicates, are dropped. Regions come from `tools/routing/regions.json`; a build with fewer than `minPlaces` is not published.
-- **File:** SQLite, opened with the bundled driver (`androidx.sqlite`), schema 1. A row's id starts with the quadkey of its zoom-16 tile, so "in this part of the map" and "nearest first" are id ranges. `search` is an FTS5 index over names (also Hindi, short and old names), brand, category words and area; `top` is the same over well-known places only, best first, so a famous place is found from anywhere.
+- **File:** SQLite, opened with the bundled driver (`androidx.sqlite`), schema 1. A row's id starts with the quadkey of its zoom-16 tile, so "in this part of the map" and "nearest first" are id ranges. `search` is an FTS5 index (with word beginnings of 2–4 letters, so half-typed words are as quick as whole ones) over names (also Hindi, short and old names), brand, category words and area; `top` is the same over well-known places only, best first, so a famous place is found from anywhere.
 - **Parts of town:** areas, chowks (junctions), housing societies and buildings are places too, from every tag OpenStreetMap uses for them. Many Indian cities have few of them mapped, so the builder also works them out from business addresses (`localities.py`): when several businesses close together name the same thing ("near Yogi Chowk"), it is there, in their middle. A name whose mentions are spread out is left out. Checked against places that are mapped: half are within about 70 m (junctions), 60–130 m (societies), 25 m (buildings) and 200–340 m (areas).
 - **Where it is:** every row knows its locality, city and state, so "vijay nagar indore" and "pharmacy vijay nagar" work. The city comes from the nearest town relative to its size, the state from the businesses there.
 - **Forgiving search** (`Spelling.kt`): other spellings (chowk/chouk, soc/society, laxmi/lakshmi), words written together or apart, one typo per four letters, and, only when nothing fits, fewer words. What is called that comes before what merely stands in it.
