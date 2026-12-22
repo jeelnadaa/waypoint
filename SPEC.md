@@ -103,7 +103,8 @@ The player arrow always points where the phone is facing, also when standing sti
 - **Smoothing:** circular low-pass filter on the angle (no jumps across 359°→0°), then the marker animates to the target heading on every display frame (`withFrameNanos`), shortest way round.
 - **Heading cone:** a soft cone in the theme's player colour in front of the arrow. Its width shows compass accuracy (narrow when accurate, wide when unreliable). Low accuracy for more than a few seconds shows a one-line "wave your phone in a figure 8" hint.
 - Sensors are registered only while the map is visible (lifecycle-aware) at `SENSOR_DELAY_UI`, so the compass costs no battery in the background.
-- The arrow's position also animates between GPS fixes instead of jumping.
+- **Gliding (`PlayerGlide`):** a fix comes once a second; the arrow is drawn on every frame. Between fixes it carries on at the speed driven. During a trip it moves along the route's own line, round every bend, so sideways GPS error disappears; what a new fix corrects is blended in over about a second, and the arrow never rolls backwards. In a tunnel it carries on for up to 10 s. It leaves the line as soon as two fixes in a row point down another road. Arrow, camera and the first stretch of the route line are drawn in the same frame.
+- **Impossible fixes (`FixFilter`):** a jump the phone cannot have made at its speed, and vague fixes while good ones arrive, are ignored (at most five in a row). While standing, the position is held.
 
 ### 4.2 Offline maps (Phase 1)
 - **Ambient cache:** every tile the map has shown stays cached (MapLibre ambient cache, 250 MB, least-recently-used eviction). Areas you have seen work offline.
@@ -360,7 +361,7 @@ voices/<id>/
 - Requests routes from Valhalla with costing per mode, returns alternatives and maneuvers (lanes and speed limits need trace attributes: deferred).
 - Map-matches the GPS position to the route (snap within tolerance).
 - Announces each maneuver at bucketed distances scaled by speed (e.g. highway: 2 km, 500 m, now; city: 300 m, 100 m, now).
-- Off-route when the position is more than ~40 m from the route for more than ~5 s (tunable); then plays `reroute` and requests a new route from the current position and heading.
+- Off route: see §7.1; then plays `reroute` and requests a new route from the current position and heading.
 - Recomputes ETA continuously.
 - Fully testable with recorded GPS traces (GPX) and recorded Valhalla responses; no network needed in tests.
 
@@ -373,7 +374,17 @@ voices/<id>/
   - "now" fires when the maneuver is within max(30 m, 4 s of travel).
   Each point fires at most once per maneuver; the spoken distance is snapped to the nearest bucket of §6.2.
 - **Depart** on start; **arrive soon** at 300 m before the destination; **arrived** within 25 m (or passing the end); **arrive at a stop** for every intermediate break location, then guidance continues with the next leg.
-- **Off route:** distance to the route > max(40 m, 1.5 x GPS accuracy) for more than 5 s → `REROUTING` event and a new route request from the current position (heading passed to Valhalla as `heading` so it does not route backwards). At most one reroute every 10 s. Back within 25 m cancels the off-route state.
+- **Matching (`RoadLine`):** the place on the route is chosen by distance, driving direction and the last place, so a road driven both ways, a loop or a flyover does not confuse it.
+- **Off route** means the driver has really left, not that one fix is off. All of: outside the limit without a break for at least 3 fixes, at least 20 m travelled meanwhile, and long enough:
+
+  | Situation | Limit | After |
+  |---|---|---|
+  | Clearly turned away (direction differs by 50° or more) | 25 m or 1.5 x accuracy | 3 s |
+  | Otherwise | 40 m or 1.5 x accuracy | 5 s |
+  | Driving the same way beside the route (service lane) | at least 65 m | 5 s |
+  | Driving the route backwards | any | 8 s |
+
+  Not before the route has been reached (a car park), except when getting farther from it, and never after arrival. Then: `REROUTING` event and a new route from the current position with the heading, at most every 10 s, announced once. Back within 25 m cancels it.
 - Clock and fixes are injected, so tests replay whole drives in milliseconds.
 
 ### 7.2 Offline routing (Phase 3)
