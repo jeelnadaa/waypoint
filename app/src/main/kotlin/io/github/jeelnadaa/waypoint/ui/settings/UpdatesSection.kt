@@ -18,12 +18,13 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.ui.DataUpdates
 import io.github.jeelnadaa.waypoint.ui.names
 
-/** One button for everything on the phone that has a newer version; without one, a way to ask again. */
-fun LazyListScope.updatesSection(updates: DataUpdates, checking: Boolean, checkFailed: Boolean, metered: Boolean, onUpdate: () -> Unit, onCheck: () -> Unit) {
+/** One button for everything on the phone that has a newer version; without one, a way to ask again. And the switch that makes both unnecessary. */
+fun LazyListScope.updatesSection(updates: DataUpdates, checking: Boolean, checkFailed: Boolean, metered: Boolean, auto: Boolean, onAuto: (Boolean) -> Unit, onUpdate: () -> Unit, onCheck: () -> Unit) {
     item(key = "updates") {
         WpSectionHeader(stringResource(R.string.data_updates))
         if (updates.items.isEmpty()) {
@@ -47,5 +48,8 @@ fun LazyListScope.updatesSection(updates: DataUpdates, checking: Boolean, checkF
                 note?.let { Text(stringResource(it), style = WpType.small, color = Wp.tokens.accent) }
             }
         }
+    }
+    item(key = "auto-updates") {
+        WpSwitchRow(stringResource(R.string.auto_download_updates), auto, onAuto, description = stringResource(R.string.auto_updates_data))
     }
 }

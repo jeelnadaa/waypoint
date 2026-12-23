@@ -173,7 +173,10 @@
 
     <string name="offline_maps">Offline maps</string>
     <string name="offline_maps_sub">Map, buildings, roads and places to use without internet</string>
-    <string name="auto_download_updates">Download updates on Wi-Fi</string>
+    <string name="auto_download_updates">Update by itself on Wi-Fi</string>
+    <string name="auto_updates_sub">The app, worlds and voices. Downloaded maps, buildings, roads and places while the phone charges.</string>
+    <string name="auto_updates_sub_play">Worlds and voices. Downloaded maps, buildings, roads and places while the phone charges.</string>
+    <string name="auto_updates_data">New maps, buildings, roads and places come while the phone charges, never during a trip.</string>
     <string name="check_updates">Check for updates</string>
     <string name="version">Version %1$s</string>
     <string name="up_to_date">You are up to date</string>
@@ -232,6 +235,7 @@
     <!-- Read out: "Update Places, India" -->
     <string name="data_update_one">Update %1$s, %2$s</string>
     <string name="data_update_later">Later</string>
+    <string name="data_updated">Your downloads were updated</string>
     <string name="data_updating">Updating · %1$d%%</string>
     <string name="data_checking">Checking…</string>
     <string name="data_up_to_date">Everything you downloaded is up to date</string>

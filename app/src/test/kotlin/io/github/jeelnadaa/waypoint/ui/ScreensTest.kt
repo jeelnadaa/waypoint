@@ -307,7 +307,7 @@ class ScreensTest {
         assertThat(s.dataUpdates.maps.items).hasSize(4)
         show(vm) {
             androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface)) {
-                updatesSection(s.dataUpdates, checking = false, checkFailed = false, metered = false, { pressed += "all" }, { pressed += "check" })
+                updatesSection(s.dataUpdates, checking = false, checkFailed = false, metered = false, auto = true, { pressed += "auto $it" }, { pressed += "all" }, { pressed += "check" })
                 countrySection(io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(s.tiles, s.routingAreas, s.searchAreas), s.tiles, null, 50_000_000_000, false, actions)
                 routingAreasSection(s.routingAreas, { pressed += "roads" }, {}, {})
                 searchAreasSection(s.searchAreas, { pressed += "places" }, {}, {})

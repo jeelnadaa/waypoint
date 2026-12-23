@@ -5,6 +5,7 @@ import android.os.StrictMode
 import io.github.jeelnadaa.waypoint.car.AppCarHost
 import io.github.jeelnadaa.waypoint.car.CarHost
 import io.github.jeelnadaa.waypoint.car.CarHostProvider
+import io.github.jeelnadaa.waypoint.update.DataUpdateWorker
 import io.github.jeelnadaa.waypoint.update.UpdateWorker
 
 open class WaypointApp : Application(), CarHostProvider {
@@ -23,6 +24,7 @@ open class WaypointApp : Application(), CarHostProvider {
         io.github.jeelnadaa.waypoint.download.DownloadService.watch(this, graph)
         initNative()
         if (!BuildConfig.DEBUG && BuildConfig.SELF_UPDATE) UpdateWorker.schedule(this)
+        if (!BuildConfig.DEBUG) DataUpdateWorker.schedule(this)
     }
 
     /** Where the pack catalog lives. Overridden in JVM tests, which must not use the network. */

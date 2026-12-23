@@ -57,10 +57,9 @@ data class DataUpdates(val items: List<Item> = emptyList()) {
 
 /** "Map, Places, Outlaw" */
 @Composable
-fun DataUpdates.names(): String {
-    val context = LocalContext.current
-    return items.map { i -> i.kind.label?.let(context::getString) ?: i.name }.distinct().joinToString()
-}
+fun DataUpdates.names(): String = names(LocalContext.current)
+
+fun DataUpdates.names(context: android.content.Context): String = items.map { i -> i.kind.label?.let(context::getString) ?: i.name }.distinct().joinToString()
 
 /** Newer data for what was downloaded, with the button that gets it. */
 @Composable

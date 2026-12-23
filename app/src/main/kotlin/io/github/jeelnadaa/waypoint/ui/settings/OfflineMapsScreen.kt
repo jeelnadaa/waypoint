@@ -76,7 +76,7 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
         val actions = remember { CountryActions(vm::downloadCountry, vm::downloadTiles, vm::stopTiles, vm::removeOfflineMap, vm::removeBuildings, vm::refreshTiles) }
         val here = vm.player.collectAsStateWithLifecycle().value?.fix?.point
         LazyColumn(Modifier.weight(1f)) {
-            updatesSection(state.dataUpdates, state.checkingData, state.dataCheckFailed, metered, vm::updateData) { vm.checkData(now = true) }
+            updatesSection(state.dataUpdates, state.checkingData, state.dataCheckFailed, metered, state.settings?.autoDownloadUpdates ?: true, vm::setAutoUpdates, vm::updateData) { vm.checkData(now = true) }
             countrySection(OfflineCountry.list(state.tiles, state.routingAreas, state.searchAreas), state.tiles, here, free, metered, actions)
             routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
             searchAreasSection(state.searchAreas, vm::installSearchArea, vm::removeSearchArea, vm::refreshSearchAreas)

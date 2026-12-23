@@ -1,5 +1,6 @@
 package io.github.jeelnadaa.waypoint.core.search
 
+import io.github.jeelnadaa.waypoint.core.model.KeptInput
 import io.github.jeelnadaa.waypoint.core.model.ResumingInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,8 +45,9 @@ data class SearchAreasState(
 )
 
 /**
- * Downloads the parts one after another, checks each part's size and SHA-256 while streaming, unpacks on the fly (no
- * second copy on disk) and swaps the database in only when the whole of it matches the catalog.
+ * Downloads the parts one after another, checks each part's size and SHA-256 while streaming, unpacks on the fly and
+ * swaps the database in only when the whole of it matches the catalog. With room to spare the parts are kept until the
+ * end, so an interrupted download carries on.
  */
 class SearchAreaInstaller(private val http: OkHttpClient, private val root: File) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -61,14 +63,17 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
 
     suspend fun install(area: SearchArea, onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
         val dir = File(root, area.id).apply { mkdirs() }
-        if (dir.usableSpace < area.size + 100L * 1024 * 1024) {
+        KeptInput.forget(dir, area.parts.map { it.file })
+        if (dir.usableSpace < area.size + MARGIN) {
             throw SearchAreaException(SearchAreaError.NO_SPACE, "needs ${area.size / 1_000_000} MB free")
         }
+        val keep = dir.usableSpace > area.size + area.downloadSize + MARGIN
         val partial = File(dir, ".partial")
         val total = area.downloadSize.coerceAtLeast(1).toFloat()
         var downloaded = 0L
+        var damaged = false
+        val parts = Parts(area.parts, dir.takeIf { keep }) { n -> downloaded += n; onProgress(downloaded / total) }
         try {
-            val parts = Parts(area.parts) { n -> downloaded += n; onProgress(downloaded / total) }
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L
             GZIPInputStream(SequenceInputStream(parts), 64 * 1024).use { gz ->
@@ -95,16 +100,25 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
             if (!partial.renameTo(dest)) throw IOException("cannot install ${area.id}")
             File(dir, META_FILE).writeText(json.encodeToString(SearchArea.serializer(), area))
             dir.listFiles().orEmpty().filter { it.name != dest.name && it.name != META_FILE }.forEach { it.delete() }
+        } catch (e: SearchAreaException) {
+            damaged = e.error == SearchAreaError.CHECKSUM
+            throw e
+        } catch (e: java.util.zip.ZipException) {
+            damaged = true
+            throw SearchAreaException(SearchAreaError.CHECKSUM, "${area.id} is damaged")
         } catch (e: IOException) {
             throw SearchAreaException(SearchAreaError.NETWORK, e.message ?: "download failed")
         } finally {
+            parts.close()
             partial.delete()
+            // Not what was published: starting over helps, carrying on never would.
+            if (damaged) KeptInput.forget(dir)
         }
     }
 
     fun remove(id: String): Boolean = File(root, id).takeIf { it.isDirectory }?.deleteRecursively() ?: false
 
-    private inner class Parts(private val parts: List<SearchPart>, private val onBytes: (Int) -> Unit) : Enumeration<InputStream> {
+    private inner class Parts(private val parts: List<SearchPart>, private val keepIn: File?, private val onBytes: (Int) -> Unit) : Enumeration<InputStream> {
         private var index = 0
         private var current: InputStream? = null
 
@@ -113,7 +127,7 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
         override fun nextElement(): InputStream {
             current?.close()
             val part = parts[index++]
-            val stream = ResumingInput(part.size) { from ->
+            val open = { from: Long ->
                 val r = http.newCall(Request.Builder().url(part.url).apply { if (from > 0) header("Range", "bytes=$from-") }.build()).execute()
                 if (!r.isSuccessful || (from > 0 && r.code != 206)) {
                     r.close()
@@ -121,7 +135,12 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
                 }
                 r.body.byteStream()
             }
+            val stream = if (keepIn == null) ResumingInput(part.size, open = open) else KeptInput(KeptInput.file(keepIn, part.file), part.size, open = open)
             return Checked(part, stream, onBytes).also { current = it }
+        }
+
+        fun close() {
+            try { current?.close() } catch (_: IOException) { }
         }
 
         /** Reads what the unzipper left, so the last part is checked to its last byte. */
@@ -161,6 +180,7 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
 
     companion object {
         const val META_FILE = "area.json"
+        private const val MARGIN = 100L * 1024 * 1024
         private fun fileName(a: SearchArea) = "places-${a.version}.db"
         private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
     }
@@ -204,7 +224,7 @@ class SearchAreaManager(
         updateEntry(area.id) { it.copy(progress = 0f, error = null) }
         val e = runCatching { installNewest(area) }.exceptionOrNull()
         _state.update { reload(it) }
-        updateEntry(area.id) { it.copy(progress = null, error = e?.let { x -> (x as? SearchAreaException)?.error ?: SearchAreaError.NETWORK }) }
+        updateEntry(area.id) { it.copy(progress = null, error = e?.takeUnless { x -> x is kotlin.coroutines.cancellation.CancellationException }?.let { x -> (x as? SearchAreaException)?.error ?: SearchAreaError.NETWORK }) }
     }.also { jobs[area.id] = it }
 
     /** A release keeps only its newest files, so an older list leads nowhere: then the list is asked for again. */
@@ -219,6 +239,9 @@ class SearchAreaManager(
             installer.install(list.firstOrNull { it.id == area.id && it.sha256 != area.sha256 } ?: throw e, onProgress)
         }
     }
+
+    /** Stops a download; what has arrived is used the next time. */
+    fun stop(id: String) { jobs[id]?.cancel() }
 
     fun remove(id: String) {
         installer.remove(id)

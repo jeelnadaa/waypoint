@@ -5,7 +5,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 ## Needs the owner
 
 1. **TomTom key** (free, no card): create one at <https://developer.tomtom.com>, paste it in Settings → Traffic and satellite key. Until then there is no live traffic and no satellite view.
-2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. When something newer is out, the same screen starts with "Update everything".
+2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. Later versions come by themselves on Wi-Fi while the phone charges, or with "Update everything" on the same screen. Keep about 10 GB free: the old version stays until the new one is complete.
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?
@@ -19,6 +19,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
+   - [ ] Data that updates by itself overnight: on Wi-Fi, charging, with a newer version out. Some phones stop background work; then allow Waypoint in the battery settings
 4. **Web page:** Cloudflare builds it from `main`. Set the build variable `SITE_URL` to its address ([site/README.md](site/README.md)). Watch the film with sound once, and open the page on a real phone.
 5. **Optional: Oracle instance access.** Only useful for an online routing server of our own.
 
@@ -40,7 +41,8 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 
 ## Known limits
 - Reviews, photos of places, live busyness and Street View do not exist as open data. The place page links to the website instead.
-- Place data is only as good as Overture and OpenStreetMap: some shops are missing, closed or a little off.
+- Place data is only as good as Overture, OpenStreetMap and Foursquare: some shops are missing, closed or a little off, and the ones the sources are unsure of come last in the results. No open list of every registered society or shop was found.
+- Areas drawn by hand do not update by themselves: they have a button to download them again.
 - Outside India the drawn map is offline only for areas you downloaded or have looked at.
 - Heights of the extra buildings are unknown: all are drawn 5 m high.
 - Single houses with their numbers are mostly not in open data: long-press and save as Home.

@@ -15,7 +15,7 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Tap anything on the map to open its page: opening hours, call, website, directions, save, share.
 
 **Search**
-- Download a region (India) and every shop, street and locality is searchable instantly, also offline, in English or Hindi. Online search adds the rest of the world.
+- Download a region (India) and every shop, street and locality is searchable instantly, also offline, in English or Hindi. PIN codes too. Online search adds the rest of the world.
 - Search by kind the way you say it ("fuel station near me", "atm in Palasia", "puncture shop") or tap a category. Results appear as pins and a list with distance, open or closed, and one-tap directions; filter by "Open now".
 - Add a stop by kind and see only what lies ahead on your route, in driving order.
 - Share a place from WhatsApp or Google Maps to Waypoint, or paste a map link, coordinates or a Plus Code. To open map links directly, allow them under Android's app info → Open by default.
@@ -48,7 +48,7 @@ Not included, because no open data exists for it: reviews, photos of places, liv
 1. On your phone, open the repo's **Releases** page and download `app-release.apk` from the latest release.
 2. Open it and allow "Install unknown apps" when Android asks.
 3. After that the app updates itself: it shows a banner when a new release appears, and you confirm the install.
-4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own. When newer data is out, a banner says so, and the same screen has an **Update** button for each download and one for all.
+4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own. GitHub rebuilds the data by itself (map, roads and places about every two weeks, buildings every three months), and the app installs newer data by itself on Wi-Fi while the phone charges. The switch is in Settings; who does not want to wait uses the **Update** buttons on the same screen.
 5. Backup: the saved places screen can save them to a file, and bring in "Saved Places.json" from Google Takeout.
 
 **Android Auto:** Google asks that navigation apps are installed by Google Play. Some car screens show the normal app anyway, so try that first. [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md) explains both ways step by step (the second with the `waypoint-play.aab` of each release), how to get Waypoint into the split layout, and how to try it on a PC without a car.
@@ -63,7 +63,7 @@ Requirements: JDK 21, Android SDK with platform 37.1, NDK `30.0.16248370`, Pytho
 ./gradlew connectedDebugAndroidTest           # device tests
 python tools/themegen/generate.py             # regenerate map styles and badges (--check to verify; needs resvg-py, pillow)
 python tools/packs/build_packs.py             # pack zips + packs.json
-pytest tools/places/tests tools/packs/tests tools/routing/tests tools/voicegen/tests
+pytest tools/places/tests tools/refresh/tests tools/packs/tests tools/routing/tests tools/voicegen/tests
 ```
 
 On Windows, run Gradle from PowerShell. The first build downloads the Satoshi font from Fontshare (license: never commit it).
@@ -92,6 +92,7 @@ car/             Android Auto
 packs/           downloadable worlds and voices
 tools/themegen   map styles and badge sheets for every world
 tools/places     places database per region (places.yml)
+tools/refresh    starts the data builds that are due, every day (data-refresh.yml)
 tools/basemap    base map of a whole country (basemap.yml)
 tools/buildings  buildings OpenStreetMap does not have (buildings.yml)
 tools/routing    offline routing tiles per region (routing-tiles.yml)

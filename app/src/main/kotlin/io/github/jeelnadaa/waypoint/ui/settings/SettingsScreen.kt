@@ -96,7 +96,7 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
         WpSwitchRow(stringResource(R.string.fog_on_map), s?.fogOnMap ?: false, vm::setFogOnMap, description = stringResource(R.string.fog_on_map_sub))
 
         WpSectionHeader(stringResource(R.string.section_app))
-        WpSwitchRow(stringResource(R.string.auto_download_updates), s?.autoDownloadUpdates ?: true, vm::setAutoUpdates)
+        WpSwitchRow(stringResource(R.string.auto_download_updates), s?.autoDownloadUpdates ?: true, vm::setAutoUpdates, description = stringResource(if (state.selfUpdate) R.string.auto_updates_sub else R.string.auto_updates_sub_play))
         if (state.selfUpdate) WpListRow(
             stringResource(R.string.check_updates),
             subtitle = when (state.update) {

@@ -44,7 +44,11 @@ class RoutingAreaManager(
     fun install(area: RoutingArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch {
         set(area.id) { it.copy(progress = 0f, error = null) }
         val result = runCatching { installNewest(area) }
-        val error = (result.exceptionOrNull() as? RoutingAreaException)?.error ?: result.exceptionOrNull()?.let { AreaError.NETWORK }
+        val error = when (val e = result.exceptionOrNull()) {
+            null, is kotlin.coroutines.cancellation.CancellationException -> null
+            is RoutingAreaException -> e.error
+            else -> AreaError.NETWORK
+        }
         publish(_state.value.catalogError)
         set(area.id) { it.copy(progress = null, error = error) }
     }.also { jobs[area.id] = it }
@@ -62,6 +66,9 @@ class RoutingAreaManager(
             installer.install(list.firstOrNull { it.id == area.id && it.tarSha256 != area.tarSha256 } ?: throw e, onProgress)
         }
     }
+
+    /** Stops a download; what has arrived is used the next time. */
+    fun stop(id: String) { jobs[id]?.cancel() }
 
     fun remove(id: String) {
         installer.remove(id)

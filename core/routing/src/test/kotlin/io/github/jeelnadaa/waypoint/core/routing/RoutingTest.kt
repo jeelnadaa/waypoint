@@ -84,6 +84,24 @@ class RoutingTest {
         assertThat(File(tmp.root, "monaco/.tiles.tar.partial").exists()).isFalse()
     }
 
+    @Test fun partsKeptFromAStoppedDownloadAreNotFetchedAgainAndDamagedOnesAreThrownAway() = runTest {
+        val tar = ByteArray(300_000) { (it * 31 % 251).toByte() }
+        val gz = gzip(tar)
+        val a = area(tar, parts = 1)
+        val dir = File(tmp.root, "monaco").apply { mkdirs() }
+        val kept = File(dir, ".kept-${a.parts.single().file}").apply { writeBytes(gz) }
+        File(dir, ".kept-older").writeText("x")
+        val installer = RoutingAreaInstaller(http, tmp.root)
+        installer.install(a)
+        assertThat(server.requestCount).isEqualTo(0)
+        assertThat(dir.list()!!.toList()).containsExactly("tiles.tar", "area.json")
+
+        kept.writeBytes(ByteArray(gz.size))
+        val e = runCatching { installer.install(a) }.exceptionOrNull() as RoutingAreaException
+        assertThat(e.error).isEqualTo(AreaError.CHECKSUM)
+        assertThat(dir.list()!!.toList()).containsExactly("tiles.tar", "area.json") // the roads in use are untouched
+    }
+
     @Test fun tilesThatDoNotMatchTheCatalogAreRejected() = runTest {
         val a = area(ByteArray(50_000) { 7 }).copy(tarSha256 = "11".repeat(32))
         val e = runCatching { RoutingAreaInstaller(http, tmp.root).install(a) }.exceptionOrNull() as RoutingAreaException

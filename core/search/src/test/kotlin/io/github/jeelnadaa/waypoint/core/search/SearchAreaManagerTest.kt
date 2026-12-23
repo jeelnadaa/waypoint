@@ -30,12 +30,18 @@ class SearchAreaManagerTest {
     private val server = MockWebServer()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val files = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    private val ranges = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val name = request.url.pathSegments.last().also { asked += it }
+                val range = request.headers["Range"]?.also { ranges += it }
+                if (range != null) files[name]?.let { f ->
+                    val from = range.removePrefix("bytes=").removeSuffix("-").toInt()
+                    return MockResponse.Builder().code(206).body(Buffer().write(f, from, f.size - from)).build()
+                }
                 return files[name]?.let { MockResponse.Builder().body(Buffer().write(it)).build() } ?: MockResponse.Builder().code(404).build()
             }
         }
@@ -97,6 +103,31 @@ class SearchAreaManagerTest {
         val e = m.until { s -> s.entries.single().let { it.progress == null && (it.installed || it.error != null) } }.entries.single()
         assertThat(e.error).isNull()
         assertThat(e.installedVersion).isEqualTo(20261223)
+    }
+
+    @Test fun aStoppedDownloadCarriesOnAndADamagedOneStartsOver() = runBlocking {
+        publish(20261223)
+        val name = "places-india-20261223.db.gz.00"
+        val part = files[name]!!
+        val kept = File(tmp.root, "india/.kept-$name").apply { parentFile!!.mkdirs() }
+        kept.writeBytes(part.copyOf(part.size / 2))
+        val m = manager()
+        m.refresh()
+        val area = m.india().area
+        m.install(area)
+        m.until { it.entries.single().installed }
+        assertThat(ranges).containsExactly("bytes=${part.size / 2}-")
+        assertThat(File(tmp.root, "india").list()!!.toList()).containsExactly("places-20261223.db", "area.json")
+
+        m.remove("india")
+        kept.parentFile!!.mkdirs()
+        kept.writeBytes(ByteArray(part.size / 2)) // something else
+        m.install(area)
+        assertThat(m.until { it.entries.single().error != null }.entries.single().error).isEqualTo(SearchAreaError.CHECKSUM)
+        assertThat(kept.exists()).isFalse()
+        m.install(area)
+        m.until { it.entries.single().installed }
+        Unit
     }
 
     @Test fun whatIsReallyMissingIsAnErrorAndTappingTwiceIsOneDownload() = runBlocking {

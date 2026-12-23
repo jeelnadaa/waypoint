@@ -47,6 +47,7 @@ class DownloadService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = true
         if (awake == null) {
             awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "waypoint:download").apply { acquire(MAX_MS) }
             scope.launch {
@@ -78,12 +79,17 @@ class DownloadService : Service() {
         .build()
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
         awake?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }
 
     companion object {
+        /** Whether the app is kept alive for a download right now. */
+        @Volatile var running = false
+            private set
+
         private const val CHANNEL = "downloads"
         private const val ID = 3
         private const val MAX_MS = 6 * 3600 * 1000L
