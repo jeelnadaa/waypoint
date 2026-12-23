@@ -5,11 +5,12 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 ## Needs the owner
 
 1. **TomTom key** (free, no card): create one at <https://developer.tomtom.com>, paste it in Settings → Traffic and satellite key. Until then there is no live traffic and no satellite view.
-2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. If India's places were downloaded before 2026-12-22, update them there.
+2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. If India's places were downloaded before 2026-12-23, update them there: that brings the small housing societies.
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
+   - [ ] Change the voice in the middle of a trip, also to one that is not the world's own: does the sound stay on?
    - [ ] The voices, through the phone and the car speakers: do they fit their worlds? They were chosen by measurement, not by ear
    - [ ] The small window: start a trip, go to the home screen
    - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
@@ -18,7 +19,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
-4. **Put the web page online:** `cd site`, `npm install`, `npx wrangler login`, `npx wrangler deploy` ([site/README.md](site/README.md)). Watch the film with sound once first, and open the page on a real phone.
+4. **Web page:** Cloudflare builds it from `main`. Set the build variable `SITE_URL` to its address ([site/README.md](site/README.md)). Watch the film with sound once, and open the page on a real phone.
 5. **Optional: Oracle instance access.** Only useful for an online routing server of our own.
 
 ## Engineering, when wanted

@@ -182,7 +182,7 @@
     <string name="install">Install</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="credits">Credits</string>
-    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Places by Overture Maps Foundation (Meta, Microsoft, Foursquare and others) · Extra buildings by Google Open Buildings (CC BY 4.0) and Microsoft (ODbL) through Overture Maps · Terrain by Mapzen · Traffic and satellite photos by TomTom · Routing by Valhalla (FOSSGIS) · Search by Photon, place details by Nominatim · Map icons by Maki and Temaki (CC0) · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
+    <string name="credits_body">Map data © OpenStreetMap contributors · Tiles by OpenFreeMap · Places by Overture Maps Foundation (Meta, Microsoft, Foursquare and others) and Foursquare OS Places (Apache 2.0) · Extra buildings by Google Open Buildings (CC BY 4.0) and Microsoft (ODbL) through Overture Maps · Terrain by Mapzen · Traffic and satellite photos by TomTom · Routing by Valhalla (FOSSGIS) · Search by Photon, place details by Nominatim · Map icons by Maki and Temaki (CC0) · Satoshi by Indian Type Foundry (Fontshare) · Display fonts under the SIL Open Font License.</string>
 
     <!-- Offline maps -->
     <string name="download_visible_area">Download the area on screen</string>

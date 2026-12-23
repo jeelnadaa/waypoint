@@ -13,6 +13,13 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **The sound no longer switches itself off** (owner report: silence after changing the voice during a trip):
+  - **Proven on the emulator:** when the phone's speech service stopped in the middle of a sentence, the old app waited for its end for ever, and every voice after it stayed silent until a restart. The new test fails on the old code. Characters without a recording for a line use that service, so this fits "a voice other than the world's", but **what happened on the owner's phone was not seen**. Simply switching voices did not cause it on the emulator.
+  - **Found by reading, also fixed:** the mute button sits next to "World" on the trip screen, stayed on after the trip, silenced samples as well and could not be seen or undone without a trip; "Voice follows world" switched off without a choice meant the phone's voice; the world's own voice was not fetched when switching back; lost recordings were silent; phones set to another language read the English lines in that language.
+  - **Now:** one queue with a time limit per line, and the built-in voice when all else fails (SPEC.md §6.7).
+- 2026-12-23 — **World and voice in one way everywhere:** the World button on the map (with or without a trip) and Settings share the same rows. The button says "Muted" when the voice is off.
+- 2026-12-23 — **Many more housing societies** (owner: "small small societies also"; SPEC.md §7.3): most were in the data all along, filed as historic sites, lodging or estate agents. In a trial for Ahmedabad's middle about 3,700 societies, blocks and chowks were added this way, on top of about 2,400 places worked out from addresses. Of the 66 that could be checked, half are within 74 m and 21 are more than 500 m off (some may be another society with the same name). Roads found by Microsoft on satellite pictures were looked at too: almost all are already on the map, so they were not added.
+  - **Tested:** 374 unit tests, lint, 15 builder tests, screens reviewed. **Not tested:** a real phone's or car's sound.
 - 2026-12-23 — **A search survives a lost request:** the online half asked once and then gave up until you typed again; it now asks a second time. Found when the emulator tour got no answer for "india gate" (the log does not show why). New test.
 - 2026-12-23 — **Landing page, download page and film** (`site/`, SPEC.md §14):
   - **Page:** scrolling drives through a 3D New Delhi; eleven worlds change city, font, words and voice; missed-turn demo, flight mode, car and film sections. The download page shows the newest version from GitHub and a QR code.
@@ -118,6 +125,8 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-23 — Societies are recognised by name, also from entries the source is unsure of (confidence from 0.1). Names that only one address mentions stay out: half are more than 1.5 km off.
+- 2026-12-23 — Foursquare OS Places is used in its release of 2025-02-06, the last one readable without an account, and only for blocks of flats and addresses.
 - 2026-12-22 — Driving times in India are our own (`RoadTimes`), not Valhalla's: neither data source is close to reality there. Correcting them in the app keeps the downloaded road data (1.8 GB) as it is.
 - 2026-12-22 — "Bike" is the motorbike, "Cycle" the bicycle, as people say it in India.
 - 2026-12-22 — Downloads are offered only in Settings, not in search (owner).

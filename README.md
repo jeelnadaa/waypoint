@@ -30,7 +30,7 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Lane guidance, speed limits, roundabout exits, an arrow painted on the road at the next turn, a camera that adapts to speed.
 - Position off or arrow pointing the wrong way? **Recalibrate position** (World button or Settings) starts GPS and compass again; most of the time the app corrects itself.
 - Offline routing on the phone for downloaded regions.
-- **World button, also mid-trip:** change world, voice, day/night, traffic or satellite without interrupting guidance. Worlds and voices you do not have yet are downloaded from there with one tap.
+- **World button, with or without a trip:** change world, voice, day/night, traffic or satellite without interrupting guidance. Settings has the same choices, and both always agree. Worlds and voices you do not have yet are downloaded from there with one tap.
 - **Live traffic** (optional): ETAs and routes with real traffic, jams on your route, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone. The free plan is enough for hours of driving every day.
 
 **Voices**
@@ -105,4 +105,4 @@ version.properties   major/minor version; the patch number comes from CI
 ```
 
 ## Credits
-Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0). Extra buildings: Google Open Buildings and Microsoft, through Overture Maps (ODbL). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom. Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.
+Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0) and Foursquare OS Places (Apache-2.0). Extra buildings: Google Open Buildings and Microsoft, through Overture Maps (ODbL). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom. Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.
