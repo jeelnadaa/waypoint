@@ -140,7 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.map { s -> Pair(s.saved.map { it.kind }.toSet(), s.tokens.lexicon) }.distinctUntilChanged()
             .onEach { withContext(Dispatchers.IO) { AppShortcuts.publish(getApplication(), _state.value.saved, it.second) } }.launchIn(viewModelScope)
-        if (!BuildConfig.DEBUG) { checkForUpdate(silent = true); updatePacks() }
+        if (!BuildConfig.DEBUG) { checkForUpdate(silent = true); updatePacks(); checkData() }
     }
 
     private suspend fun tokensFor(pack: ThemePack): WpTokens = tokenCache[pack.id] ?: withContext(Dispatchers.IO) {
@@ -171,6 +171,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.searchAreas.state.value.entries.firstOrNull { it.area.id == id && it.progress == null && (!it.installed || it.updateAvailable) }?.let(::installSearchArea)
     }
 
+    private var dataCheckedAt = 0L
+
+    /** Asks for the newest lists of maps, buildings, roads, places, worlds and voices; not more than once an hour unless [now]. */
+    fun checkData(now: Boolean = false) {
+        val time = android.os.SystemClock.elapsedRealtime()
+        if (!now && dataCheckedAt != 0L && time - dataCheckedAt < CHECK_DATA_MS) return
+        dataCheckedAt = time
+        refreshTiles()
+        refreshRoutingAreas()
+        refreshSearchAreas()
+        refreshPacks()
+    }
+
+    /** Brings everything that was downloaded up to date, in both editions: this is data, not the app. */
+    fun updateData() {
+        graph.tiles.state.value.updates.takeIf { it.isNotEmpty() }?.let(graph.tiles::download)
+        graph.routingAreas.state.value.entries.filter { it.updateAvailable && it.progress == null }.forEach(::installRoutingArea)
+        graph.searchAreas.state.value.entries.filter { it.updateAvailable && it.progress == null }.forEach(::installSearchArea)
+        graph.packs.state.value.entries.filter { it.updateAvailable && it.progress == null }.forEach(::installPack)
+    }
+
+    /** From a banner: on mobile data first to the screen that says what it costs. */
+    fun updateDataFromBanner() = if (onMeteredNetwork()) open(Screen.Offline) else updateData()
+
+    fun updateDataLater() { viewModelScope.launch { graph.settings.setUpdatesLater(_state.value.dataUpdates.maps.key) } }
+
     /** Free room for downloads, and whether the connection costs money. */
     fun freeBytes(): Long = getApplication<Application>().filesDir.usableSpace
     fun onMeteredNetwork(): Boolean = _state.value.online && !isUnmeteredNetwork()
@@ -200,14 +226,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun open(screen: Screen) {
         _state.update { it.copy(screen = screen) }
         refreshExplored()
-        // The pack list is fetched only where it is shown.
         val p = graph.packs.state.value
         if ((screen == Screen.Voices || screen is Screen.WorldPicker || screen == Screen.Settings) && (p.entries.isEmpty() || p.catalogError != null) && !p.loading) refreshPacks()
-        val r = graph.routingAreas.state.value
-        if (screen == Screen.Offline) graph.tiles.refresh()
-        if (screen == Screen.Offline && (r.entries.isEmpty() || r.catalogError != null) && !r.loading) refreshRoutingAreas()
         val sa = graph.searchAreas.state.value
-        if ((screen == Screen.Offline || screen is Screen.Search) && (sa.entries.isEmpty() || sa.catalogError != null) && !sa.loading) refreshSearchAreas()
+        if (screen is Screen.Search && (sa.entries.isEmpty() || sa.catalogError != null) && !sa.loading) refreshSearchAreas()
+        // What is on the phone says nothing about what is new: here the lists are always asked for again.
+        if (screen == Screen.Offline) checkData(now = true)
+        if (screen == Screen.Settings) checkData()
     }
 
     fun back(): Boolean {
@@ -1086,6 +1111,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val WAITING_FOR_GPS = "waiting-for-gps"
+        private const val CHECK_DATA_MS = 3_600_000L
         private const val CALIBRATION_MS = 15_000L
         private const val MAX_BACKUP_BYTES = 20_000_000
     }

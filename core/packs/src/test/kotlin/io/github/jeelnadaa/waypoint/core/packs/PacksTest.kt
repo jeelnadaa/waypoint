@@ -177,6 +177,19 @@ class PacksTest {
         assertThat(File(tmp.root, "voices/outlaw/clips/extra.ogg").isFile).isTrue()
     }
 
+    @Test fun aPackThatWasReplacedSinceTheListWasReadInstallsInItsNewVersion() = runTest(UnconfinedTestDispatcher()) {
+        val new = zip(voiceFiles("outlaw") + ("clips/extra.ogg" to ByteArray(300) { 2 }))
+        fun list(version: Int, bytes: ByteArray) = server.enqueue(MockResponse.Builder().body(
+            """{"schema":1,"packs":[{"kind":"voice","id":"outlaw","name":"Outlaw","version":$version,"size":${bytes.size},"sha256":"${sha(bytes)}","file":"outlaw.zip"}]}""").build())
+        list(1, zip(voiceFiles("outlaw")))
+        val manager = PackManager(PackCatalog(http, server.url("/packs.json").toString()), installer(), this) {}
+        manager.refresh().join()
+        serve(new); list(2, new); serve(new)
+        manager.install(manager.state.value.entries.single().info).join()
+        assertThat(manager.state.value.entries.single().error).isNull()
+        assertThat(manager.state.value.entries.single().installedVersion).isEqualTo(2)
+    }
+
     @Test fun managerReportsAnOfflineCatalog() = runTest(UnconfinedTestDispatcher()) {
         server.enqueue(MockResponse.Builder().code(503).build())
         val manager = PackManager(PackCatalog(http, server.url("/packs.json").toString()), installer(), this) {}

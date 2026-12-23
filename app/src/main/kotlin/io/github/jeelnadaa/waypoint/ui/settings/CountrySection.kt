@@ -21,6 +21,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpPrimaryButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSmallButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.map.OfflineTilesState
 import io.github.jeelnadaa.waypoint.core.map.TileFile
@@ -38,6 +39,8 @@ data class OfflineCountry(
     val left: Long,
     val downloading: Boolean,
     val failed: Boolean,
+    /** All of it is here, some in an older version. */
+    val onlyUpdates: Boolean = false,
 ) {
     val complete: Boolean get() = left == 0L
     val percent: Int get() = if (total <= 0) 0 else ((total - left) * 100 / total).toInt()
@@ -59,6 +62,7 @@ data class OfflineCountry(
                         (place?.let { left(it.area.downloadSize, it.installed && !it.updateAvailable, it.progress) } ?: 0),
                     downloading = tiles.isDownloading(files) || road?.progress != null || place?.progress != null,
                     failed = (tiles.error != null && !tiles.isComplete(files)) || road?.error != null || place?.error != null,
+                    onlyUpdates = files.size == files.count { it.file in tiles.files } + tiles.updatesOf(files).size && road?.installed != false && place?.installed != false,
                 )
             }
 
@@ -99,6 +103,7 @@ fun LazyListScope.countrySection(countries: List<OfflineCountry>, tiles: Offline
                         Text(stringResource(R.string.country_progress, c.percent, size(c.left)), style = WpType.label, color = Wp.tokens.accent)
                         Text(stringResource(R.string.country_background), style = WpType.small, color = Wp.tokens.onSurfaceDim)
                     }
+                    c.onlyUpdates -> Text(stringResource(R.string.country_newer), style = WpType.label, color = Wp.tokens.accent)
                     else -> {
                         WpPrimaryButton(stringResource(R.string.country_download, size(c.left)), { actions.downloadAll(c.id) }, Modifier.fillMaxWidth(), icon = WpIcons.Download)
                         // Unpacked, roads and places take about three times their download.
@@ -115,8 +120,7 @@ fun LazyListScope.countrySection(countries: List<OfflineCountry>, tiles: Offline
         }
         tiles.maps.firstOrNull { it.id == c.id }?.let { m ->
             item(key = "map-${c.id}") {
-                val installed = tiles.installedMaps.firstOrNull { it.id == m.id }
-                TilesRow(stringResource(R.string.country_map), WpIcons.Map, m.parts, tiles, actions, onRemove = { actions.removeMap(m.id) }, old = installed != null && installed.version < m.version)
+                TilesRow(stringResource(R.string.country_map), WpIcons.Map, m.parts, tiles, actions, onRemove = { actions.removeMap(m.id) })
             }
         }
         tiles.buildings.firstOrNull { it.id == c.id }?.let { b ->
@@ -132,9 +136,11 @@ fun LazyListScope.countrySection(countries: List<OfflineCountry>, tiles: Offline
 }
 
 @Composable
-private fun TilesRow(title: String, icon: ImageVector, files: List<TileFile>, tiles: OfflineTilesState, actions: CountryActions, onRemove: () -> Unit, old: Boolean = false) {
+private fun TilesRow(title: String, icon: ImageVector, files: List<TileFile>, tiles: OfflineTilesState, actions: CountryActions, onRemove: () -> Unit) {
     val context = LocalContext.current
-    val size = Formatter.formatShortFileSize(context, files.sumOf { it.size })
+    // Newer versions of what is here; of the buildings only the squares on the phone.
+    val updates = tiles.updatesOf(files)
+    val size = Formatter.formatShortFileSize(context, updates.ifEmpty { files }.sumOf { it.size })
     val complete = tiles.isComplete(files)
     val downloading = tiles.isDownloading(files)
     val some = files.any { it.file in tiles.files }
@@ -142,23 +148,27 @@ private fun TilesRow(title: String, icon: ImageVector, files: List<TileFile>, ti
     val status = when {
         downloading -> stringResource(R.string.downloading, percent)
         complete -> stringResource(R.string.routing_ready, size)
-        tiles.error != null && some -> stringResource(tilesErrorText(tiles.error!!))
-        old -> stringResource(R.string.routing_update, size)
+        tiles.error != null && (some || updates.isNotEmpty()) -> stringResource(tilesErrorText(tiles.error!!))
+        updates.isNotEmpty() -> stringResource(R.string.routing_update, size)
         some -> stringResource(R.string.country_part, percent, size)
         else -> stringResource(R.string.routing_download_size, size)
     }
     WpListRow(
         title = title,
         subtitle = status,
-        leading = { WpIconTile(icon, filled = complete, size = 44.dp) },
+        leading = { WpIconTile(icon, filled = complete || updates.isNotEmpty(), size = 44.dp) },
         trailing = {
             when {
                 downloading -> WpIconButton(WpIcons.Close, stringResource(R.string.country_stop, title), actions.stop, size = 44.dp)
+                updates.isNotEmpty() -> {
+                    WpSmallButton(stringResource(R.string.data_update), { actions.download(updates) }, description = stringResource(R.string.pack_update, title))
+                    WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, title), onRemove, size = 44.dp)
+                }
                 complete -> WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, title), onRemove, size = 44.dp)
                 else -> WpIconButton(WpIcons.Download, stringResource(R.string.pack_download, title), { actions.download(files) }, size = 44.dp)
             }
         },
-        onClick = { if (!complete && !downloading) actions.download(files) },
+        onClick = { if (!complete && !downloading) actions.download(updates.ifEmpty { files }) },
     )
 }
 

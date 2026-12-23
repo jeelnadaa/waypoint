@@ -3,6 +3,7 @@ package io.github.jeelnadaa.waypoint.core.search
 import io.github.jeelnadaa.waypoint.core.model.ResumingInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -165,6 +166,7 @@ class SearchAreaInstaller(private val http: OkHttpClient, private val root: File
     }
 }
 
+/** Keeps the list of regions and runs downloads. Without internet the list is what is on the phone. */
 class SearchAreaManager(
     private val catalog: SearchAreaCatalog,
     private val installer: SearchAreaInstaller,
@@ -172,6 +174,7 @@ class SearchAreaManager(
 ) {
     private val _state = MutableStateFlow(reload(SearchAreasState()))
     val state: StateFlow<SearchAreasState> = _state
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     private fun reload(s: SearchAreasState, remote: List<SearchArea>? = null): SearchAreasState {
         val installed = installer.installed()
@@ -186,30 +189,34 @@ class SearchAreaManager(
         )
     }
 
-    fun refresh() {
+    /** Asks for the list again. What is on the phone says nothing about what is new: that takes the list. */
+    fun refresh(): Job = scope.launch {
         _state.update { it.copy(loading = true, catalogError = null) }
-        scope.launch {
-            runCatching { catalog.fetch() }
-                .onSuccess { list -> _state.update { reload(it, list).copy(loading = false) } }
-                .onFailure { e ->
-                    val err = (e as? SearchAreaException)?.error ?: SearchAreaError.NETWORK
-                    _state.update { it.copy(loading = false, catalogError = err) }
-                }
-        }
+        runCatching { catalog.fetch() }
+            .onSuccess { list -> _state.update { reload(it, list).copy(loading = false) } }
+            .onFailure { e ->
+                val err = (e as? SearchAreaException)?.error ?: SearchAreaError.NETWORK
+                _state.update { it.copy(loading = false, catalogError = err) }
+            }
     }
 
-    fun install(area: SearchArea) {
+    fun install(area: SearchArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch {
         updateEntry(area.id) { it.copy(progress = 0f, error = null) }
-        scope.launch {
-            runCatching {
-                installer.install(area) { p -> updateEntry(area.id) { it.copy(progress = p.coerceIn(0f, 1f)) } }
-            }.onSuccess {
-                _state.update { reload(it) }
-                updateEntry(area.id) { it.copy(progress = null, error = null) }
-            }.onFailure { e ->
-                val err = (e as? SearchAreaException)?.error ?: SearchAreaError.NETWORK
-                updateEntry(area.id) { it.copy(progress = null, error = err) }
-            }
+        val e = runCatching { installNewest(area) }.exceptionOrNull()
+        _state.update { reload(it) }
+        updateEntry(area.id) { it.copy(progress = null, error = e?.let { x -> (x as? SearchAreaException)?.error ?: SearchAreaError.NETWORK }) }
+    }.also { jobs[area.id] = it }
+
+    /** A release keeps only its newest files, so an older list leads nowhere: then the list is asked for again. */
+    private suspend fun installNewest(area: SearchArea) {
+        val onProgress = { p: Float -> updateEntry(area.id) { it.copy(progress = p.coerceIn(0f, 1f)) } }
+        try {
+            installer.install(area, onProgress)
+        } catch (e: SearchAreaException) {
+            if (e.error != SearchAreaError.NETWORK && e.error != SearchAreaError.CHECKSUM) throw e
+            val list = runCatching { catalog.fetch() }.getOrNull() ?: throw e
+            _state.update { reload(it, list) }
+            installer.install(list.firstOrNull { it.id == area.id && it.sha256 != area.sha256 } ?: throw e, onProgress)
         }
     }
 

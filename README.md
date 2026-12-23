@@ -48,7 +48,7 @@ Not included, because no open data exists for it: reviews, photos of places, liv
 1. On your phone, open the repo's **Releases** page and download `app-release.apk` from the latest release.
 2. Open it and allow "Install unknown apps" when Android asks.
 3. After that the app updates itself: it shows a banner when a new release appears, and you confirm the install.
-4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own.
+4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own. When newer data is out, a banner says so, and the same screen has an **Update** button for each download and one for all.
 5. Backup: the saved places screen can save them to a file, and bring in "Saved Places.json" from Google Takeout.
 
 **Android Auto:** Google asks that navigation apps are installed by Google Play. Some car screens show the normal app anyway, so try that first. [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md) explains both ways step by step (the second with the `waypoint-play.aab` of each release), how to get Waypoint into the split layout, and how to try it on a PC without a car.

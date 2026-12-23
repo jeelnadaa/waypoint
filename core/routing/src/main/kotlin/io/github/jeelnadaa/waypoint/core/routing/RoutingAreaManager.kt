@@ -28,10 +28,11 @@ class RoutingAreaManager(
     private val installer: RoutingAreaInstaller,
     private val scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(AreasState(installed = installer.installed()))
+    // Without internet the list is what is on the phone.
+    private var available: List<RoutingArea> = installer.installed().map { it.area }
+    private val _state = MutableStateFlow(installer.installed().let { have -> AreasState(have.map { AreaEntry(it.area, it.area.version) }, have) })
     val state: StateFlow<AreasState> = _state.asStateFlow()
-    private var available: List<RoutingArea> = emptyList()
-    private val jobs = mutableMapOf<String, Job>()
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     fun refresh(): Job = scope.launch {
         _state.update { it.copy(loading = true) }
@@ -42,11 +43,25 @@ class RoutingAreaManager(
 
     fun install(area: RoutingArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch {
         set(area.id) { it.copy(progress = 0f, error = null) }
-        val result = runCatching { installer.install(area) { p -> set(area.id) { e -> e.copy(progress = p.coerceIn(0f, 1f)) } } }
+        val result = runCatching { installNewest(area) }
         val error = (result.exceptionOrNull() as? RoutingAreaException)?.error ?: result.exceptionOrNull()?.let { AreaError.NETWORK }
         publish(_state.value.catalogError)
         set(area.id) { it.copy(progress = null, error = error) }
     }.also { jobs[area.id] = it }
+
+    /** A release keeps only its newest files, so an older list leads nowhere: then the list is asked for again. */
+    private suspend fun installNewest(area: RoutingArea) {
+        val onProgress = { p: Float -> set(area.id) { e -> e.copy(progress = p.coerceIn(0f, 1f)) } }
+        try {
+            installer.install(area, onProgress)
+        } catch (e: RoutingAreaException) {
+            if (e.error != AreaError.NETWORK && e.error != AreaError.CHECKSUM) throw e
+            val list = runCatching { catalog.fetch() }.getOrNull() ?: throw e
+            available = list
+            publish(null)
+            installer.install(list.firstOrNull { it.id == area.id && it.tarSha256 != area.tarSha256 } ?: throw e, onProgress)
+        }
+    }
 
     fun remove(id: String) {
         installer.remove(id)

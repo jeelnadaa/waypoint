@@ -52,6 +52,21 @@ data class OfflineTilesState(
         return (here.toFloat() / total).coerceIn(0f, 1f)
     }
 
+    /** The files that bring what is on the phone up to date: newer base maps, and newer versions of the squares that are here. */
+    val updates: List<TileFile> by lazy {
+        maps.filter { m -> installedMaps.any { it.id == m.id && it.version < m.version } }.flatMap { missing(it.parts) } +
+            buildings.flatMap { it.cells }.filter { c ->
+                val here = squaresOnPhone[squareKey(c.x, c.y)]?.name?.let(TileStore::square)?.first
+                here != null && here < (TileStore.square(c.file)?.first ?: 0)
+            }
+    }
+
+    /** Those of [wanted] that are here in an older version. */
+    fun updatesOf(wanted: List<TileFile>): List<TileFile> = if (updates.isEmpty()) updates else updates.mapTo(HashSet()) { it.file }.let { u -> wanted.filter { it.file in u } }
+
+    /** Those of [cells] that are here, in whichever version. */
+    fun onPhone(cells: List<BuildingSquare>): List<BuildingSquare> = cells.filter { squareKey(it.x, it.y) in squaresOnPhone }
+
     /** Building squares that touch a box on the map. */
     fun squaresIn(south: Double, west: Double, north: Double, east: Double): List<BuildingSquare> =
         (TileMath.tileX(west, SQUARE_ZOOM)..TileMath.tileX(east, SQUARE_ZOOM)).flatMap { x ->
@@ -89,7 +104,7 @@ class OfflineTiles(
 
     /** Asks for the lists again when they are older than a day, or [now]. */
     fun refresh(now: Boolean = false) {
-        if (_state.value.loading) return
+        if (_state.value.loading && !now) return
         _state.update { it.copy(loading = true) }
         scope.launch {
             val fresh = !now && withContext(Dispatchers.IO) { store.savedMaps().isNotEmpty() && store.savedBuildings().isNotEmpty() && clock() - store.savedAt() < DAY_MS }
@@ -118,9 +133,17 @@ class OfflineTiles(
             try {
                 // Every part may be here already, when the app was closed at the last moment.
                 finishMaps()
+                var renewed = false
                 while (true) {
                     val next = _state.value.queue.firstOrNull() ?: break
-                    fetchWithRetry(next)
+                    try {
+                        fetchWithRetry(next)
+                    } catch (e: TilesException) {
+                        // A release keeps only its newest files, so an older list leads nowhere: ask for the list again.
+                        if (!e.gone || renewed || !renewQueue()) throw e
+                        renewed = true
+                        continue
+                    }
                     val here = withContext(Dispatchers.IO) { store.files() }
                     _state.update { it.copy(files = here, queue = it.queue.filter { f -> f.file != next.file }, current = 0) }
                     if (next is MapPart) finishMaps()
@@ -129,6 +152,22 @@ class OfflineTiles(
                 _state.update { it.copy(error = e.error, queue = emptyList(), current = 0) }
             }
         }
+    }
+
+    /** New lists, and in the queue the files that took the place of the old ones. */
+    private suspend fun renewQueue(): Boolean {
+        val maps = runCatching { store.fetchMaps() }
+        val buildings = runCatching { store.fetchBuildings() }
+        if (maps.isFailure && buildings.isFailure) return false
+        _state.update { old ->
+            val s = old.copy(maps = maps.getOrDefault(old.maps), buildings = buildings.getOrDefault(old.buildings), current = 0)
+            val wanted = s.queue.flatMap { f ->
+                TileStore.mapOf(f.file)?.let { id -> s.maps.firstOrNull { it.id == id }?.parts.orEmpty() }
+                    ?: listOfNotNull(TileStore.square(f.file)?.let { (_, key) -> s.squaresOnline[key] })
+            }
+            s.copy(queue = s.missing(wanted.distinctBy { it.file }))
+        }
+        return true
     }
 
     private suspend fun finishMaps() {
@@ -161,7 +200,7 @@ class OfflineTiles(
                 }
             } catch (e: TilesException) {
                 if (e.error == TilesError.CHECKSUM) best = f.size // starting over is no progress
-                if (++failures >= TRIES || e.error == TilesError.NO_SPACE) throw e
+                if (++failures >= TRIES || e.error == TilesError.NO_SPACE || e.gone) throw e
                 delay(minOf(MAX_WAIT_MS, RETRY_MS shl failures))
             }
         }

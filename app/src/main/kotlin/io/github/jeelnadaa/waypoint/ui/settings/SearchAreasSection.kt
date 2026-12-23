@@ -16,6 +16,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSmallButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry
 import io.github.jeelnadaa.waypoint.core.search.SearchAreaError
@@ -44,7 +45,7 @@ fun LazyListScope.searchAreasSection(
     }
     items(state.entries, key = { "search-" + it.area.id }) { e ->
         val context = LocalContext.current
-        val size = Formatter.formatShortFileSize(context, if (e.installed) e.area.size else e.area.downloadSize)
+        val size = Formatter.formatShortFileSize(context, if (e.installed && !e.updateAvailable) e.area.size else e.area.downloadSize)
         val subtitle = when {
             e.progress != null -> stringResource(R.string.downloading, (e.progress!! * 100).toInt())
             e.error != null -> stringResource(searchErrorText(e.error!!))
@@ -59,9 +60,11 @@ fun LazyListScope.searchAreasSection(
             trailing = {
                 when {
                     e.progress != null -> Unit
-                    !e.installed || e.updateAvailable ->
-                        WpIconButton(WpIcons.Download, stringResource(R.string.pack_download, e.area.name), { onInstall(e) }, size = 44.dp)
-                    else -> WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, e.area.name), { onRemove(e.area.id) }, size = 44.dp)
+                    !e.installed -> WpIconButton(WpIcons.Download, stringResource(R.string.pack_download, e.area.name), { onInstall(e) }, size = 44.dp)
+                    else -> {
+                        if (e.updateAvailable) WpSmallButton(stringResource(R.string.data_update), { onInstall(e) }, description = stringResource(R.string.data_update_one, stringResource(R.string.offline_search), e.area.name))
+                        WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, e.area.name), { onRemove(e.area.id) }, size = 44.dp)
+                    }
                 }
             },
             onClick = { if (e.progress == null && (!e.installed || e.updateAvailable)) onInstall(e) },

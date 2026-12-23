@@ -216,6 +216,57 @@ class TileServerTest {
         assertThat(other.list()!!.toList()).isEmpty()
     }
 
+    /** The release as the builders leave it: new files and lists, no older files. */
+    private fun newer() {
+        listOf("basemap" to "20261222", "buildings" to "20261216").forEach { (kind, v) ->
+            files.keys.filter { it.startsWith("$kind-") }.forEach { files[it.replace(v, "20270101")] = files.remove(it)!! }
+            files["$kind.json"] = files["$kind.json"]!!.decodeToString().replace(v, "20270101").toByteArray()
+        }
+    }
+
+    @Test fun whatIsHereIsBroughtUpToDateAndNothingElse() = runBlocking {
+        lists()
+        val dir = File(tmp.root, "tiles")
+        OfflineTiles(store(dir), scope).run {
+            refresh()
+            val s = until { it.maps.isNotEmpty() && it.buildings.isNotEmpty() }
+            download(s.maps[0].parts + s.buildings[0].cells.take(1))
+            assertThat(until { it.queue.isEmpty() && it.installedMaps.isNotEmpty() && it.files.size == 4 }.updates).isEmpty()
+        }
+        newer()
+        val tiles = OfflineTiles(store(dir), scope)
+        tiles.until { it.installedMaps.isNotEmpty() }
+        tiles.refresh() // asked for less than a day ago
+        assertThat(tiles.until { !it.loading }.updates).isEmpty()
+        tiles.refresh(now = true)
+        val s = tiles.until { it.updates.isNotEmpty() }
+        assertThat(s.updates).hasSize(4) // three parts of the map and the one square that is here
+        assertThat(s.updatesOf(s.buildings[0].cells)).containsExactly(s.buildings[0].cells[0])
+        tiles.download(s.updates)
+        val done = tiles.until { it.updates.isEmpty() && it.installedMaps.single().version == 20270101 }
+        assertThat(done.installedMaps.single().version).isEqualTo(20270101)
+        assertThat(done.files.keys.all { "20270101" in it }).isTrue()
+        assertThat(done.files).hasSize(4)
+    }
+
+    @Test fun aDownloadFromAnOldListGoesOnWithTheNewFiles() = runBlocking {
+        lists()
+        val dir = File(tmp.root, "tiles")
+        val tiles = OfflineTiles(store(dir), scope)
+        tiles.refresh()
+        val s = tiles.until { it.maps.isNotEmpty() && it.buildings.isNotEmpty() }
+        newer()
+        tiles.download(s.buildings[0].cells + s.maps[0].parts)
+        val done = tiles.until { it.error != null || (it.installedMaps.isNotEmpty() && it.files.size == 5) }
+        assertThat(done.error).isNull()
+        assertThat(done.installedMaps.single().version).isEqualTo(20270101)
+        // Gone for good is an error, at once.
+        files.keys.removeAll { it.startsWith("buildings-") }
+        tiles.removeBuildings()
+        tiles.download(done.buildings[0].cells)
+        assertThat(tiles.until { it.error != null }.error).isEqualTo(TilesError.NETWORK)
+    }
+
     @Test fun aNewVersionReplacesTheOldOneOnlyWhenItIsComplete() {
         val dir = File(tmp.root, "tiles").apply { mkdirs() }
         val store = store(dir)

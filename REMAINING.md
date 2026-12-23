@@ -5,7 +5,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 ## Needs the owner
 
 1. **TomTom key** (free, no card): create one at <https://developer.tomtom.com>, paste it in Settings → Traffic and satellite key. Until then there is no live traffic and no satellite view.
-2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. If India's places were downloaded before 2026-12-23, update them there: that brings the small housing societies.
+2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. When something newer is out, the same screen starts with "Update everything".
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?

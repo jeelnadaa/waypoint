@@ -221,12 +221,30 @@
     <string name="country_buildings_near">Buildings around you</string>
     <string name="country_part">%1$d%% of %2$s here</string>
     <string name="country_stop">Stop %1$s</string>
+    <string name="country_newer">Everything is on your phone. Parts of it have a newer version.</string>
+    <!-- Newer versions of what was downloaded -->
+    <string name="data_updates">Updates</string>
+    <string name="data_updates_title">Updates for your downloads</string>
+    <string name="data_updates_sub">%1$s · %2$s</string>
+    <string name="data_updates_for">New versions of: %1$s</string>
+    <string name="data_update">Update</string>
+    <string name="data_update_all">Update everything · %1$s</string>
+    <!-- Read out: "Update Places, India" -->
+    <string name="data_update_one">Update %1$s, %2$s</string>
+    <string name="data_update_later">Later</string>
+    <string name="data_updating">Updating · %1$d%%</string>
+    <string name="data_checking">Checking…</string>
+    <string name="data_up_to_date">Everything you downloaded is up to date</string>
+    <string name="data_check_failed">Couldn\'t check. Look at your connection.</string>
+    <string name="data_roads">Roads</string>
+    <string name="area_again">Download %1$s again</string>
+    <string name="area_from">Ready offline · %1$s · %2$s</string>
     <string name="other_areas">Elsewhere in the world</string>
     <string name="offline_routing">Offline routing</string>
     <string name="offline_routing_sub">Download a region\'s roads to plan routes without internet. Routes outside downloaded regions use the online server.</string>
     <string name="routing_download_size">Download · %1$s</string>
     <string name="routing_ready">Ready offline · %1$s</string>
-    <string name="routing_update">Newer map data · %1$s</string>
+    <string name="routing_update">New version · %1$s</string>
     <string name="routing_no_space">Not enough free space on the phone.</string>
 
     <!-- Offline search -->

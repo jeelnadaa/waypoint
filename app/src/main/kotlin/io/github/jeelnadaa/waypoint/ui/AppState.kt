@@ -170,6 +170,11 @@ data class AppUiState(
     /** Explored cell centres in the visible area, when fog is shown. */
     val explored: List<io.github.jeelnadaa.waypoint.core.model.GeoPoint>? = null,
 ) {
+    /** Newer versions of what is on the phone. */
+    val dataUpdates: DataUpdates by lazy { DataUpdates.of(tiles, routingAreas, searchAreas, packs) }
+    val checkingData: Boolean get() = tiles.loading || routingAreas.loading || searchAreas.loading || packs.loading
+    val dataCheckFailed: Boolean get() = routingAreas.catalogError != null || searchAreas.catalogError != null || packs.catalogError != null
+
     /** The voice picked: a pack id, [Settings.PHONE_VOICE], or null for the world's own. */
     val chosenVoice: String? get() = settings?.voiceWith(null)
 

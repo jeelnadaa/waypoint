@@ -54,6 +54,7 @@ import io.github.jeelnadaa.waypoint.core.model.SavedPlace
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.ui.AppUiState
+import io.github.jeelnadaa.waypoint.ui.DataUpdatesBanner
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.Screen
 import io.github.jeelnadaa.waypoint.ui.SearchTarget
@@ -100,6 +101,8 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
             if (update is UpdateUi.Ready) {
                 WpBanner(WpIcons.Download, stringResource(R.string.update_ready, update.update.info.versionName), stringResource(R.string.update_sub), stringResource(R.string.install), { vm.installUpdate() })
             }
+            val data = state.dataUpdates.maps
+            if (state.online && data.key != state.settings?.updatesLater) DataUpdatesBanner(data, vm::updateDataFromBanner, onDismiss = vm::updateDataLater)
         }
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {

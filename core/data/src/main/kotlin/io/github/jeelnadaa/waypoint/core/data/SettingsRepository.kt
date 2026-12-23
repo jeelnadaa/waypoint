@@ -43,6 +43,8 @@ data class Settings(
     val satellite: Boolean = false,
     /** A trip goes on in a small window over other apps. */
     val floatingTrip: Boolean = true,
+    /** Updates of downloaded data the driver said "later" to; newer ones are shown again. */
+    val updatesLater: String = "",
 ) {
     /** The voice asked for: a pack id or [PHONE_VOICE]; [worldsOwn] is the one of the world in use. */
     fun voiceWith(worldsOwn: String?): String? = if (voiceFollowsTheme) worldsOwn else voiceId
@@ -73,6 +75,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             routeOptions = RouteOptions(p[AVOID_TOLLS] ?: false, p[AVOID_HIGHWAYS] ?: false, p[AVOID_FERRIES] ?: false),
             satellite = p[SATELLITE] ?: false,
             floatingTrip = p[FLOATING_TRIP] ?: true,
+            updatesLater = p[UPDATES_LATER].orEmpty(),
         )
     }
 
@@ -95,6 +98,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         it[AVOID_FERRIES] = o.avoidFerries
     }
     suspend fun setFloatingTrip(on: Boolean) = store.edit { it[FLOATING_TRIP] = on }
+    suspend fun setUpdatesLater(key: String) = store.edit { it[UPDATES_LATER] = key }
     suspend fun setSatellite(on: Boolean) = store.edit { it[SATELLITE] = on }
     suspend fun saveCamera(c: CameraSnapshot) = store.edit {
         it[LAST_LAT] = c.center.lat
@@ -117,6 +121,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val AVOID_HIGHWAYS = booleanPreferencesKey("avoid_highways")
         val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
         val FLOATING_TRIP = booleanPreferencesKey("floating_trip")
+        val UPDATES_LATER = stringPreferencesKey("updates_later")
         val SATELLITE = booleanPreferencesKey("satellite")
         val LAST_LAT = doublePreferencesKey("last_lat")
         val LAST_LON = doublePreferencesKey("last_lon")

@@ -33,7 +33,7 @@ class PackManager(
 ) {
     private val _state = MutableStateFlow(PacksState())
     val state: StateFlow<PacksState> = _state.asStateFlow()
-    private val jobs = mutableMapOf<String, Job>()
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     private var available: List<PackInfo> = emptyList()
 
     fun refresh(): Job = scope.launch {
@@ -45,14 +45,26 @@ class PackManager(
 
     fun install(info: PackInfo): Job = jobs[info.key]?.takeIf { it.isActive } ?: scope.launch {
         setEntry(info.key) { it.copy(progress = 0f, error = null) }
-        val result = runCatching {
-            installer.install(info) { p -> setEntry(info.key) { it.copy(progress = p.coerceIn(0f, 1f)) } }
-        }
+        val result = runCatching { installNewest(info) }
         val error = (result.exceptionOrNull() as? PackException)?.error ?: result.exceptionOrNull()?.let { PackError.NETWORK }
         publish(catalogError = _state.value.catalogError)
         setEntry(info.key) { it.copy(progress = null, error = error) }
         if (error == null) onChanged(info.kind)
     }.also { jobs[info.key] = it }
+
+    /** New versions replace the old file, so with an older list the download is refused: then the list is asked for again. */
+    private suspend fun installNewest(info: PackInfo) {
+        val onProgress = { p: Float -> setEntry(info.key) { it.copy(progress = p.coerceIn(0f, 1f)) } }
+        try {
+            installer.install(info, onProgress)
+        } catch (e: PackException) {
+            if (e.error != PackError.NETWORK && e.error != PackError.CHECKSUM) throw e
+            val list = runCatching { catalog.fetch() }.getOrNull() ?: throw e
+            available = list
+            publish(catalogError = null)
+            installer.install(list.firstOrNull { it.key == info.key && it.sha256 != info.sha256 } ?: throw e, onProgress)
+        }
+    }
 
     fun remove(kind: PackKind, id: String) {
         installer.remove(kind, id)

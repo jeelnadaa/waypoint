@@ -27,6 +27,8 @@ data class OfflineArea(
     val required: Long,
     val bytes: Long,
     val complete: Boolean,
+    /** When it was downloaded. */
+    val createdAt: Long = 0,
 )
 
 @Serializable
@@ -91,6 +93,26 @@ class OfflineMaps(
         awaitClose { region.setObserver(null) }
     }
 
+    /**
+     * Downloads an area anew; one that never finished just goes on. The engine does not ask again for tiles it has
+     * (offline_download.cpp, ensureResource), so the old ones go first.
+     */
+    suspend fun again(id: Long): Long {
+        val region = regions().firstOrNull { it.id == id } ?: return id
+        val old = region.toArea(status(region))
+        if (!old.complete) return id
+        val def = region.definition as OfflineTilePyramidRegionDefinition
+        val b = def.bounds ?: return id
+        delete(id)
+        suspendCancellableCoroutine { cont ->
+            manager.clearAmbientCache(object : OfflineManager.FileSourceCallback {
+                override fun onSuccess() = cont.resume(Unit)
+                override fun onError(message: String) = cont.resume(Unit)
+            })
+        }
+        return download(old.name, b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast, def.pixelRatio)
+    }
+
     suspend fun pause(id: Long) = regions().firstOrNull { it.id == id }?.setDownloadState(OfflineRegion.STATE_INACTIVE)
 
     suspend fun delete(id: Long) {
@@ -126,6 +148,7 @@ class OfflineMaps(
             required = s?.requiredResourceCount ?: 0,
             bytes = s?.completedResourceSize ?: 0,
             complete = s?.isComplete ?: false,
+            createdAt = meta?.createdAt ?: 0,
         )
     }
 

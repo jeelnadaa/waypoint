@@ -13,6 +13,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
+import io.github.jeelnadaa.waypoint.core.designsystem.WpSmallButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.packs.PackEntry
 import io.github.jeelnadaa.waypoint.core.packs.PackError
@@ -48,12 +49,10 @@ fun DownloadablePacks(title: String, entries: List<PackEntry>, catalog: PacksSta
             subtitle = status,
             leading = { WpIconTile(if (e.info.kind == PackKind.VOICE) WpIcons.Volume else WpIcons.Globe, size = 44.dp) },
             trailing = {
-                if (e.progress == null) {
-                    WpIconButton(
-                        WpIcons.Download,
-                        stringResource(if (e.updateAvailable) R.string.pack_update else R.string.pack_download, e.info.name),
-                        { onInstall(e) }, size = 44.dp,
-                    )
+                when {
+                    e.progress != null -> Unit
+                    e.updateAvailable -> WpSmallButton(stringResource(R.string.data_update), { onInstall(e) }, description = stringResource(R.string.pack_update, e.info.name))
+                    else -> WpIconButton(WpIcons.Download, stringResource(R.string.pack_download, e.info.name), { onInstall(e) }, size = 44.dp)
                 }
             },
             onClick = { if (e.progress == null) onInstall(e) },

@@ -13,6 +13,12 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **Downloads say when they have an update, and every one has an Update button** (owner report: the new places were not offered, and after deleting the old ones they would not install; SPEC.md §4.2):
+  - **Why nothing was offered:** the list of places began with what is on the phone, and Offline maps asked the internet only when that list was empty. So a phone with places never heard of newer ones.
+  - **Why installing failed after deleting:** the app still had the old list, and the old file is no longer on the release. It said "Couldn't download" until its storage was cleared (a restart would have done too). The new test fails with exactly that on the old code. Roads, map, buildings, worlds and voices had the same weakness with an old list; all of them now ask for the list again and go on.
+  - **New:** one button for all updates, one per download (map, buildings, roads, places, worlds, voices), "Check for updates", a banner on the map and in Settings, and areas drawn by hand can be downloaded again. The same in the Google Play edition.
+  - **Also fixed:** tapping a places download twice started it twice; offline, downloaded roads were missing from the list and could not be removed.
+  - **Tested:** old and new releases on a test server, for each kind of download and through the app itself; screens reviewed. **Not tested:** a real phone, and a real update of several GB.
 - 2026-12-23 — **Android Auto needs an install from Google Play** (owner question): README, the web page and an answer to the owner said "Unknown sources" is enough. Google's documentation says it is not, for apps like this one. Yet the owner's car screen lists Waypoint. The guide now says to try the normal app first, then Google Play.
   - **New:** a Google Play edition with every release (`waypoint-play.aab`), without the app's own updater, and a guide ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
   - **Checked against Google's rules for navigation apps:** car service and permissions, navigation requests from other apps, trip data for the car, audio, native libraries for 16 KB pages: fine. Missing and added: the trip notification for the car. Missing, needed only for a public release: a simulated drive for Google's reviewer.
@@ -129,6 +135,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-23 — Downloads offer their updates with a button, in both editions (owner). Large ones never start by themselves: they are hundreds of MB to several GB.
 - 2026-12-23 — Societies are recognised by name, also from entries the source is unsure of (confidence from 0.1). Names that only one address mentions stay out: half are more than 1.5 km off.
 - 2026-12-23 — Foursquare OS Places is used in its release of 2025-02-06, the last one readable without an account, and only for blocks of flats and addresses.
 - 2026-12-22 — Driving times in India are our own (`RoadTimes`), not Valhalla's: neither data source is close to reality there. Correcting them in the app keeps the downloaded road data (1.8 GB) as it is.

@@ -106,6 +106,34 @@ class RoutingTest {
         assertThat(m.state.value.installed).isEmpty()
     }
 
+    @Test fun oldRoadsAreOfferedTheNewOnesAndAnOldListIsRenewedWhenItsFilesAreGone() = runTest(UnconfinedTestDispatcher()) {
+        fun list(version: Int, tar: ByteArray) = gzip(tar).let { gz ->
+            """{"schema":1,"areas":[{"id":"monaco","name":"Monaco","bbox":[7.4,43.72,7.44,43.76],"version":$version,"valhalla":"3.9.2",
+            "tarSize":${tar.size},"tarSha256":"${sha(tar)}","parts":[{"file":"m$version.tar.gz.00","size":${gz.size},"sha256":"${sha(gz)}"}]}]}"""
+        }
+        fun manager() = RoutingAreaManager(RoutingCatalog(http, server.url("/routing.json").toString()), RoutingAreaInstaller(http, tmp.root), this)
+        fun text(s: String) = server.enqueue(MockResponse.Builder().body(s).build())
+        fun bytes(b: ByteArray) = server.enqueue(MockResponse.Builder().body(Buffer().write(gzip(b))).build())
+        val old = ByteArray(10_000) { 3 }
+        val new = ByteArray(12_000) { 4 }
+        text(list(1, old)); bytes(old)
+        manager().run { refresh().join(); install(state.value.entries.single().area).join() }
+
+        val m = manager() // after a restart, without internet: what is here is on the list, and can be removed
+        assertThat(m.state.value.entries.single().installedVersion).isEqualTo(1)
+        text(list(2, new))
+        m.refresh().join()
+        assertThat(m.state.value.entries.single().updateAvailable).isTrue()
+
+        val late = manager()
+        late.remove("monaco")
+        assertThat(late.state.value.entries.single().installed).isFalse()
+        server.enqueue(MockResponse(404)); text(list(2, new)); bytes(new)
+        late.install(late.state.value.entries.single().area).join()
+        assertThat(late.state.value.entries.single().error).isNull()
+        assertThat(late.state.value.entries.single().installedVersion).isEqualTo(2)
+    }
+
     // --- Router choice --------------------------------------------------------------------------
 
     private val monaco = InstalledArea(RoutingArea("monaco", "Monaco", listOf(7.40, 43.72, 7.44, 43.76), 1, "3.9.2", 1, "x", emptyList()), "/tiles.tar")

@@ -27,6 +27,7 @@ import io.github.jeelnadaa.waypoint.ui.settings.SettingsScreen
 import io.github.jeelnadaa.waypoint.ui.settings.countrySection
 import io.github.jeelnadaa.waypoint.ui.settings.routingAreasSection
 import io.github.jeelnadaa.waypoint.ui.settings.searchAreasSection
+import io.github.jeelnadaa.waypoint.ui.settings.updatesSection
 import io.github.jeelnadaa.waypoint.ui.world.WorldPickerScreen
 import org.junit.Rule
 import org.junit.Test
@@ -278,6 +279,82 @@ class ScreensTest {
             assertThat(downloading).isTrue()
             assertThat(left).isEqualTo(750_000_000)
         }
+    }
+
+    /** Everything on the phone, all of it in an older version than the lists have. */
+    private fun oldDownloads(): AppUiState {
+        val road = io.github.jeelnadaa.waypoint.core.routing.RoutingArea("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 20261225, "3.9.2", 2_400_000_000, "00",
+            listOf(io.github.jeelnadaa.waypoint.core.routing.TilePart("a", 1_100_000_000, "00")))
+        val places = io.github.jeelnadaa.waypoint.core.search.SearchArea("india", "India", listOf(68.0, 6.5, 97.5, 35.7), 20261223, 1, 5_130_841, 1_329_000_000, "00",
+            listOf(io.github.jeelnadaa.waypoint.core.search.SearchPart("p", 533_000_000, "00")))
+        val old = india.maps[0].copy(version = 20261201, parts = listOf(io.github.jeelnadaa.waypoint.core.map.MapPart("basemap-india-20261201.pmtiles.00", 1_500_000_000, "")))
+        val oldSquare = "buildings-india-20261116-182-107.pmtiles"
+        return AppUiState(
+            tiles = india.copy(installedMaps = listOf(old), files = (old.parts.map { it.file } + oldSquare).associateWith { java.io.File(it) }),
+            routingAreas = io.github.jeelnadaa.waypoint.core.routing.AreasState(listOf(io.github.jeelnadaa.waypoint.core.routing.AreaEntry(road, 20261221))),
+            searchAreas = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(listOf(io.github.jeelnadaa.waypoint.core.search.SearchAreaEntry(places, 20261222))),
+            packs = io.github.jeelnadaa.waypoint.core.packs.PacksState(listOf(io.github.jeelnadaa.waypoint.core.packs.PackEntry(
+                io.github.jeelnadaa.waypoint.core.packs.PackInfo(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, "outlaw", "Outlaw", version = 3, size = 4_000_000, sha256 = "00", file = "outlaw.zip"), installedVersion = 2))),
+        )
+    }
+
+    @Test fun everyDownloadHasAnUpdateButtonAndOneButtonUpdatesAll() {
+        val vm = viewModel("street")
+        var s by androidx.compose.runtime.mutableStateOf(oldDownloads())
+        val pressed = mutableListOf<String>()
+        val actions = io.github.jeelnadaa.waypoint.ui.settings.CountryActions({ pressed += "country" }, { l -> pressed += l.map { it.file } })
+        assertThat(s.dataUpdates.items.map { it.kind.name }).containsExactly("MAP", "BUILDINGS", "ROADS", "PLACES", "PACK").inOrder()
+        assertThat(s.dataUpdates.maps.items).hasSize(4)
+        show(vm) {
+            androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.background(io.github.jeelnadaa.waypoint.core.designsystem.Wp.tokens.surface)) {
+                updatesSection(s.dataUpdates, checking = false, checkFailed = false, metered = false, { pressed += "all" }, { pressed += "check" })
+                countrySection(io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(s.tiles, s.routingAreas, s.searchAreas), s.tiles, null, 50_000_000_000, false, actions)
+                routingAreasSection(s.routingAreas, { pressed += "roads" }, {}, {})
+                searchAreasSection(s.searchAreas, { pressed += "places" }, {}, {})
+            }
+        }
+        compose.onNodeWithText("New versions of: Map, Buildings, Roads, Places, Outlaw").assertIsDisplayed()
+        compose.onNodeWithText("UPDATE EVERYTHING · 3.3 GB").performClick()
+        compose.onNodeWithContentDescription("Update Map").performClick()
+        compose.onNodeWithContentDescription("Update Buildings").performClick() // the square that is here, not the other one
+        compose.onNodeWithContentDescription("Update Roads, India").performClick()
+        compose.onNodeWithContentDescription("Update Places, India").performClick()
+        assertThat(pressed).containsExactly("all", india.maps[0].parts[0].file, sq.file, "roads", "places").inOrder()
+        compose.onNodeWithText("New version · 533 MB").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/offline_updates_street.png")
+
+        // Under way: how far, and no button.
+        s = s.copy(
+            tiles = s.tiles.copy(queue = s.tiles.updates, current = 800_000_000), packs = io.github.jeelnadaa.waypoint.core.packs.PacksState(),
+            routingAreas = io.github.jeelnadaa.waypoint.core.routing.AreasState(), searchAreas = io.github.jeelnadaa.waypoint.core.search.SearchAreasState(),
+        )
+        compose.onNodeWithText("Updating · 47%").assertIsDisplayed()
+
+        // Nothing newer: the lists can be asked for again.
+        s = AppUiState()
+        compose.onNodeWithText("Everything you downloaded is up to date").assertIsDisplayed()
+        compose.onNodeWithText("Check for updates").performClick()
+        assertThat(pressed.last()).isEqualTo("check")
+    }
+
+    @Test fun aCountryWithEverythingButOlderSaysSoAndAPartlyDownloadedOneStillOffersTheRest() {
+        val s = oldDownloads()
+        fun country(tiles: io.github.jeelnadaa.waypoint.core.map.OfflineTilesState) = io.github.jeelnadaa.waypoint.ui.settings.OfflineCountry.list(tiles, s.routingAreas, s.searchAreas).single()
+        assertThat(country(s.tiles).onlyUpdates).isFalse() // one square was never downloaded
+        assertThat(country(s.tiles.copy(files = s.tiles.files + (sq2.file to java.io.File(sq2.file)))).onlyUpdates).isTrue()
+    }
+
+    @Test fun theMapTellsAboutUpdatesUntilLater() {
+        val vm = viewModel("street")
+        var s by androidx.compose.runtime.mutableStateOf(oldDownloads())
+        var updated = 0
+        var later = 0
+        show(vm) { DataUpdatesBanner(s.dataUpdates.maps, { updated++ }, onDismiss = { later++ }) }
+        compose.onNodeWithText("Map, Buildings, Roads, Places · 3.3\u00a0GB").assertIsDisplayed()
+        compose.onNodeWithText("Update").performClick()
+        compose.onNodeWithContentDescription("Later").performClick()
+        assertThat(updated to later).isEqualTo(1 to 1)
+        compose.onRoot().captureRoboImage("src/test/screenshots/updates_banner_street.png")
     }
 
     @Test fun offlineRoutingRegionsShowSizeStateAndActions() {

@@ -56,6 +56,13 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
     var error by remember { mutableStateOf<String?>(null) }
     suspend fun refresh() { areas = runCatching { vm.offline.list() }.getOrDefault(emptyList()) }
     LaunchedEffect(Unit) { refresh() }
+    fun fetch(start: suspend () -> Long) = scope.launch {
+        runCatching {
+            val id = start()
+            refresh()
+            vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
+        }.onFailure { if (it !is kotlinx.coroutines.CancellationException) error = it.message }
+    }
 
     val newAreaName = stringResource(R.string.area_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()))
     val area = state.visibleArea
@@ -69,6 +76,7 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
         val actions = remember { CountryActions(vm::downloadCountry, vm::downloadTiles, vm::stopTiles, vm::removeOfflineMap, vm::removeBuildings, vm::refreshTiles) }
         val here = vm.player.collectAsStateWithLifecycle().value?.fix?.point
         LazyColumn(Modifier.weight(1f)) {
+            updatesSection(state.dataUpdates, state.checkingData, state.dataCheckFailed, metered, vm::updateData) { vm.checkData(now = true) }
             countrySection(OfflineCountry.list(state.tiles, state.routingAreas, state.searchAreas), state.tiles, here, free, metered, actions)
             routingAreasSection(state.routingAreas, vm::installRoutingArea, vm::removeRoutingArea, vm::refreshRoutingAreas)
             searchAreasSection(state.searchAreas, vm::installSearchArea, vm::removeSearchArea, vm::refreshSearchAreas)
@@ -81,13 +89,7 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             val a = area?.takeIf { !tooLarge && state.online } ?: return@WpSecondaryButton
-                            scope.launch {
-                                runCatching {
-                                    val id = vm.offline.download(newAreaName, a.south, a.west, a.north, a.east, density)
-                                    refresh()
-                                    vm.offline.progress(id).collect { live[id] = it; if (it.complete) refresh() }
-                                }.onFailure { error = it.message }
-                            }
+                            fetch { vm.offline.download(newAreaName, a.south, a.west, a.north, a.east, density) }
                         },
                     )
                     if (tiles != null) {
@@ -106,9 +108,17 @@ fun OfflineMapsScreen(state: AppUiState, vm: MainViewModel) {
                 val pct = if (a.required > 0) (a.completed * 100 / a.required).toInt() else 0
                 WpListRow(
                     title = a.name,
-                    subtitle = if (a.complete) stringResource(R.string.downloaded, Formatter.formatShortFileSize(context, a.bytes)) else stringResource(R.string.downloading, pct),
+                    subtitle = when {
+                        !a.complete -> stringResource(R.string.downloading, pct)
+                        a.createdAt > 0 -> stringResource(R.string.area_from, Formatter.formatShortFileSize(context, a.bytes), DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(a.createdAt)))
+                        else -> stringResource(R.string.downloaded, Formatter.formatShortFileSize(context, a.bytes))
+                    },
                     leading = { WpIconTile(WpIcons.Map, filled = a.complete, size = 44.dp) },
-                    trailing = { WpIconButton(WpIcons.Trash, stringResource(R.string.delete), { scope.launch { vm.offline.delete(a.id); live.remove(a.id); refresh() } }, size = 44.dp) },
+                    trailing = {
+                        // Nobody says whether these have a newer version; fetching them again always brings the newest.
+                        if (state.online && (a.complete || live[a.id] == null)) WpIconButton(WpIcons.Refresh, stringResource(R.string.area_again, a.name), { live.remove(a.id); fetch { vm.offline.again(a.id) } }, size = 44.dp)
+                        WpIconButton(WpIcons.Trash, stringResource(R.string.delete), { scope.launch { vm.offline.delete(a.id); live.remove(a.id); refresh() } }, size = 44.dp)
+                    },
                 )
             }
         }

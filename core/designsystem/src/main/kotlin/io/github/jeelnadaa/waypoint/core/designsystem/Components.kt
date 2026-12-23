@@ -300,6 +300,18 @@ fun <T> WpSegmented(options: List<T>, selected: T, label: @Composable (T) -> Str
     }
 }
 
+/** The one action of a banner or row. [description] says what it is for when several buttons have the same word. */
+@Composable
+fun WpSmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String? = null) {
+    val t = Wp.tokens
+    Box(
+        modifier.heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).background(t.accent).clickable(role = Role.Button, onClick = onClick)
+            .then(if (description != null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = WpType.label.copy(fontSize = 14.sp), color = t.onAccent) }
+}
+
 /** A banner with an icon, title, subtitle and one action (update ready, offline, errors). */
 @Composable
 fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String?, onAction: () -> Unit, modifier: Modifier = Modifier, onDismiss: Pair<String, () -> Unit>? = null) {
@@ -320,10 +332,7 @@ fun WpBanner(icon: ImageVector, title: String, subtitle: String?, action: String
             if (subtitle != null) Text(subtitle, style = WpType.small, color = t.onSurfaceDim)
         }
         if (action != null) {
-            Box(
-                Modifier.heightIn(min = 44.dp).clip(wpShape(t.radiusSmall)).background(t.accent).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(action, style = WpType.label.copy(fontSize = 14.sp), color = t.onAccent) }
+            WpSmallButton(action, onAction)
         }
         if (onDismiss != null) {
             Box(

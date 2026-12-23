@@ -286,7 +286,12 @@ class TourTest {
             val id = maps.download("Test", 28.612, 77.215, 28.622, 77.225, 1f)
             val done = withTimeout(240_000) { maps.progress(id).first { it.complete } }
             check(done.bytes > 500_000) { "only ${done.bytes} bytes" }
-            maps.delete(id)
+            // The update button: everything is fetched anew, as a new area under the old name.
+            val again = maps.again(id)
+            val fresh = withTimeout(240_000) { maps.progress(again).first { it.complete } }
+            check(fresh.bytes > 500_000 && fresh.name == "Test") { "again: $fresh" }
+            check(maps.list().none { it.id == id }) { "the old one is still there" }
+            maps.delete(again)
         }
     }
 

@@ -45,6 +45,7 @@ object WpIcons {
     val Bike by lazy { icon("bike", "M6 12a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM18 12a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM6 16l4-8h5l3 8M9 8h3") }
     val Motorbike by lazy { icon("motorbike", "M5.5 13a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM18.5 13a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5.5 16.5h6.5l3.5-6 3 6M4 10h6l2.5 2.5M15.5 10.5L14 6h-3") }
     val Plus by lazy { icon("plus", "M12 5v14M5 12h14") }
+    val Refresh by lazy { icon("refresh", "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7") }
     val Download by lazy { icon("download", "M12 3v12M7 10l5 5 5-5M5 21h14") }
     val Trash by lazy { icon("trash", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3") }
     val Edit by lazy { icon("edit", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4") }

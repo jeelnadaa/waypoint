@@ -36,6 +36,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.ui.AppUiState
+import io.github.jeelnadaa.waypoint.ui.DataUpdatesBanner
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.Screen
 import io.github.jeelnadaa.waypoint.ui.UpdateUi
@@ -59,6 +60,7 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             is UpdateUi.Failed -> WpBanner(WpIcons.Download, stringResource(R.string.update_failed, u.message), null, stringResource(R.string.retry), { vm.checkForUpdate() }, Modifier.padding(horizontal = 20.dp))
             else -> Unit
         }
+        DataUpdatesBanner(state.dataUpdates, vm::updateDataFromBanner, Modifier.padding(horizontal = 20.dp, vertical = if (state.update == UpdateUi.Idle || state.update == UpdateUi.UpToDate) 0.dp else 8.dp))
 
         WpSectionHeader(stringResource(R.string.section_world))
         WorldRow(state, vm)

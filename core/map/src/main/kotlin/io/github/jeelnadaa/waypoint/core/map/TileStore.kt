@@ -68,7 +68,8 @@ internal fun squareKey(x: Int, y: Int): Long = (x.toLong() shl 32) or y.toLong()
 
 enum class TilesError { NETWORK, CHECKSUM, NO_SPACE, TOO_NEW }
 
-class TilesException(val error: TilesError, message: String) : Exception(message)
+/** [gone]: the file is not on the release any more. */
+class TilesException(val error: TilesError, message: String, val gone: Boolean = false) : Exception(message)
 
 /** The lists of what there is (kept on the phone, so they are there without internet) and the downloaded files. */
 class TileStore(private val http: OkHttpClient, private val root: File, private val mapsUrl: String, private val buildingsUrl: String) {
@@ -136,6 +137,10 @@ class TileStore(private val http: OkHttpClient, private val root: File, private 
             if (have < f.size) {
                 val request = Request.Builder().url(f.url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
                 http.newCall(request).execute().use { r ->
+                    if (r.code == 404 || r.code == 410) {
+                        partial.delete()
+                        throw TilesException(TilesError.NETWORK, "${f.file} is gone", gone = true)
+                    }
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code} for ${f.file}")
                     if (r.code != 206) have = 0
                     FileOutputStream(partial, have > 0).use { out ->
@@ -192,6 +197,9 @@ class TileStore(private val http: OkHttpClient, private val root: File, private 
         private val SQUARE = Regex("buildings-[a-z0-9-]+-(\\d{8})-(\\d+)-(\\d+)\\.pmtiles")
         private val PART = Regex("basemap-[a-z0-9-]+-\\d{8}\\.pmtiles\\.\\d\\d")
         private val INSTALLED = Regex("installed-[a-z0-9-]+\\.json")
+
+        /** The country a part of a base map belongs to. */
+        internal fun mapOf(name: String): String? = PART.takeIf { it.matches(name) }?.let { name.removePrefix("basemap-").substringBeforeLast(".pmtiles").substringBeforeLast('-') }
 
         /** Version and square of a building file. */
         internal fun square(name: String): Pair<Int, Long>? = SQUARE.matchEntire(name)?.destructured?.let { (v, x, y) -> v.toInt() to squareKey(x.toInt(), y.toInt()) }
