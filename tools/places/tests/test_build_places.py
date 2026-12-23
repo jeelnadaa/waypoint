@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import build_places as b  # noqa: E402
+import homes  # noqa: E402
 import localities  # noqa: E402
 
 DELHI = {"id": "india", "name": "India", "bbox": [68, 6.5, 97.5, 35.7]}
@@ -146,3 +147,36 @@ def test_every_kind_of_named_area_in_the_map_data_is_kept():
 def test_the_town_of_a_spot_depends_on_the_size_of_the_town():
     near = b.Nearest([("Delhi", 28.65, 77.23, b.city_reach("city", 11_000_000)), ("Noida", 28.57, 77.33, b.city_reach("city", 640_000))], 60_000)
     assert near(28.58, 77.34) == "Noida" and near(28.62, 77.21) == "Delhi" and near(20.0, 70.0) is None
+
+
+def test_societies_filed_as_something_else_are_societies():
+    kind = lambda name, category, contact=False: homes.kind_of(name, category, contact)  # noqa: E731
+    assert kind("Swagat Society", "historic_site") == ("society", "Swagat Society")
+    assert kind("Pooja Apartments Gate 2", "historic_site") == ("society", "Pooja Apartments")
+    assert kind("275 Vibhusha Bunglows", "lodging") == ("society", "Vibhusha Bunglows")
+    assert kind("Milan Park Cooperative Housing Society Ltd", "real_estate_service") == ("society", "Milan Park Cooperative Housing Society")
+    assert kind("Tirupati Township Part-1", "lodging") == ("society", "Tirupati Township Part-1")
+    assert kind("Prestige Tower - A Block Gate", "historic_site") == ("building", "Prestige Tower")
+    assert kind("Patrakar Chauraha", "historic_site") == ("junction", "Patrakar Chauraha")
+    assert kind("Kaladeep", "apartment") == ("society", "Kaladeep")
+    # Hotels, hostels, estate agents and real sights stay what they are.
+    for name, category in (("Hotel Swagat Residency", "hotel"), ("OYO 3649 Hotel Balaji Residency", "lodging"), ("Gokul Residency Boys Hostel", "lodging"), ("Parth Residency", "hotel"),
+                           ("Shree Sai Property Dealers", "real_estate_service"), ("Raj Apartment Rentals", "real_estate_service"), ("Rajwada Fort", "historic_site"), ("Teen Darwaza", "historic_site"),
+                           ("Swagat Society Medical Store", "pharmacy"), ("Law Garden", "park"), ("Home", "historic_site"), ("Rajendra Singh Home", "historic_site")):
+        assert kind(name, category) is None, name
+    assert kind("Omkar Residency", "lodging", contact=True) is None and kind("Omkar Residency", "lodging") == ("society", "Omkar Residency")
+    assert kind("L 9 Akanksha Apartment, Sola Road, Ghatlodiya", "historic_site") == ("society", "Akanksha Apartment")
+    assert not homes.is_sight("Lodhi Road") and homes.is_address("8/93,Aadarsh nagar road") and homes.is_address("Z-25") and not homes.is_address("Hotel 7 Seas")
+    assert homes.is_sight("Teen Darwaza") and homes.is_sight("Hutheesing Jain Temple") and not homes.is_sight("Riviera Blues")
+
+
+def test_societies_are_on_the_map_once_even_when_the_source_is_unsure(tmp_path):
+    bare = dict(tel=None, web=None)
+    fsq = [("Kaladeep", "apartment", 23.05, 72.55, "Navrangpura", "Ahmedabad"), ("Swagat Society", "apartment", 23.0305, 72.5505, "", "Ahmedabad"), ("A Shop", None, 23.06, 72.56, "Near Milan Park Society", "Ahmedabad"),
+           ("B Shop", None, 23.0603, 72.5603, "Opp. Milan Park Society", "Ahmedabad")]
+    db = tmp_path / "p.db"
+    b.build(db, [row("Swagat Society", "historic_site", 23.03, 72.55, conf=0.15, **bare), row("swagat society gate 1", "lodging", 23.0301, 72.5502, conf=0.6, **bare), row("Riviera Blues", "historic_site", 23.04, 72.55, **bare),
+                 row("Home", "historic_site", 23.041, 72.55, **bare), row("Rajwada Fort", "historic_site", 23.042, 72.55), row("Unsure Cafe", "cafe", 23.043, 72.55, conf=0.2)],
+            ([], [("Vrundavan Society", "society", 23.01, 72.5, 0, 0)], []), DELHI, 20261222, log=lambda *_: None, foursquare=fsq)
+    found = sqlite3.connect(db).execute("select p.name, l.text from place p join label l on l.id = p.label order by 1").fetchall()
+    assert found == [("Kaladeep", "Housing society"), ("Milan Park Society", "Housing society"), ("Rajwada Fort", "Historic site"), ("Riviera Blues", "Building"), ("Swagat Society", "Housing society"), ("Vrundavan Society", "Housing society")]

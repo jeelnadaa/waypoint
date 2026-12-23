@@ -76,7 +76,7 @@ jobs:
           if ! gh release view places --repo "$repo" >/dev/null 2>&1; then
             # Pre-release: never "latest", so the app's update check keeps reading app releases only.
             gh release create places --repo "$repo" --prerelease --latest=false --title "Places databases" \
-              --notes "Offline places (search and map) per region, SPEC.md §7.3. Built by places.yml from OpenStreetMap (ODbL) and Overture Maps (CDLA-Permissive-2.0)."
+              --notes "Offline places (search and map) per region, SPEC.md §7.3. Built by places.yml from OpenStreetMap (ODbL), Overture Maps (CDLA-Permissive-2.0) and Foursquare OS Places (Apache-2.0)."
           fi
           # Parts first, catalog last: the app never sees a catalog that points at missing files.
           gh release upload places dist/places-"$REGION"-*.db.gz.* --repo "$repo" --clobber

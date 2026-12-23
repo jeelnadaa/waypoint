@@ -40,6 +40,7 @@ sys.path.insert(0, str(ROOT / "tools" / "themegen"))
 import categories as cat  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import homes  # noqa: E402
 import localities  # noqa: E402
 
 REGIONS = ROOT / "tools" / "routing" / "regions.json"
@@ -47,6 +48,7 @@ SCHEMA = 1
 TILE_ZOOM = 16
 SEQ_BITS = 20
 MIN_CONFIDENCE = 0.35
+HOME_CONFIDENCE = 0.1  # housing societies: checked against the map, the unsure ones stand as right as the others
 CROWD = 14  # this many places on one exact point: a made-up position
 PART_SIZE = 1_900_000_000
 S3 = "overturemaps-us-west-2"
@@ -352,6 +354,28 @@ def latest_release() -> str:
         return sorted(re.findall(r"<Prefix>release/([\d\-.]+)/</Prefix>", r.read().decode()))[-1]
 
 
+FOURSQUARE = "s3://us-west-2.opendata.source.coop/fused/fsq-os-places/2025-02-06/places/*.parquet"
+
+
+def read_foursquare(source: str, bbox: list[float], country: str | None, remote: bool):
+    """Foursquare's open places (Apache-2.0, the last release anyone can read without an account), in the shape of
+    [read_overture]'s rows. Only what the other sources lack: blocks of flats, and addresses that name a society."""
+    import duckdb
+
+    db = duckdb.connect()
+    db.execute("set memory_limit='4GB'")
+    if remote:
+        db.execute("install httpfs; load httpfs; set s3_region='us-west-2'; set s3_endpoint='s3.us-west-2.amazonaws.com'; set s3_url_style='path'")
+    w, s, e, n = bbox
+    where = f"longitude between {w} and {e} and latitude between {s} and {n} and date_closed is null" + (f" and country = '{country}'" if country else "")
+    # Many unrelated names on one exact point: made-up positions.
+    cur = db.execute(f"""select name, case when label like '%Apartment or Condo%' then 'apartment' when label like '%Housing Development%' or label like '%Residential Building%' then 'housing_or_property_service' end,
+        latitude, longitude, address, locality from (select *, cast(fsq_category_labels as varchar) as label, count(*) over (partition by round(latitude, 5), round(longitude, 5)) as crowd from read_parquet('{source}') where {where})
+        where crowd < {CROWD} and name is not null""")
+    while rows := cur.fetchmany(50_000):
+        yield from rows
+
+
 def read_overture(source: str, bbox: list[float], country: str | None, remote: bool):
     import duckdb
 
@@ -360,7 +384,8 @@ def read_overture(source: str, bbox: list[float], country: str | None, remote: b
     if remote:
         db.execute("install httpfs; load httpfs; set s3_region='us-west-2'")
     w, s, e, n = bbox
-    where = f"confidence >= {MIN_CONFIDENCE} and bbox.xmin between {w} and {e} and bbox.ymin between {s} and {n} and coalesce(operating_status, 'open') <> 'permanently_closed'"
+    homes_too = ", ".join(f"'{c}'" for c in homes.UNSURE)
+    where = f"(confidence >= {MIN_CONFIDENCE} or confidence >= {HOME_CONFIDENCE} and basic_category in ({homes_too})) and bbox.xmin between {w} and {e} and bbox.ymin between {s} and {n} and coalesce(operating_status, 'open') <> 'permanently_closed'"
     if country:
         where += f" and addresses[1].country = '{country}'"
     cur = db.execute(f"""select coalesce(names.common['en'], names.primary), basic_category, taxonomy.hierarchy, confidence, bbox.ymin, bbox.xmin,
@@ -379,7 +404,7 @@ STATES = {"DL": "Delhi", "UP": "Uttar Pradesh", "HR": "Haryana", "MH": "Maharash
 
 # --- Merge and write -------------------------------------------------------------------------------------------------
 
-def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: dict, version: int, log=print) -> dict:
+def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: dict, version: int, log=print, foursquare=()) -> dict:
     pois, areas, roads = osm
     grid: dict[int, list[int]] = defaultdict(list)
     for i, p in enumerate(pois):
@@ -418,7 +443,8 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
 
     icon_no = {k: i for i, k in enumerate(ICONS)}
     dup: set = set()
-    overture = [r for r in overture if tidy_name(r[0] or "")]
+    overture = [r for r in overture if tidy_name(r[0] or "") and (r[3] >= MIN_CONFIDENCE or homes.kind_of(tidy_name(r[0]), r[1], bool(r[9] or r[10])))]
+    residences: list = []  # (name, kind, lat, lon, confidence, address, city)
     city_of = Nearest(((a[0], a[2], a[3], city_reach(a[1], a[4])) for a in areas if a[1] in ("city", "town")), 60_000)
     votes: dict = defaultdict(lambda: defaultdict(int))  # OpenStreetMap towns do not say their state: the shops there do
     for r in overture:
@@ -470,6 +496,11 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
             stats["duplicate"] += 1
             continue
         dup.add(key)
+        if home := homes.kind_of(name, category, bool(tel or web)):
+            residences.append((home[1], home[0], lat, lon, conf, addr or "", city or ""))
+            continue
+        if category in ("lodging", "private_lodging") and not (tel or web or homes.STAY.search(name)) and (homes.is_address(name) or homes.EVERYDAY.search(name)):
+            continue
         hierarchy = hierarchy or []
         icon, weight = OVERTURE.get(category or "") or GROUPS.get(hierarchy[0] if hierarchy else "", ("briefcase", 5))
         label = pretty(hierarchy[-1] if hierarchy else category)
@@ -487,6 +518,11 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
                 stats["duplicate"] += 1
                 continue
             near.append((lat, lon, 6_000))
+        if category == "historic_site" and twin is None and not homes.is_sight(name):
+            # A place somebody lives in or a private spot: no castle for "Silver Pearl", nothing at all for "Home".
+            if len(n) >= 5 and not (homes.PRIVATE.search(name) or homes.EVERYDAY.search(name) or homes.is_address(name)) and n != norm(city or "") and conf >= 0.45:
+                residences.append((homes.tidy(name), "block of flats", lat, lon, conf, addr or "", city or ""))
+            continue
         if twin is not None:
             o = pois[twin]
             lat, lon, ref = o["lat"], o["lon"], o["ref"]
@@ -558,6 +594,29 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         add(name, icon_no["road"], "Road", ROADS[kind], lat, lon, None, town(lat, lon), None, None, ref, "")
         stats["roads"] += 1
 
+    # Societies, blocks and junctions that were filed under something else, the surest first.
+    for name, category, lat, lon, addr, city in foursquare:
+        name = tidy_name(name)
+        if name and category and (home := homes.kind_of(name, category)):
+            residences.append((home[1], home[0], lat, lon, 0.3, addr or "", city or ""))
+        if addr:
+            mentions.add(addr, city or "", lat, lon)
+    near_home = {"society": 400, "building": 300, "block of flats": 2_500, "junction": 700}
+    for name, kind, lat, lon, conf, addr, city in sorted(residences, key=lambda r: (r[1] == "block of flats", -r[4])):
+        if addr:
+            mentions.add(addr, city, lat, lon)
+        key = localities.canon(name)
+        if any(meters(lat, lon, *p) < near_home[kind] for p in known_names.get(key, ())):
+            stats["duplicate"] += 1
+            continue
+        known_names[key].append((lat, lon))
+        icon, rank = PLACE_KINDS["building" if kind == "block of flats" else kind]
+        label = {"society": "Housing society", "block of flats": "Building"}.get(kind) or pretty(kind)
+        if name.islower():
+            name = name.title()
+        add(name, icon_no[icon], label, rank + 4 * conf, lat, lon, re.sub(r"\s+", " ", addr).strip(" ,")[:110], town(lat, lon), None, None, None, WORDS.get(icon, ""))
+        stats["homes"] += 1
+
     # What only the addresses know: Khajrana, Vraj Chowk, Swagat Society.
     reach = {"junction": 700, "society": 500, "area": 2_500, "building": 400, "street": 7_000, "locality": 2_500}
     region_words = {localities.canon(x) for x in (*STATES.values(), region["name"], "Gujrat", "Bharat")} | {localities.canon(a[0]) for a in areas if a[1] == "city"}
@@ -610,7 +669,7 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     db.executemany("insert into label values(?,?)", label_text.items())
     db.executemany("insert into area values(?,?)", area_text.items())
     meta = {"schema": SCHEMA, "region": region["id"], "version": version, "icons": json.dumps(ICONS), "count": total,
-            "attribution": "© OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0)"}
+            "attribution": "© OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0), Foursquare OS Places (Apache-2.0)"}
     db.executemany("insert into meta values(?,?)", [(k, str(v)) for k, v in meta.items()])
     db.execute("insert into search(search) values('optimize')")
     db.execute("insert into top(top) values('optimize')")
@@ -660,6 +719,7 @@ def main():
     ap.add_argument("--work", default="work")
     ap.add_argument("--out", default="dist")
     ap.add_argument("--pbf", help="use this OSM extract instead of downloading the region's")
+    ap.add_argument("--foursquare", help="use this parquet file instead of the public copy of Foursquare OS Places")
     ap.add_argument("--overture", help="use this parquet file instead of the latest Overture release")
     ap.add_argument("--bbox", help="w,s,e,n (testing: a part of the region)")
     args = ap.parse_args()
@@ -683,7 +743,8 @@ def main():
     print("overture:", source, flush=True)
     version = int(os.environ.get("PLACES_VERSION") or datetime.date.today().strftime("%Y%m%d"))
     db = work / "places.db"
-    stats = build(db, read_overture(source, region["bbox"], region.get("country"), args.overture is None), osm, region, version)
+    stats = build(db, read_overture(source, region["bbox"], region.get("country"), args.overture is None), osm, region, version,
+                  foursquare=read_foursquare(args.foursquare or FOURSQUARE, region["bbox"], region.get("country"), args.foursquare is None))
     if not args.bbox and stats["total"] < region.get("minPlaces", 1):
         raise SystemExit(f"only {stats['total']:,} places: refusing to publish")
     area = package(region, db, pathlib.Path(args.out), version, stats["total"])
