@@ -5,9 +5,10 @@ import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.common.truth.Truth.assertWithMessage
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -25,7 +26,7 @@ class VoicePlaybackTest {
         instrumentation.runOnMainSync { TextToSpeech(app) { status = it; answer.countDown() } }
         answer.await(30, TimeUnit.SECONDS)
         Log.i("VoicePlaybackTest", "text to speech status $status")
-        assertWithMessage("text to speech status").that(status).isEqualTo(TextToSpeech.SUCCESS)
+        assertEquals("text to speech status", TextToSpeech.SUCCESS, status)
     }
 
     @Test fun everyVoiceLeavesTheNextOneTalking() = runBlocking {
@@ -40,8 +41,8 @@ class VoicePlaybackTest {
         for ((i, line) in lines.withIndex()) {
             val from = SystemClock.uptimeMillis()
             instrumentation.runOnMainSync { player.say(line) }
-            assertWithMessage("line $i starts").that(wait(20) { player.speaking.value === line }).isTrue()
-            assertWithMessage("line $i ends").that(wait(30) { player.speaking.value !== line }).isTrue()
+            assertTrue("line $i starts", wait(20) { player.speaking.value === line })
+            assertTrue("line $i ends", wait(30) { player.speaking.value !== line })
             Log.i("VoicePlaybackTest", "line $i took ${SystemClock.uptimeMillis() - from} ms")
         }
     }
