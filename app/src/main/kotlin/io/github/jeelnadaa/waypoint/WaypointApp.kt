@@ -22,7 +22,7 @@ open class WaypointApp : Application(), CarHostProvider {
         graph = AppGraph(this, packsUrl(), routingUrl(), searchUrl(), valhallaUrl(), clock(), detailsUrl(), basemapUrl = basemapUrl(), buildingsUrl = buildingsUrl())
         io.github.jeelnadaa.waypoint.download.DownloadService.watch(this, graph)
         initNative()
-        if (!BuildConfig.DEBUG) UpdateWorker.schedule(this)
+        if (!BuildConfig.DEBUG && BuildConfig.SELF_UPDATE) UpdateWorker.schedule(this)
     }
 
     /** Where the pack catalog lives. Overridden in JVM tests, which must not use the network. */

@@ -95,7 +95,7 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
 
         WpSectionHeader(stringResource(R.string.section_app))
         WpSwitchRow(stringResource(R.string.auto_download_updates), s?.autoDownloadUpdates ?: true, vm::setAutoUpdates)
-        WpListRow(
+        if (state.selfUpdate) WpListRow(
             stringResource(R.string.check_updates),
             subtitle = when (state.update) {
                 UpdateUi.UpToDate -> stringResource(R.string.up_to_date)

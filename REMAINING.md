@@ -15,7 +15,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] The small window: start a trip, go to the home screen
    - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
    - [ ] India's map, buildings, search and routing in airplane mode
-   - [ ] Android Auto in the car (enable **Unknown sources** in its developer settings first): how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
+   - [ ] Android Auto in the car. It must be installed by Google Play first: a developer account (US$25 once) and [these steps](docs/ANDROID-AUTO.md). Then: how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
@@ -32,6 +32,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 | Imperial lines for Netrunner, Builder, Arcade, Captain and Sage | They read miles with the phone's voice; about 80 credits each (Sage more), possible from 2027-01-22 |
 | Baseline profile and macrobenchmark | SPEC.md §13; can run on CI's emulator |
 | Deprecation cleanup | `MapLibreMap.setPadding`, `MessageTemplate.Builder.setHeaderAction` |
+| Android Auto for everyone on Google Play | Google's review needs a simulated drive (`onAutoDriveEnabled`), a privacy policy and store pictures |
 
 ## Later
 - **iOS and CarPlay:** needs a Mac, a paid Apple developer account and Apple's CarPlay navigation entitlement.

@@ -117,6 +117,14 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/settings_street.png")
     }
 
+    /** Google Play brings that edition's updates: Android Auto drops an app that was updated from elsewhere. */
+    @Test fun theGooglePlayEditionDoesNotOfferItsOwnUpdates() {
+        val vm = viewModel("street")
+        show(vm) { SettingsScreen(it.copy(selfUpdate = false), vm) }
+        compose.onNodeWithText("Offline maps").assertExists()
+        compose.onNodeWithText(ApplicationProvider.getApplicationContext<android.content.Context>().getString(io.github.jeelnadaa.waypoint.R.string.check_updates)).assertDoesNotExist()
+    }
+
     /** The same choice, wherever it is made: the sheet over the map, Settings and the voice list always agree. */
     @Test fun worldAndVoiceAreTheSameOnTheMapAndInSettings() {
         val vm = viewModel("street")

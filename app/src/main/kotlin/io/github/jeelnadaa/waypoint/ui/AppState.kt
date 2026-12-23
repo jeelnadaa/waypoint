@@ -127,6 +127,8 @@ data class AppUiState(
     val cameraRequest: CameraRequest? = null,
     val visibleArea: VisibleArea? = null,
     val update: UpdateUi = UpdateUi.Idle,
+    /** False in the Google Play edition: Google Play brings its updates. */
+    val selfUpdate: Boolean = io.github.jeelnadaa.waypoint.BuildConfig.SELF_UPDATE,
     val online: Boolean = true,
     val locationGranted: Boolean = false,
     val message: String? = null,

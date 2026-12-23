@@ -13,6 +13,10 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **Android Auto needs an install from Google Play** (owner question): README, the web page and an answer to the owner said "Unknown sources" is enough. Google's documentation says it is not, for apps like this one. Corrected everywhere.
+  - **New:** a Google Play edition with every release (`waypoint-play.aab`), without the app's own updater, and a guide ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
+  - **Checked against Google's rules for navigation apps:** car service and permissions, navigation requests from other apps, trip data for the car, audio, native libraries for 16 KB pages: fine. Missing and added: the trip notification for the car. Missing, needed only for a public release: a simulated drive for Google's reviewer.
+  - **Not tested:** uploading to Google Play, a real car, the Desktop Head Unit.
 - 2026-12-23 — **The sound no longer switches itself off** (owner report: silence after changing the voice during a trip):
   - **Proven on the emulator:** when the phone's speech service stopped in the middle of a sentence, the old app waited for its end for ever, and every voice after it stayed silent until a restart. The new test fails on the old code. Characters without a recording for a line use that service, so this fits "a voice other than the world's", but **what happened on the owner's phone was not seen**. Simply switching voices did not cause it on the emulator.
   - **Found by reading, also fixed:** the mute button sits next to "World" on the trip screen, stayed on after the trip, silenced samples as well and could not be seen or undone without a trip; "Voice follows world" switched off without a choice meant the phone's voice; the world's own voice was not fetched when switching back; lost recordings were silent; phones set to another language read the English lines in that language.

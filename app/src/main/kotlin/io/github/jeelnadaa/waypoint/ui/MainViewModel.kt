@@ -1013,6 +1013,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // --- Updates ------------------------------------------------------------------------------------
 
     fun checkForUpdate(silent: Boolean = false) {
+        if (!_state.value.selfUpdate) return
         if (_state.value.update is UpdateUi.Checking || _state.value.update is UpdateUi.Downloading) return
         viewModelScope.launch {
             if (!silent) _state.update { it.copy(update = UpdateUi.Checking) }

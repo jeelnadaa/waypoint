@@ -25,6 +25,8 @@ val versionMinor = versionProps.getProperty("VERSION_MINOR").trim()
 // CI passes -PversionCode / -PversionName (from the workflow run number). Local builds use 1 / x.y.0-local.
 val ciVersionCode = providers.gradleProperty("versionCode").orNull?.toInt()
 val ciVersionName = providers.gradleProperty("versionName").orNull
+// The Google Play edition, which Android Auto accepts: Google Play updates it, not the app itself (SPEC.md §8).
+val playEdition = providers.gradleProperty("play").orNull == "true"
 val keystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
 
 android {
@@ -43,6 +45,7 @@ android {
         versionName = ciVersionName ?: "$versionMajor.$versionMinor.0-local"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        buildConfigField("boolean", "SELF_UPDATE", "${!playEdition}")
         buildConfigField("String", "UPDATE_REPO", "\"jeelnadaa/waypoint\"")
         // Downloadable theme/voice packs: packs.json on the repo's "packs" release (SPEC.md §5.4).
         // Offline routing regions: routing.json on the repo's "routing" release (SPEC.md §7.2).
@@ -109,6 +112,7 @@ android {
     }
     // The emulator tests draw the downloadable worlds too.
     sourceSets.getByName("androidTest").assets.srcDir("../packs/themes")
+    if (playEdition) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     packaging {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/previous-compilation-data.bin")
     }

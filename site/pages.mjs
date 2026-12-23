@@ -130,7 +130,7 @@ export function home({ worlds }) {
 
 <section class="leg car" id="car" data-leg="In your car"><div>
 <div class="dash"><img src="/media/car.webp" width="1280" height="720" loading="lazy" alt="Waypoint's map on a car screen in the world Neon Grid: a magenta route curves around Connaught Place, speed 40 km/h"></div>
-<div class="sheet"><h2>Same trip, bigger screen.</h2><div><p>Start on the phone and carry on with Android Auto. World, voice, stops and other routes can be changed from the car's own menu, and the map fits small and wide screens.</p><p class="dim" style="margin-top:.8rem">This is the map as Waypoint draws it. Android Auto adds the turn card on top.</p></div></div>
+<div class="sheet"><h2>Same trip, bigger screen.</h2><div><p>Start on the phone and carry on with Android Auto. World, voice, stops and other routes can be changed from the car's own menu, and the map fits small and wide screens.</p><p class="dim" style="margin-top:.8rem">This is the map as Waypoint draws it. Android Auto adds the turn card on top, and shows Waypoint only when Google Play installed it: <a href="${REPO}/blob/main/docs/ANDROID-AUTO.md">how that works</a>.</p></div></div>
 </div></section>
 
 <section class="leg film" id="film" data-leg="The film"><h2>Eleven worlds in 51 seconds.</h2><div class="sheet">${film()}</div></section>
@@ -171,7 +171,7 @@ export async function download() {
 <li class="sheet"><h3>Open the file</h3><p>Tap <code>app-release.apk</code> in your browser's downloads.</p></li>
 <li class="sheet"><h3>Allow it once</h3><p>Android asks before it installs something from outside Google Play. Allow “Install unknown apps” for your browser, then go back and tap Install.</p></li>
 <li class="sheet"><h3>Put India on your phone</h3><p>In Waypoint, open Settings, Offline maps, All of India, and choose Download everything. It is about 8.7 GB, so use Wi-Fi. You can drive with internet before it is done.</p></li>
-<li class="sheet"><h3>Only for Android Auto</h3><p>Open the Android Auto settings on the phone and tap the version number until developer settings appear. Turn on “Unknown sources” there. Open Waypoint once on the phone and allow location before the first drive.</p></li>
+<li class="sheet"><h3>Only for Android Auto</h3><p>Android Auto shows navigation apps only when Google Play installed them, so this file works on the phone but not in the car. <a href="${REPO}/blob/main/docs/ANDROID-AUTO.md">How to get it into the car</a> with your own Google Play test track.</p></li>
 </ol></section>
 <section aria-labelledby="seen"><h2 id="seen">While it downloads</h2><div class="film-box sheet">${film()}</div></section>
 </div>`,
