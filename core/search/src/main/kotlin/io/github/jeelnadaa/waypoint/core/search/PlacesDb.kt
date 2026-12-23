@@ -107,6 +107,23 @@ class PlacesDb(file: File) : AutoCloseable {
     /** Adds what [match] finds to [found], in rings around [near] that widen until there are [enough] new ones. Returns how many are new. */
     private fun collect(match: String, near: GeoPoint?, enough: Int, found: MutableMap<Long, RankedPlace>, zooms: IntArray = RINGS): Int {
         val before = found.size
+        // Rare enough to look at all of them: one question instead of one per ring and tile.
+        if (near != null) {
+            val ids = db.prepare("select rowid from search where search match ? limit ${FEW + 1}").use { s ->
+                s.bindText(1, match)
+                buildList { while (s.step()) add(s.getLong(0)) }
+            }
+            if (ids.size <= FEW) {
+                db.prepare("select $COLUMNS from place p $JOINS where p.id = ?").use { s ->
+                    for (id in ids) if (id !in found) {
+                        s.reset()
+                        s.bindLong(1, id)
+                        if (s.step()) found[id] = read(s)
+                    }
+                }
+                return found.size - before
+            }
+        }
         val sql = "select $COLUMNS from (select rowid id from search where search match ? and rowid between ? and ? limit ?) h join place p on p.id = h.id $JOINS"
         for (zoom in if (near != null) zooms else intArrayOf(0)) {
             db.prepare(sql).use { s ->
@@ -269,6 +286,7 @@ class PlacesDb(file: File) : AutoCloseable {
         const val MAX_ON_MAP = 700
         private const val ID_ZOOM = 16
         private const val SEQ_BITS = 20
+        private const val FEW = 400
         private val RINGS = intArrayOf(13, 11, 9, 6, 0)
         private val WIDE = intArrayOf(12, 9, 0)
         private const val COLUMNS = "p.id, p.name, p.icon, l.text, p.lat, p.lon, p.addr, a.text, p.phone, p.web, p.osm, p.rank"

@@ -13,6 +13,14 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-23 — **All of India, and it keeps itself up to date** (owner: "just give the whole india", and does the data update by itself; SPEC.md §4.2, §7.3):
+  - **Size of India now:** map 2.1 GB, buildings 4.3 GB, roads 1.8 GB, places 0.64 GB: 8.8 GB to download, 12.5 GB on the phone.
+  - **Places: 6,228,648** (5,130,841 before), 638 MB download, 1.6 GB on the phone. New: 796,000 the sources are unsure of (they come last), 231,000 from Foursquare, 50,000 petrol pumps, toilets, temples and the like without a name on the map, 18,500 PIN codes, 6,500 businesses put where their address says. Left out: 287,000 duplicates and 225,000 pinned on a made-up spot.
+  - **Housing societies grew only a little** (117,700 to 119,900): the sources had few more. No open register of all societies or shops was found.
+  - **Data on GitHub:** one daily job starts what is due (map, roads, places after two weeks, buildings after three months), tries a failed build again the next day, and keeps the schedules from being switched off. Until now each build had its own monthly or half-yearly schedule.
+  - **In the app:** newer data installs by itself on Wi-Fi while charging, never during a trip, in both editions; one switch in Settings and Offline maps. Before, nothing did that. Downloads of roads and places carry on where they stopped (they used to start over).
+  - **Found on the way:** searches for rare names of several words took 2 to 4 seconds on the whole country (on a PC), before and after the new data. Now 0.1 to 0.3 seconds with the same results.
+  - **Tested:** the published file downloaded and checked, searches from Delhi and Indore with the app's own code, unit tests for the updater (switched off, no room, a trip begins, carrying on), 20 builder tests, 4 for the daily job. **Not tested:** the background job on a real phone overnight, and whether switching the schedules on again really outlasts GitHub's 60 days.
 - 2026-12-23 — **Downloads say when they have an update, and every one has an Update button** (owner report: the new places were not offered, and after deleting the old ones they would not install; SPEC.md §4.2):
   - **Why nothing was offered:** the list of places began with what is on the phone, and Offline maps asked the internet only when that list was empty. So a phone with places never heard of newer ones.
   - **Why installing failed after deleting:** the app still had the old list, and the old file is no longer on the release. It said "Couldn't download" until its storage was cleared (a restart would have done too). The new test fails with exactly that on the old code. Roads, map, buildings, worlds and voices had the same weakness with an old list; all of them now ask for the list again and go on.
@@ -135,6 +143,9 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-23 — Everything the sources have goes in, the unsure last (owner). Only duplicates, closed places, private homes and made-up positions stay out. Replaces the confidence limit of 0.35.
+- 2026-12-23 — Downloads update by themselves on Wi-Fi while charging (owner). Replaces "large ones never start by themselves" from the same day.
+- 2026-12-23 — Data is rebuilt every two weeks, not daily: each update of map, roads and places is 4.5 GB on the phone.
 - 2026-12-23 — Downloads offer their updates with a button, in both editions (owner). Large ones never start by themselves: they are hundreds of MB to several GB.
 - 2026-12-23 — Societies are recognised by name, also from entries the source is unsure of (confidence from 0.1). Names that only one address mentions stay out: half are more than 1.5 km off.
 - 2026-12-23 — Foursquare OS Places is used in its release of 2025-02-06, the last one readable without an account, and only for blocks of flats and addresses.
