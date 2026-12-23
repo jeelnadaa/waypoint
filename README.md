@@ -51,7 +51,7 @@ Not included, because no open data exists for it: reviews, photos of places, liv
 4. For full offline use: Settings → Offline maps → **All of India** → Download everything: map, buildings, roads and places (several GB, use Wi-Fi). Each part can also be downloaded on its own.
 5. Backup: the saved places screen can save them to a file, and bring in "Saved Places.json" from Google Takeout.
 
-**For Android Auto the app must come from Google Play:** the car does not show navigation apps installed from a file. [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md) explains step by step how to install it through a private test track with the `waypoint-play.aab` of each release, and how to try it on a PC without a car.
+**Android Auto:** Google asks that navigation apps are installed by Google Play. Some car screens show the normal app anyway, so try that first. [docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md) explains both ways step by step (the second with the `waypoint-play.aab` of each release), how to get Waypoint into the split layout, and how to try it on a PC without a car.
 
 ## Build and test
 Requirements: JDK 21, Android SDK with platform 37.1, NDK `30.0.16248370`, Python 3.

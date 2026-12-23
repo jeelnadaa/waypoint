@@ -15,7 +15,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] The small window: start a trip, go to the home screen
    - [ ] Continue a trip after closing the app; shortcuts on the app icon; backup to a file and back
    - [ ] India's map, buildings, search and routing in airplane mode
-   - [ ] Android Auto in the car. It must be installed by Google Play first: a developer account (US$25 once) and [these steps](docs/ANDROID-AUTO.md). Then: how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
+   - [ ] Android Auto in the car. The app list shows Waypoint (seen by the owner on 2026-12-23). If another car hides it, use [the Google Play way](docs/ANDROID-AUTO.md). Open: does it take Google Maps' place in the split layout, how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next

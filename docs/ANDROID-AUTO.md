@@ -1,8 +1,22 @@
 # Waypoint in the car (Android Auto)
 
-Android Auto shows navigation apps only when they were **installed by Google Play**. Its "Unknown sources" switch does not help: Google's page on [testing apps for cars](https://developer.android.com/training/cars/testing) says it does not apply to apps built with the Car App Library, and Waypoint is one. So the `app-release.apk` from GitHub works on the phone but does not appear in the car.
+**Try the normal app first.** Google's page on [testing apps for cars](https://developer.android.com/training/cars/testing) says apps like Waypoint must be **installed by Google Play** to run in a real car, and that the "Unknown sources" switch does not cover them. Still, on 2026-12-23 the owner found Waypoint in the car's app list on an aftermarket screen (ZLink5), before any Google Play edition existed. So:
 
-The way in is a **private test track** on Google Play ("internal testing"). Nobody else sees the app, and Google does not review it for cars on that track ([Distribute to cars](https://developer.android.com/training/cars/distribute)). It needs a developer account: US$25, once.
+1. Phone → Android Auto settings → tap **Version**, then the version information 10 times → OK. Menu at the top right → **Developer settings** → **Unknown sources** on.
+2. Open Waypoint once on the phone and allow location.
+3. Connect to the car. If Waypoint is in the app list, opens and guides you, you are done: nothing to pay, and the app keeps updating itself. Google may close this door at any time.
+
+## Waypoint instead of Google Maps in the split layout
+Android Auto has no setting for it. The map part shows the navigation app that was [opened last in the car](https://developer.android.com/training/cars/apps/navigation):
+
+1. End any trip in Google Maps.
+2. Open Waypoint from the car's app list and start a trip.
+3. Do not open Google Maps in the car afterwards, or it takes the place back.
+
+If Google Maps still returns after connecting again, some people switched the Google Maps app off on the phone (Settings → Apps → Google Maps → Disable; it can be switched on again the same way). Not tried with Waypoint.
+
+## If the car hides it: Google Play
+The other way in is a **private test track** on Google Play ("internal testing"). Nobody else sees the app, and Google does not review it for cars on that track ([Distribute to cars](https://developer.android.com/training/cars/distribute)). It needs a developer account: US$25, once. The rest of this page is that way.
 
 Names of buttons in the Play Console change now and then; the order below follows Google's help pages as of 2026-12-23. None of it has been tried with Waypoint yet.
 
@@ -21,7 +35,7 @@ If Waypoint is missing there too, the installed release is being refused like in
 3. The rule about 12 testers for 14 days is for publishing to everyone. You do not need that.
 
 ## 2. The app in the Play Console
-1. Download **`waypoint-play.aab`** from the newest [release](https://github.com/jeelnadaa/waypoint/releases/latest). This is the Google Play edition: the same app without its own updater. Do not upload `app-release.apk`: it updates itself from GitHub, and Android Auto would drop it.
+1. Download **`waypoint-play.aab`** from the newest [release](https://github.com/jeelnadaa/waypoint/releases/latest). This is the Google Play edition: the same app without its own updater. Do not upload `app-release.apk`: it updates itself from GitHub, and would no longer count as installed by Google Play.
 2. Play Console → **Create app**: name Waypoint, language, App, Free, accept the declarations.
 3. **Test and release → Testing → Internal testing**:
    - *Testers* tab: create an email list with the Google account that is on your phone, tick it, save.
@@ -42,7 +56,7 @@ Android Auto needs no switch in the Console: Google Play sees the car support in
 2. Waypoint is in the car's app list. If not: phone → Android Auto settings → **Customize launcher**, tick Waypoint, and connect again.
 
 ## Updates
-Every release on GitHub has a new `waypoint-play.aab`. Upload it as a new release on the internal testing track; Google Play then updates the phone. The GitHub edition keeps updating itself, but is not for the car.
+Every release on GitHub has a new `waypoint-play.aab`. Upload it as a new release on the internal testing track; Google Play then updates the phone. The GitHub edition keeps updating itself.
 
 ## For everyone, later
 Open testing and production are reviewed against Google's [car app quality rules](https://developer.android.com/docs/quality-guidelines/car-app-quality). Still missing for that: a simulated drive for the reviewer (`onAutoDriveEnabled`), a privacy policy, store pictures, and for a new personal account the 12 testers.

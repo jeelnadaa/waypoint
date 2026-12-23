@@ -13,7 +13,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
-- 2026-12-23 — **Android Auto needs an install from Google Play** (owner question): README, the web page and an answer to the owner said "Unknown sources" is enough. Google's documentation says it is not, for apps like this one. Corrected everywhere.
+- 2026-12-23 — **Android Auto needs an install from Google Play** (owner question): README, the web page and an answer to the owner said "Unknown sources" is enough. Google's documentation says it is not, for apps like this one. Yet the owner's car screen lists Waypoint. The guide now says to try the normal app first, then Google Play.
   - **New:** a Google Play edition with every release (`waypoint-play.aab`), without the app's own updater, and a guide ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)).
   - **Checked against Google's rules for navigation apps:** car service and permissions, navigation requests from other apps, trip data for the car, audio, native libraries for 16 KB pages: fine. Missing and added: the trip notification for the car. Missing, needed only for a public release: a simulated drive for Google's reviewer.
   - **Not tested:** uploading to Google Play, a real car, the Desktop Head Unit.
