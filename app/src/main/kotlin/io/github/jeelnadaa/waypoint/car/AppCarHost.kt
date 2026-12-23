@@ -170,10 +170,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override suspend fun chooseWorld(id: String) = graph.useWorld(id)
 
-    override suspend fun chooseVoice(id: String) {
-        if (id != WORLDS_OWN) graph.settings.setVoice(id)
-        graph.settings.setVoiceFollowsTheme(id == WORLDS_OWN)
-    }
+    override suspend fun chooseVoice(id: String) = graph.useVoice(id.takeIf { it != WORLDS_OWN })
 
     override val appearance: StateFlow<CarAppearance> = graph.settings.settings.map { CarAppearance.valueOf(it.mapAppearance.name) }
         .stateIn(scope, SharingStarted.Eagerly, CarAppearance.AUTO)

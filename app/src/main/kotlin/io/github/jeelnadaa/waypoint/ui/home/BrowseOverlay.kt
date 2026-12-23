@@ -104,7 +104,7 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             Column(Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpIconButton(WpIcons.Layers, stringResource(R.string.map_and_voice), { vm.showQuick(true) })
+                WpIconButton(if (state.muted) WpIcons.VolumeOff else WpIcons.Layers, stringResource(if (state.muted) R.string.map_and_voice_muted else R.string.map_and_voice), { vm.showQuick(true) }, size = 62.dp, caption = stringResource(if (state.muted) R.string.muted_short else R.string.world))
                 WpIconButton(
                     icon = if (state.follow == FollowMode.HEADING_UP) WpIcons.Compass else WpIcons.Locate,
                     contentDescription = stringResource(if (state.follow == FollowMode.FOLLOW) R.string.heading_up else R.string.center_on_me),

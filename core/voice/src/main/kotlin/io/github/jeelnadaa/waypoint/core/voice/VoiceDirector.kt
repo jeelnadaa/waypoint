@@ -12,6 +12,8 @@ data class Utterance(
     /** The clip: an asset path (built-in pack) or an absolute file path (downloaded pack); null = speak [text] with TTS. */
     val clip: String?,
     val speaker: String,
+    /** A recording that says the same in the built-in voice, for when neither [clip] nor the phone's voice can be heard. */
+    val backup: String? = null,
 )
 
 /**
@@ -23,6 +25,8 @@ class VoiceDirector(
     private val lexicon: Lexicon,
     private val units: Units,
     private val random: Random = Random.Default,
+    /** The voice that is always on the phone. */
+    private val backup: VoicePack? = null,
 ) {
     private val lastVariant = HashMap<String, String>()
     private val speaker = pack?.manifest?.name ?: "Guide"
@@ -34,23 +38,30 @@ class VoiceDirector(
         if (e.type != GuidanceEventType.MANEUVER || exit == null || VoiceEvents.forManeuverType(e.maneuver?.type ?: 0) != "roundabout") return listOf(main)
         val clip = pack?.clips("roundabout_exit", exit.toString())?.firstOrNull()
         // The phone's voice already names the exit in its own sentence.
-        return if (main.clip == null) listOf(main) else listOfNotNull(main, clip?.let { Utterance(it.text, pack!!.location.path(it.file), speaker) })
+        return if (main.clip == null) listOf(main) else listOfNotNull(main, clip?.let { Utterance(it.text, pack!!.location.path(it.file), speaker, backupClip("roundabout_exit", exit.toString())) })
     }
 
     fun utteranceFor(e: GuidanceEvent): Utterance? {
         if (e.type == GuidanceEventType.BACK_ON_ROUTE && pack?.clips("back_on_route", "now").isNullOrEmpty()) return null
         if (e.type == GuidanceEventType.CHATTER && pack?.clips("chatter", "now").isNullOrEmpty()) return null
         val (event, slot) = VoiceEvents.keyFor(e)
-        val clips = pack?.clips(event, slot).orEmpty()
+        val clips = pack?.lines(event, slot).orEmpty()
         if (clips.isNotEmpty()) {
             val key = "$event/$slot"
             val options = if (clips.size > 1) clips.filter { it.file != lastVariant[key] } else clips
             val pick = options[random.nextInt(options.size)]
             lastVariant[key] = pick.file
-            return Utterance(pick.text, pack!!.location.path(pick.file), speaker)
+            return Utterance(pick.text, pack!!.location.path(pick.file), speaker, backupClip(event, slot))
         }
-        return Utterance(FallbackPhrases.sentence(e, event, lexicon, units), null, speaker)
+        return Utterance(FallbackPhrases.sentence(e, event, lexicon, units), null, speaker, backupClip(event, slot))
     }
+
+    private fun backupClip(event: String, slot: String): String? =
+        backup?.takeIf { it.id != pack?.id }?.let { b -> b.lines(event, slot).firstOrNull()?.let { b.location.path(it.file) } }
+
+    /** The recordings for an event; a ramp without its own is announced as the exit it is. */
+    private fun VoicePack.lines(event: String, slot: String) =
+        clips(event, slot).ifEmpty { VoiceEvents.SAME_AS[event]?.let { clips(it, slot) }.orEmpty() }
 }
 
 /** Plain themed sentences for TTS when no recording exists. */

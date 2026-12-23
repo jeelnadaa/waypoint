@@ -12,6 +12,9 @@ object VoiceEvents {
         "speeding", "chatter", "roundabout_exit",
     )
 
+    /** An event a pack has no recording of -> the one that tells the driver the same. */
+    val SAME_AS = mapOf("ramp_left" to "exit_left", "ramp_right" to "exit_right")
+
     /** Valhalla maneuver type -> event key. */
     fun forManeuverType(type: Int): String = when (type) {
         1, 2, 3 -> "depart"

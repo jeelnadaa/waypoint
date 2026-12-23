@@ -120,6 +120,15 @@
     <string name="voice">Voice</string>
     <string name="voice_phone">Phone voice</string>
     <string name="voice_phone_sub">Your phone\'s built-in text-to-speech</string>
+    <string name="voice_phone_missing">This phone has no text-to-speech, so Sergeant speaks instead</string>
+    <string name="voice_guidance">Voice guidance</string>
+    <string name="voice_guidance_off">Silent. Turns are only shown</string>
+    <string name="voice_speaks">%1$s speaks</string>
+    <string name="voice_of_world_sub">%1$s now. Changes with the world</string>
+    <string name="all_voices">All voices</string>
+    <string name="all_voices_sub">Descriptions, samples and downloads</string>
+    <string name="all_worlds">All worlds</string>
+    <string name="muted_short">Muted</string>
     <string name="voice_follows_sub">Screen and voice use the same words</string>
     <string name="voice_sample">Play a sample of %1$s</string>
     <string name="voices_original">Every voice is an original character, recorded ahead of time and played offline.</string>
@@ -161,7 +170,6 @@
     <string name="units">Units</string>
     <string name="units_metric">Metric</string>
     <string name="units_imperial">Imperial</string>
-    <string name="voice_follows_world">Voice follows world</string>
 
     <string name="offline_maps">Offline maps</string>
     <string name="offline_maps_sub">Map, buildings, roads and places to use without internet</string>
@@ -326,6 +334,7 @@
     <string name="satellite">Satellite</string>
     <string name="satellite_sub">Aerial photos under the roads and names</string>
     <string name="map_and_voice">World, voice and map</string>
+    <string name="map_and_voice_muted">World, voice and map. The voice is muted.</string>
     <string name="route_options">Route options</string>
     <string name="best_order">Put stops in the best order</string>
     <string name="avoid_tolls">Avoid tolls</string>

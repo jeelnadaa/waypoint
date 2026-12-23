@@ -80,6 +80,19 @@ class PlacesRepositoryTest {
         assertThat(s.lastCamera!!.zoom).isEqualTo(15.5)
     }
 
+    @Test fun theWorldSpeaksUntilAVoiceIsChosen() = runTest(UnconfinedTestDispatcher()) {
+        // Older versions could switch "voice follows world" off without a voice to use instead.
+        val left = androidx.datastore.preferences.core.preferencesOf(androidx.datastore.preferences.core.booleanPreferencesKey("voice_follows_theme") to false)
+        val repo = SettingsRepository(MemoryDataStore(left))
+        assertThat(repo.settings.first().voiceWith("outlaw")).isEqualTo("outlaw")
+        repo.setVoice("sage")
+        assertThat(repo.settings.first().voiceWith("outlaw")).isEqualTo("sage")
+        repo.setVoice(Settings.PHONE_VOICE)
+        assertThat(repo.settings.first().voiceWith("outlaw")).isEqualTo("phone")
+        repo.setVoice(null)
+        assertThat(repo.settings.first().voiceWith("outlaw")).isEqualTo("outlaw")
+    }
+
     /** Real file-backed store round trip. Skipped on Windows, where DataStore cannot replace files in temp dirs. */
     @Test fun fileBackedStoreRoundTrip() = runTest(UnconfinedTestDispatcher()) {
         Assume.assumeFalse(System.getProperty("os.name").lowercase().contains("windows"))

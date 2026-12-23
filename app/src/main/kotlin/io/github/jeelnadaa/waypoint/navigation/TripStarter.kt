@@ -45,6 +45,7 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
         if (mode == TravelMode.DRIVE) graph.places.deleteKind(SavedPlaceKind.PARKED)
         graph.navigation.start(route, stops, mode, settings.units, director(settings, theme), alternatives)
         followSettings()
+        graph.fetchVoice()
         remember()
         try {
             NavigationService.start(app)
@@ -117,7 +118,7 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
 
     private var settingsJob: Job? = null
 
-    private suspend fun director(settings: Settings, theme: ThemePack) = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units)
+    private suspend fun director(settings: Settings, theme: ThemePack) = VoiceDirector(voiceFor(settings, theme), theme.lexicon, settings.units, backup = graph.voices.builtIn())
 
     /** World, voice or units changed mid-trip (or a voice finished downloading): guidance switches at once. */
     private fun followSettings() {
@@ -150,9 +151,9 @@ class TripStarter(private val app: Application, private val graph: AppGraph) {
         graph.appScope.launch { graph.places.save("", Place("parked", "", here, by), SavedPlaceKind.PARKED) }
     }
 
-    /** The world's own voice when "voice follows world" is on, else the chosen one (null = phone TTS). */
+    /** The voice in use; the built-in one while that is not on the phone. Null = the phone's own voice. */
     suspend fun voiceFor(settings: Settings, theme: ThemePack?): VoicePack? {
-        val id = if (settings.voiceFollowsTheme) theme?.manifest?.defaultVoice else settings.voiceId
-        return graph.voices.byId(id)
+        val id = settings.voiceWith(theme?.manifest?.defaultVoice)
+        return if (id == Settings.PHONE_VOICE) null else graph.voices.byId(id) ?: graph.voices.builtIn()
     }
 }

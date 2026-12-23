@@ -144,6 +144,8 @@ data class AppUiState(
     /** Resolved day/night flag for map style variants. */
     val mapIsNight: Boolean = true,
     val muted: Boolean = false,
+    /** False when the phone has no speech service of its own; null until it was needed. */
+    val phoneCanSpeak: Boolean? = null,
     /** World, voice and layers sheet over the map (also during a trip). */
     val quickOpen: Boolean = false,
     /** The position is being found again (sheet over the map); null = closed. */
@@ -165,7 +167,22 @@ data class AppUiState(
     val exploredCells: Int = 0,
     /** Explored cell centres in the visible area, when fog is shown. */
     val explored: List<io.github.jeelnadaa.waypoint.core.model.GeoPoint>? = null,
-)
+) {
+    /** The voice picked: a pack id, [Settings.PHONE_VOICE], or null for the world's own. */
+    val chosenVoice: String? get() = settings?.voiceWith(null)
+
+    val worldVoiceName: String? get() = theme?.manifest?.defaultVoice?.let { voiceName(it) ?: packs.find(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, it)?.info?.name }
+
+    /** Who is heard right now; null = the phone's own voice. The built-in voice stands in for one that is not there. */
+    val speakingVoiceName: String?
+        get() {
+            val wanted = settings?.voiceWith(theme?.manifest?.defaultVoice)
+            if (wanted == Settings.PHONE_VOICE && phoneCanSpeak != false) return null
+            return voiceName(wanted) ?: voices.firstOrNull { !it.location.downloaded }?.manifest?.name
+        }
+
+    private fun voiceName(id: String?) = voices.firstOrNull { it.id == id }?.manifest?.name
+}
 
 /** Player state is separate from [AppUiState]: it changes ~20 times a second and only the map reads it. */
 typealias PlayerFlowValue = PlayerState?

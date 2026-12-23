@@ -22,6 +22,7 @@ data class Settings(
     /** null until the owner picked a world on first run. */
     val themeId: String?,
     val units: Units,
+    /** The world speaks with its own voice; so it does until another one is chosen. */
     val voiceFollowsTheme: Boolean,
     val travelMode: TravelMode,
     val lastCamera: CameraSnapshot?,
@@ -43,6 +44,9 @@ data class Settings(
     /** A trip goes on in a small window over other apps. */
     val floatingTrip: Boolean = true,
 ) {
+    /** The voice asked for: a pack id or [PHONE_VOICE]; [worldsOwn] is the one of the world in use. */
+    fun voiceWith(worldsOwn: String?): String? = if (voiceFollowsTheme) worldsOwn else voiceId
+
     companion object {
         const val PHONE_VOICE = "phone"
     }
@@ -55,7 +59,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         Settings(
             themeId = p[THEME],
             units = p[UNITS]?.let { runCatching { Units.valueOf(it) }.getOrNull() } ?: Units.METRIC,
-            voiceFollowsTheme = p[VOICE_FOLLOWS] ?: true,
+            voiceFollowsTheme = (p[VOICE_FOLLOWS] ?: true) || p[VOICE_ID] == null,
             travelMode = p[MODE]?.let { runCatching { TravelMode.valueOf(it) }.getOrNull() } ?: TravelMode.DRIVE,
             lastCamera = if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
                 CameraSnapshot(GeoPoint(lat, lon), p[LAST_ZOOM] ?: 14.0)
@@ -74,10 +78,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     suspend fun setTheme(id: String) = store.edit { it[THEME] = id }
     suspend fun setUnits(units: Units) = store.edit { it[UNITS] = units.name }
-    suspend fun setVoiceFollowsTheme(on: Boolean) = store.edit { it[VOICE_FOLLOWS] = on }
     suspend fun setTravelMode(mode: TravelMode) = store.edit { it[MODE] = mode.name }
     suspend fun setAutoDownloadUpdates(on: Boolean) = store.edit { it[AUTO_UPDATES] = on }
-    suspend fun setVoice(id: String) = store.edit { it[VOICE_ID] = id }
+    /** A voice pack, [Settings.PHONE_VOICE], or null for the world's own. */
+    suspend fun setVoice(id: String?) = store.edit {
+        it[VOICE_FOLLOWS] = id == null
+        if (id != null) it[VOICE_ID] = id
+    }
     suspend fun setFogOnMap(on: Boolean) = store.edit { it[FOG_ON_MAP] = on }
     suspend fun setMapAppearance(appearance: MapAppearance) = store.edit { it[MAP_APPEARANCE] = appearance.name }
     suspend fun setTrafficEnabled(on: Boolean) = store.edit { it[TRAFFIC_ENABLED] = on }

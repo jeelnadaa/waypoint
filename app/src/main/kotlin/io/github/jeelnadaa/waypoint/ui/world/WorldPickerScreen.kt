@@ -49,7 +49,7 @@ import io.github.jeelnadaa.waypoint.ui.Screen
 fun WorldPickerScreen(state: AppUiState, vm: MainViewModel, firstRun: Boolean) {
     val t = Wp.tokens
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
-        WpTopBar(stringResource(R.string.choose_world_title), onBack = if (firstRun) null else ({ vm.open(Screen.Map) }))
+        WpTopBar(stringResource(R.string.choose_world_title), onBack = if (firstRun) null else ({ vm.back() }))
         Text(stringResource(R.string.choose_world_subtitle), style = WpType.body, color = t.onSurfaceDim, modifier = Modifier.padding(horizontal = 20.dp))
         LazyColumn(Modifier.weight(1f).padding(top = 12.dp)) {
             items(state.themes, key = { it.id }) { pack ->

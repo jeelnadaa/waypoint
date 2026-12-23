@@ -13,11 +13,13 @@ import kotlinx.coroutines.withContext
  */
 class VoiceRepository(private val assets: AssetManager, private val downloaded: File? = null) {
     @Volatile private var cache: List<VoicePack>? = null
+    private val generation = java.util.concurrent.atomic.AtomicInteger()
 
     /** Forget loaded packs (after a pack was installed or removed). */
-    fun invalidate() { cache = null }
+    fun invalidate() { generation.incrementAndGet(); cache = null }
 
     suspend fun all(): List<VoicePack> = cache ?: withContext(Dispatchers.IO) {
+        val started = generation.get()
         val builtIn = assets.list(ROOT).orEmpty().map { it.substringBefore('/') }.filterNot { it.startsWith(".") }.distinct().sorted()
             .mapNotNull { folder ->
                 val dir = "$ROOT/$folder"
@@ -30,7 +32,10 @@ class VoiceRepository(private val assets: AssetManager, private val downloaded: 
             .sortedBy { it.name }.mapNotNull { dir ->
                 load(dir.name, PackLocation.Files(dir.absolutePath), { File(dir, "voice.json").readText() }) { File(dir, it).isFile }
             }
-        (builtIn + extra).also { cache = it }
+        (builtIn + extra).also {
+            // A list read while a pack was being installed does not have it: read again next time.
+            if (generation.get() == started) cache = it
+        }
     }
 
     private fun load(folder: String, location: PackLocation, json: () -> String, exists: (String) -> Boolean): VoicePack? = runCatching {
@@ -43,6 +48,9 @@ class VoiceRepository(private val assets: AssetManager, private val downloaded: 
     }.onFailure { Log.w(TAG, "Skipping voice '$folder': ${it.message}") }.getOrNull()
 
     suspend fun byId(id: String?): VoicePack? = id?.let { wanted -> all().firstOrNull { it.id == wanted } }
+
+    /** The voice that came with the app: it speaks when another one cannot. */
+    suspend fun builtIn(): VoicePack? = all().firstOrNull { !it.location.downloaded }
 
     companion object {
         const val ROOT = "voices"

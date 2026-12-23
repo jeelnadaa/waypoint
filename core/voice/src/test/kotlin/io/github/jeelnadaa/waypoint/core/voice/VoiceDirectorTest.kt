@@ -89,6 +89,26 @@ class VoiceDirectorTest {
         }
     }
 
+    private fun full(id: String) = VoicePack(
+        VoiceManifest(1, id, id, lines = mapOf("turn_left" to mapOf("500m" to listOf(VoiceClip("clips/l500.ogg", "Left."))), "exit_right" to mapOf("now" to listOf(VoiceClip("clips/xr.ogg", "Take the exit on the right."))))),
+        io.github.jeelnadaa.waypoint.core.model.PackLocation.Asset("voices/$id"),
+    )
+
+    @Test fun everyLineHasTheBuiltInVoiceBehindIt() {
+        val d = VoiceDirector(pack, tactical, Units.METRIC, backup = full("builtin"))
+        val e = GuidanceEvent(GuidanceEventType.MANEUVER, left, bucket = DistanceBuckets.snap(500.0, Units.METRIC))
+        assertThat(d.utteranceFor(e)!!.backup).isEqualTo("voices/builtin/clips/l500.ogg")
+        assertThat(VoiceDirector(null, tactical, Units.METRIC, backup = full("builtin")).utteranceFor(e)!!.backup).isNotNull()
+        // The built-in voice needs no other copy of itself.
+        assertThat(VoiceDirector(full("builtin"), tactical, Units.METRIC, backup = full("builtin")).utteranceFor(e)!!.backup).isNull()
+    }
+
+    @Test fun aRampIsAnnouncedByTheVoiceAsAnExit() {
+        val ramp = Maneuver(18, "Take the ramp on the right.", emptyList(), 0.0, 0.0, 1)
+        val u = VoiceDirector(full("x"), tactical, Units.METRIC).utteranceFor(GuidanceEvent(GuidanceEventType.MANEUVER, ramp, bucket = null))!!
+        assertThat(u.clip).isEqualTo("voices/x/clips/xr.ogg")
+    }
+
     @Test fun downloadedPacksPlayFromAbsolutePaths() {
         val downloaded = VoicePack(VoiceManifest.parse(packJson), io.github.jeelnadaa.waypoint.core.model.PackLocation.Files("/data/user/0/app/files/packs/voices/sergeant"))
         val d = VoiceDirector(downloaded, Lexicon.DEFAULT, Units.METRIC)

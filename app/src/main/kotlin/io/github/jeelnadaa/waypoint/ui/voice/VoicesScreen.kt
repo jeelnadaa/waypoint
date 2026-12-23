@@ -21,7 +21,6 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpIconButton
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIconTile
 import io.github.jeelnadaa.waypoint.core.designsystem.WpIcons
 import io.github.jeelnadaa.waypoint.core.designsystem.WpListRow
-import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.packs.PackKind
@@ -34,22 +33,27 @@ import io.github.jeelnadaa.waypoint.ui.Screen
 @Composable
 fun VoicesScreen(state: AppUiState, vm: MainViewModel) {
     val t = Wp.tokens
-    val s = state.settings
-    val follows = s?.voiceFollowsTheme ?: true
-    val activeId = if (follows) state.theme?.manifest?.defaultVoice else s.voiceId
-    val activeExists = state.voices.any { it.id == activeId }
+    val chosen = state.chosenVoice
     Column(Modifier.fillMaxSize().background(t.surface).statusBarsPadding().navigationBarsPadding()) {
         WpTopBar(stringResource(R.string.voice), onBack = { vm.open(Screen.Settings) })
-        WpSwitchRow(stringResource(R.string.voice_follows_world), follows, vm::setVoiceFollows, description = stringResource(R.string.voice_follows_sub))
         LazyColumn(Modifier.weight(1f)) {
+            item {
+                WpListRow(
+                    title = stringResource(R.string.voice_of_world),
+                    subtitle = state.worldVoiceName?.let { stringResource(R.string.voice_of_world_sub, it) } ?: stringResource(R.string.voice_follows_sub),
+                    leading = { WpIconTile(WpIcons.Globe, filled = chosen == null, size = 44.dp) },
+                    trailing = { if (chosen == null) Icon(WpIcons.Check, stringResource(R.string.world_selected), tint = t.accent) },
+                    onClick = { vm.chooseVoice(null) },
+                )
+            }
             items(state.voices, key = { it.id }) { pack ->
-                val selected = pack.id == activeId
+                val selected = pack.id == chosen
                 WpListRow(
                     title = pack.manifest.name,
                     subtitle = pack.manifest.description,
                     leading = { WpIconTile(WpIcons.Volume, filled = selected, size = 44.dp) },
                     trailing = {
-                        if (selected) Icon(WpIcons.Check, null, tint = t.accent)
+                        if (selected) Icon(WpIcons.Check, stringResource(R.string.world_selected), tint = t.accent)
                         WpIconButton(WpIcons.Play, stringResource(R.string.voice_sample, pack.manifest.name), { vm.previewVoice(pack.id) }, size = 44.dp)
                         if (pack.location.downloaded) {
                             WpIconButton(WpIcons.Trash, stringResource(R.string.pack_remove, pack.manifest.name), { vm.removePack(PackKind.VOICE, pack.id) }, size = 44.dp)
@@ -59,14 +63,14 @@ fun VoicesScreen(state: AppUiState, vm: MainViewModel) {
                 )
             }
             item {
-                val selected = !activeExists
+                val selected = chosen == Settings.PHONE_VOICE
                 WpListRow(
                     title = stringResource(R.string.voice_phone),
-                    subtitle = stringResource(R.string.voice_phone_sub),
+                    subtitle = stringResource(if (state.phoneCanSpeak == false) R.string.voice_phone_missing else R.string.voice_phone_sub),
                     leading = { WpIconTile(WpIcons.Volume, filled = selected, size = 44.dp) },
                     trailing = {
-                        if (selected) Icon(WpIcons.Check, null, tint = t.accent)
-                        WpIconButton(WpIcons.Play, stringResource(R.string.voice_sample, stringResource(R.string.voice_phone)), { vm.previewVoice(null) }, size = 44.dp)
+                        if (selected) Icon(WpIcons.Check, stringResource(R.string.world_selected), tint = t.accent)
+                        WpIconButton(WpIcons.Play, stringResource(R.string.voice_sample, stringResource(R.string.voice_phone)), { vm.previewVoice(Settings.PHONE_VOICE) }, size = 44.dp)
                     },
                     onClick = { vm.chooseVoice(Settings.PHONE_VOICE) },
                 )

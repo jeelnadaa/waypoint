@@ -195,10 +195,22 @@ class AppGraph(
         val theme = themes.byId(id)
         settings.setTheme(theme.id)
         worldPicked.tryEmit(theme.id)
-        val voice = theme.manifest.defaultVoice ?: return
-        if (settings.settings.first().voiceFollowsTheme && voices.byId(voice) == null) {
-            appScope.launch { packs.ensure(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, voice) }
-        }
+        fetchVoice()
+    }
+
+    /** Another voice, or null for the world's own. Who picks one wants to hear it, so a muted app speaks again. */
+    suspend fun useVoice(id: String?) {
+        settings.setVoice(id)
+        setMuted(false)
+        fetchVoice()
+    }
+
+    /** Downloads the voice in use when it is not on the phone (yet). Until then the built-in one speaks. */
+    suspend fun fetchVoice() {
+        val s = settings.settings.first()
+        val wanted = s.voiceWith(themes.byId(s.themeId).manifest.defaultVoice) ?: return
+        if (wanted == io.github.jeelnadaa.waypoint.core.data.Settings.PHONE_VOICE || voices.byId(wanted) != null) return
+        appScope.launch { packs.ensure(io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE, wanted) }
     }
 
     /** Fires after a pack was installed or removed, so screens reload worlds or voices. */

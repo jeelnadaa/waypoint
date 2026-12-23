@@ -39,6 +39,10 @@ import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.MainViewModel
 import io.github.jeelnadaa.waypoint.ui.Screen
 import io.github.jeelnadaa.waypoint.ui.UpdateUi
+import io.github.jeelnadaa.waypoint.ui.world.MapLayers
+import io.github.jeelnadaa.waypoint.ui.world.PacksOfflineRow
+import io.github.jeelnadaa.waypoint.ui.world.VoiceRow
+import io.github.jeelnadaa.waypoint.ui.world.WorldRow
 
 @Composable
 fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
@@ -57,13 +61,13 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
         }
 
         WpSectionHeader(stringResource(R.string.section_world))
-        WpListRow(stringResource(R.string.world), subtitle = state.theme?.manifest?.name, trailing = chevron, onClick = { vm.open(Screen.WorldPicker(firstRun = false)) })
-        val voiceName = run {
-            val id = if (s?.voiceFollowsTheme != false) state.theme?.manifest?.defaultVoice else s.voiceId
-            state.voices.firstOrNull { it.id == id }?.manifest?.name ?: stringResource(R.string.voice_phone)
-        }
-        WpListRow(stringResource(R.string.voice), subtitle = voiceName, trailing = chevron, onClick = { vm.open(Screen.Voices) })
-        WpSwitchRow(stringResource(R.string.voice_follows_world), s?.voiceFollowsTheme ?: true, vm::setVoiceFollows, description = stringResource(R.string.voice_follows_sub))
+        WorldRow(state, vm)
+        WpListRow(stringResource(R.string.all_worlds), subtitle = state.theme?.manifest?.name, trailing = chevron, onClick = { vm.open(Screen.WorldPicker(firstRun = false)) })
+        WpSectionHeader(stringResource(R.string.voice))
+        VoiceRow(state, vm)
+        WpListRow(stringResource(R.string.all_voices), subtitle = stringResource(R.string.all_voices_sub), trailing = chevron, onClick = { vm.open(Screen.Voices) })
+        PacksOfflineRow(state, vm)
+        MapLayers(state, vm)
 
         WpSectionHeader(stringResource(R.string.section_maps))
         WpListRow(stringResource(R.string.offline_maps), subtitle = stringResource(R.string.offline_maps_sub), trailing = chevron, onClick = { vm.open(Screen.Offline) })
@@ -76,21 +80,6 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             trailing = chevron,
             onClick = { vm.setUnits(if (s?.units == Units.IMPERIAL) Units.METRIC else Units.IMPERIAL) },
         )
-        val appearance = s?.mapAppearance ?: io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO
-        WpListRow(
-            stringResource(R.string.map_appearance),
-            subtitle = stringResource(when (appearance) {
-                io.github.jeelnadaa.waypoint.core.data.MapAppearance.AUTO -> R.string.appearance_auto
-                io.github.jeelnadaa.waypoint.core.data.MapAppearance.DAY -> R.string.appearance_day
-                io.github.jeelnadaa.waypoint.core.data.MapAppearance.NIGHT -> R.string.appearance_night
-            }),
-            trailing = chevron,
-            onClick = {
-                val entries = io.github.jeelnadaa.waypoint.core.data.MapAppearance.entries
-                vm.setMapAppearance(entries[(appearance.ordinal + 1) % entries.size])
-            },
-        )
-        WpSwitchRow(stringResource(R.string.traffic_layer), s?.trafficEnabled ?: false, vm::setTrafficEnabled, description = stringResource(R.string.traffic_layer_sub))
         val hasTrafficKey = !vm.effectiveTrafficKey(s).isNullOrBlank()
         WpListRow(
             stringResource(R.string.traffic_key_title),

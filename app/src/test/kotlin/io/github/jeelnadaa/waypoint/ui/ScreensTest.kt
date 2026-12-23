@@ -5,10 +5,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
@@ -105,12 +107,60 @@ class ScreensTest {
     @Test fun settingsShowsWorldAndTogglesUnits() {
         val vm = viewModel("street")
         show(vm) { SettingsScreen(it, vm) }
-        compose.onNodeWithText("Street City").assertIsDisplayed()
-        compose.onNodeWithText("Metric").performClick()
+        compose.onNodeWithText("Tactical Ops").assertIsDisplayed() // every world, right here
+        compose.onNodeWithText("World's own").assertIsSelected()
+        compose.onNodeWithText("Metric").performScrollTo().performClick()
         waitFor { vm.state.value.settings?.units == io.github.jeelnadaa.waypoint.core.model.Units.IMPERIAL }
-        compose.onNodeWithText("Auto (sunrise / sunset)").performClick()
+        compose.onNodeWithText("Day").performScrollTo().performClick()
         waitFor { vm.state.value.settings?.mapAppearance == io.github.jeelnadaa.waypoint.core.data.MapAppearance.DAY }
+        compose.onNodeWithText("Settings").performScrollTo()
         compose.onRoot().captureRoboImage("src/test/screenshots/settings_street.png")
+    }
+
+    /** The same choice, wherever it is made: the sheet over the map, Settings and the voice list always agree. */
+    @Test fun worldAndVoiceAreTheSameOnTheMapAndInSettings() {
+        val vm = viewModel("street")
+        val phone = io.github.jeelnadaa.waypoint.core.data.Settings.PHONE_VOICE
+        vm.toggleMute()
+        show(vm) { s ->
+            when {
+                s.screen == Screen.Voices -> io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(s, vm)
+                s.screen == Screen.Settings -> SettingsScreen(s, vm)
+                s.quickOpen -> io.github.jeelnadaa.waypoint.ui.home.QuickSheet(s, vm)
+                else -> io.github.jeelnadaa.waypoint.ui.home.BrowseOverlay(s, null, vm) {}
+            }
+        }
+        waitFor { vm.state.value.muted && vm.state.value.voices.isNotEmpty() }
+        compose.onRoot().captureRoboImage("src/test/screenshots/browse_muted_street.png")
+        compose.onNodeWithContentDescription("World, voice and map. The voice is muted.").performClick() // silence is never a secret
+        waitFor { vm.state.value.quickOpen }
+        compose.onNodeWithText("Sergeant").performScrollTo().performClick()
+        waitFor { vm.state.value.chosenVoice == "sergeant" && !vm.state.value.muted } // who picks a voice wants to hear it
+        compose.onNodeWithText("Frontier").performScrollTo().performClick()
+        waitFor { vm.state.value.theme?.id == "frontier" }
+        compose.onRoot().captureRoboImage("src/test/screenshots/quick_browse_frontier.png")
+        vm.showQuick(false)
+
+        vm.open(Screen.Settings)
+        waitFor { vm.state.value.screen == Screen.Settings }
+        compose.onNodeWithText("Sergeant").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Sergeant speaks").assertExists()
+        compose.onNodeWithText("Phone voice").performScrollTo().performClick()
+        waitFor { vm.state.value.chosenVoice == phone }
+
+        vm.open(Screen.Voices)
+        waitFor { vm.state.value.screen == Screen.Voices }
+        compose.onNodeWithText("World's own").performClick()
+        waitFor { vm.state.value.chosenVoice == null }
+        assertThat(vm.back()).isTrue()
+        compose.waitForIdle()
+        compose.onNodeWithText("World's own").performScrollTo().assertIsSelected()
+        // Frontier's own voice is a download: until it is here the built-in one speaks.
+        assertThat(vm.state.value.speakingVoiceName).isEqualTo("Sergeant")
+        assertThat(vm.back()).isTrue()
+        vm.showQuick(true)
+        waitFor { vm.state.value.quickOpen && vm.state.value.screen == Screen.Map }
+        compose.onNodeWithText("World's own").performScrollTo().assertIsSelected()
     }
 
     @Test fun searchShowsSavedAndRecentsBeforeTyping() {
@@ -272,7 +322,7 @@ class ScreensTest {
         val vm = viewModel("tactical")
         show(vm) { io.github.jeelnadaa.waypoint.ui.voice.VoicesScreen(it, vm) }
         compose.onNodeWithText("Phone voice").assertIsDisplayed()
-        compose.onNodeWithText("Voice follows world").assertIsDisplayed()
+        compose.onNodeWithText("World's own").assertIsDisplayed()
         compose.onNodeWithText("Phone voice").performClick()
         waitFor { vm.state.value.settings?.voiceId == io.github.jeelnadaa.waypoint.core.data.Settings.PHONE_VOICE }
         assertThat(vm.state.value.settings?.voiceFollowsTheme).isFalse()
