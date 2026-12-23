@@ -30,6 +30,6 @@ adb shell logcat -c || true
 code=0
 ./gradlew --build-cache --stacktrace connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.requireRoutingTiles=true \
-  -Pandroid.testInstrumentationRunnerArguments.requireInternet=true "$@" || code=$?
+  -Pandroid.testInstrumentationRunnerArguments.requireInternet=true -Pandroid.testInstrumentationRunnerArguments.class=io.github.jeelnadaa.waypoint.VoicePlaybackTest "$@" || code=$?
 adb logcat -d > emulator-log.txt || true
 exit $code

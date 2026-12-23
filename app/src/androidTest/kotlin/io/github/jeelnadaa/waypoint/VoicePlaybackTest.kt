@@ -47,6 +47,47 @@ class VoicePlaybackTest {
         }
     }
 
+    /** Android closes the speech service whenever it likes: for an update, or for want of memory. */
+    @Test fun aSpeechServiceThatDiesMidSentenceDoesNotSilenceTheApp() = runBlocking {
+        val player = app.graph.voicePlayer
+        val sergeant = app.graph.voices.byId("sergeant")!!
+        val sentence = Utterance("In five hundred metres, turn left onto the long road that leads past the old station and over the bridge to the other side of the river.", null, "Guide")
+        instrumentation.runOnMainSync { player.say(sentence) }
+        assertTrue("the sentence starts", wait(20) { player.speaking.value === sentence })
+        SystemClock.sleep(2_500)
+        Shots.shell("am force-stop com.google.android.tts")
+        assertTrue("the sentence ends", wait(25) { player.speaking.value !== sentence })
+        for (event in listOf("turn_right", "arrive")) {
+            val clip = sergeant.clips(event, "now").first().let { Utterance(it.text, sergeant.location.path(it.file), "Sergeant") }
+            instrumentation.runOnMainSync { player.say(clip) }
+            assertTrue("$event is spoken", wait(10) { player.speaking.value === clip })
+            assertTrue("$event ends", wait(15) { player.speaking.value !== clip })
+        }
+        // And the phone's voice is back for the next sentence.
+        val next = Utterance("Turn right.", null, "Guide")
+        instrumentation.runOnMainSync { player.say(next) }
+        assertTrue("the phone speaks again", wait(20) { player.speaking.value === next })
+        assertTrue("and finishes", wait(20) { player.speaking.value !== next })
+    }
+
+    @Test fun aDownloadedVoiceIsHeard() = runBlocking {
+        Shots.needInternet()
+        val player = app.graph.voicePlayer
+        val kind = io.github.jeelnadaa.waypoint.core.packs.PackKind.VOICE
+        app.graph.packs.ensure(kind, "sage")
+        val sage = checkNotNull(app.graph.voices.byId("sage")) { "sage did not arrive: ${app.graph.packs.state.value.find(kind, "sage")}" }
+        for (event in listOf("depart", "turn_left", "arrive")) {
+            val clip = sage.clips(event, "now").first().let { Utterance(it.text, sage.location.path(it.file), "Sage") }
+            val from = SystemClock.uptimeMillis()
+            instrumentation.runOnMainSync { player.say(clip) }
+            assertTrue("$event starts", wait(10) { player.speaking.value === clip })
+            assertTrue("$event ends", wait(20) { player.speaking.value !== clip })
+            val took = SystemClock.uptimeMillis() - from
+            Log.i("VoicePlaybackTest", "sage $event took $took ms")
+            assertTrue("$event was played, not skipped ($took ms)", took > 1_900)
+        }
+    }
+
     private fun wait(seconds: Int, condition: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + seconds * 1000
         while (SystemClock.uptimeMillis() < end) { if (condition()) return true; SystemClock.sleep(30) }
