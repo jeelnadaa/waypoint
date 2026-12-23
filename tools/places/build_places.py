@@ -40,6 +40,7 @@ sys.path.insert(0, str(ROOT / "tools" / "themegen"))
 import categories as cat  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import foursquare as fsq  # noqa: E402
 import homes  # noqa: E402
 import localities  # noqa: E402
 
@@ -47,8 +48,8 @@ REGIONS = ROOT / "tools" / "routing" / "regions.json"
 SCHEMA = 1
 TILE_ZOOM = 16
 SEQ_BITS = 20
-MIN_CONFIDENCE = 0.35
-HOME_CONFIDENCE = 0.1  # housing societies: checked against the map, the unsure ones stand as right as the others
+MIN_CONFIDENCE = 0.35  # from here on an entry stands for itself
+LOW_CONFIDENCE = 0.1  # below that a business comes last, and only when nothing of its name is near
 CROWD = 14  # this many places on one exact point: a made-up position
 PART_SIZE = 1_900_000_000
 S3 = "overturemaps-us-west-2"
@@ -227,6 +228,23 @@ def tidy_name(name: str) -> str | None:
 
 # --- OpenStreetMap ---------------------------------------------------------------------------------------------------
 
+# Things people look for whatever their name is: "petrol pump", "toilet", "ATM". (what it is called, how near another one of the kind may be)
+NAMELESS = {"fuel": ("Petrol pump", 120), "charging-station": ("EV charging station", 60), "atm": ("ATM", 25), "toilet": ("Toilets", 40), "drinking-water": ("Drinking water", 40), "parking": ("Parking", 60),
+            "hospital": ("Hospital", 250), "doctor": ("Clinic", 80), "pharmacy": ("Medical store", 60), "police": ("Police", 200), "fire-station": ("Fire station", 300), "post": ("Post office", 200), "bank": ("Bank", 60),
+            "school": ("School", 250), "hinduism": ("Temple", 80), "religious-muslim": ("Mosque", 80), "religious-christian": ("Church", 80), "sikhism": ("Gurudwara", 80), "religious-buddhist": ("Buddhist temple", 80),
+            "place-of-worship": ("Place of worship", 80)}
+
+
+def nameless(tags) -> str | None:
+    """What to call an object without a name: its brand or operator, or what it is."""
+    hit = osm_icon(tags)
+    if not hit or hit[0] not in NAMELESS or tags.get("access") in ("private", "no") or "yes" in (tags.get("disused"), tags.get("abandoned")):
+        return None
+    whose = tidy_name(tags.get("brand") or tags.get("operator") or "") if hit[0] in ("fuel", "charging-station", "atm", "bank", "pharmacy", "hospital") else None
+    what = NAMELESS[hit[0]][0]
+    return f"{whose} {what}" if whose and hit[0] in ("atm", "charging-station") and what.lower() not in whose.lower() else whose or what
+
+
 def osm_icon(tags) -> tuple[str, str] | None:
     """(icon, label) of an OSM object, using the same table as the map style."""
     by_value = {}
@@ -300,10 +318,12 @@ def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
     # Areas, because the largest places (campuses, malls, forts, whole neighbourhoods) are often relations.
     fp = (osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations(index)
           .with_areas(osmium.filter.KeyFilter("name"), osmium.filter.KeyFilter(*keys))
-          .with_filter(osmium.filter.KeyFilter("name")).with_filter(osmium.filter.KeyFilter(*keys)))
+          .with_filter(osmium.filter.KeyFilter("name", "amenity")).with_filter(osmium.filter.KeyFilter(*keys)))
     for o in fp:
         tags = o.tags
         name = tidy_name(tags.get("name:en") or tags.get("name") or "")
+        called = name is not None
+        name = name or (nameless(tags) if "amenity" in tags else None)
         if not name or "route" in tags:
             continue
         kind = None
@@ -329,7 +349,7 @@ def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
                     roads.append((name, tags["highway"], mid[0], mid[1], size, o.id * 10 + 2))
                 continue
             lat, lon, ref = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), o.id * 10 + 2
-        kind = area_kind(tags, name, o.is_node())
+        kind = area_kind(tags, name, o.is_node()) if called else None
         if kind:
             areas.append((name, kind, lat, lon, int(re.sub(r"\D", "", tags.get("population", "")) or 0), ref, other_names(tags, name)))
             continue
@@ -343,7 +363,7 @@ def read_osm(pbf: pathlib.Path, index: str) -> tuple[list, list, list]:
         if hit:
             addr = ", ".join(x for x in (" ".join(y for y in (tags.get("addr:housenumber"), tags.get("addr:street")) if y), tags.get("addr:suburb")) if x)
             pois.append({"name": name, "icon": hit[0], "label": hit[1], "lat": lat, "lon": lon, "addr": addr, "brand": tags.get("brand", ""),
-                         "phone": phone(tags.get("phone") or tags.get("contact:phone")), "web": website(tags.get("website") or tags.get("contact:website")), "ref": ref, "alt": other_names(tags, name)})
+                         "phone": phone(tags.get("phone") or tags.get("contact:phone")), "web": website(tags.get("website") or tags.get("contact:website")), "ref": ref, "alt": other_names(tags, name), "nameless": not called})
     return pois, areas, roads
 
 
@@ -354,12 +374,13 @@ def latest_release() -> str:
         return sorted(re.findall(r"<Prefix>release/([\d\-.]+)/</Prefix>", r.read().decode()))[-1]
 
 
+FOURSQUARE_CONFIDENCE = 0.09  # after everything Overture has
 FOURSQUARE = "s3://us-west-2.opendata.source.coop/fused/fsq-os-places/2025-02-06/places/*.parquet"
 
 
 def read_foursquare(source: str, bbox: list[float], country: str | None, remote: bool):
-    """Foursquare's open places (Apache-2.0, the last release anyone can read without an account), in the shape of
-    [read_overture]'s rows. Only what the other sources lack: blocks of flats, and addresses that name a society."""
+    """Foursquare's open places (Apache-2.0, the last release anyone can read without an account):
+    (name, category as in Overture or None, latitude, longitude, address, city, label, phone, website)."""
     import duckdb
 
     db = duckdb.connect()
@@ -369,11 +390,11 @@ def read_foursquare(source: str, bbox: list[float], country: str | None, remote:
     w, s, e, n = bbox
     where = f"longitude between {w} and {e} and latitude between {s} and {n} and date_closed is null" + (f" and country = '{country}'" if country else "")
     # Many unrelated names on one exact point: made-up positions.
-    cur = db.execute(f"""select name, case when label like '%Apartment or Condo%' then 'apartment' when label like '%Housing Development%' or label like '%Residential Building%' then 'housing_or_property_service' end,
-        latitude, longitude, address, locality from (select *, cast(fsq_category_labels as varchar) as label, count(*) over (partition by round(latitude, 5), round(longitude, 5)) as crowd from read_parquet('{source}') where {where})
+    cur = db.execute(f"""select name, label, latitude, longitude, address, locality, tel, website, cast(date_refreshed as varchar) from (select *, cast(fsq_category_labels as varchar) as label, count(*) over (partition by round(latitude, 5), round(longitude, 5)) as crowd from read_parquet('{source}') where {where})
         where crowd < {CROWD} and name is not null""")
     while rows := cur.fetchmany(50_000):
-        yield from rows
+        for name, label, lat, lon, addr, city, tel, web, seen in rows:
+            yield name, fsq.category(label, seen), lat, lon, addr, city, fsq.leaf(label), tel, web
 
 
 def read_overture(source: str, bbox: list[float], country: str | None, remote: bool):
@@ -384,12 +405,12 @@ def read_overture(source: str, bbox: list[float], country: str | None, remote: b
     if remote:
         db.execute("install httpfs; load httpfs; set s3_region='us-west-2'")
     w, s, e, n = bbox
-    homes_too = ", ".join(f"'{c}'" for c in homes.UNSURE)
-    where = f"(confidence >= {MIN_CONFIDENCE} or confidence >= {HOME_CONFIDENCE} and basic_category in ({homes_too})) and bbox.xmin between {w} and {e} and bbox.ymin between {s} and {n} and coalesce(operating_status, 'open') <> 'permanently_closed'"
+    # Of the unsure ones, those that do not even know what they are must have an address.
+    where = f"(confidence >= {MIN_CONFIDENCE} or confidence >= {LOW_CONFIDENCE} and (basic_category is not null or confidence >= 0.2 and addresses[1].freeform is not null)) and bbox.xmin between {w} and {e} and bbox.ymin between {s} and {n} and coalesce(operating_status, 'open') <> 'permanently_closed'"
     if country:
         where += f" and addresses[1].country = '{country}'"
     cur = db.execute(f"""select coalesce(names.common['en'], names.primary), basic_category, taxonomy.hierarchy, confidence, bbox.ymin, bbox.xmin,
-        addresses[1].freeform, addresses[1].locality, addresses[1].region, phones[1], websites[1], brand.names.primary
+        addresses[1].freeform, addresses[1].locality, addresses[1].region, phones[1], websites[1], brand.names.primary, addresses[1].postcode
         from read_parquet('{source}', hive_partitioning=1) where {where}""")
     while rows := cur.fetchmany(50_000):
         yield from rows
@@ -443,7 +464,21 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
 
     icon_no = {k: i for i, k in enumerate(ICONS)}
     dup: set = set()
-    overture = [r for r in overture if tidy_name(r[0] or "") and (r[3] >= MIN_CONFIDENCE or homes.kind_of(tidy_name(r[0]), r[1], bool(r[9] or r[10])))]
+    exact: dict[str, list] = defaultdict(list)  # buildings, societies and chowks: small enough to stand for an address
+    overture = [r for r in overture if tidy_name(r[0] or "")]
+    pins: dict[str, list] = defaultdict(list)
+    for r in overture:
+        if len(r) > 12 and (code := re.sub(r"\s", "", r[12] or "")) and re.fullmatch(r"[1-8]\d{5}", code) and r[3] >= MIN_CONFIDENCE:
+            pins[code].append((r[4], r[5]))
+    # Last of all what only Foursquare has. Blocks of flats have their own way in, below.
+    flats = []
+    for name, category, lat, lon, addr, city, *more in foursquare:
+        if category and more and category not in homes.CATEGORIES:
+            if tidy_name(name):
+                overture.append((name, category, ["", more[0]], FOURSQUARE_CONFIDENCE, lat, lon, addr, city, None, more[1], more[2], None))
+        else:
+            flats.append((name, category, lat, lon, addr, city))
+    foursquare = flats
     residences: list = []  # (name, kind, lat, lon, confidence, address, city)
     city_of = Nearest(((a[0], a[2], a[3], city_reach(a[1], a[4])) for a in areas if a[1] in ("city", "town")), 60_000)
     votes: dict = defaultdict(lambda: defaultdict(int))  # OpenStreetMap towns do not say their state: the shops there do
@@ -467,9 +502,14 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
     sights: dict[str, list] = defaultdict(list)  # "near Red Fort" does not make Red Fort a neighbourhood
     # Businesses without a real address are often pinned to one spot in the middle of the city: many unrelated
     # names on exactly the same point. Their position means nothing, so they are left out.
+    # The unsure ones do not count against the others.
     crowd: dict = defaultdict(int)
+    solid_crowd: dict = defaultdict(int)
     for r in overture:
-        crowd[(round(r[4], 5), round(r[5], 5))] += 1
+        spot = (round(r[4], 5), round(r[5], 5))
+        crowd[spot] += 1
+        if r[3] >= MIN_CONFIDENCE:
+            solid_crowd[spot] += 1
     # Best entry first, so duplicates are dropped in favour of it. Taken off the end to free memory: a country is millions.
     overture.sort(key=lambda r: r[3])
     # Sights, malls, parks and stations exist once: remember where, OpenStreetMap's (precise) ones first.
@@ -484,18 +524,42 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         if always or localities.SUFFIX.get(localities.canon(name.split()[-1])) == "building":
             known_names[key].append((lat, lon))
 
+    # What is there already: an unsure entry is often a second page of a shop that is known. The same name within about
+    # a kilometre, or a longer or shorter form of it within 120 m.
+    same: set = set()
+    close_by: dict = defaultdict(list)
+
+    def take_note(n, lat, lon):
+        same.add((n, math.floor(lat * 100), math.floor(lon * 100)))
+        if len(n) >= 6:
+            close_by[(math.floor(lat * 800), math.floor(lon * 800))].append((n, lat, lon))
+
+    def there_already(n, lat, lon):
+        y, x = math.floor(lat * 100), math.floor(lon * 100)
+        if any((n, y + dy, x + dx) in same for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+            return True
+        y, x = math.floor(lat * 800), math.floor(lon * 800)
+        return len(n) >= 6 and any((m in n or n in m) and meters(lat, lon, a, o) < 120
+                                   for dy in (-1, 0, 1) for dx in (-1, 0, 1) for m, a, o in close_by.get((y + dy, x + dx), ()))
+
+    lost: list = []  # pinned on a made-up spot, but with an address
     while overture:
-        name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand = overture.pop()
-        if crowd[(round(lat, 5), round(lon, 5))] >= CROWD:
-            stats["misplaced"] += 1
-            continue
+        name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand, *_ = overture.pop()
         name = tidy_name(name)
+        if (solid_crowd if conf >= MIN_CONFIDENCE else crowd).get((round(lat, 5), round(lon, 5)), 0) >= CROWD:
+            stats["misplaced"] += 1
+            if addr and category and conf >= MIN_CONFIDENCE:
+                lost.append((name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand))
+            continue
         n = norm(name)
         key = (n, round(lat * 1500), round(lon * 1500))  # the same business listed twice at one address
         if key in dup:
             stats["duplicate"] += 1
             continue
         dup.add(key)
+        if conf < MIN_CONFIDENCE and category not in homes.CATEGORIES and there_already(n, lat, lon):
+            stats["duplicate"] += 1
+            continue
         if home := homes.kind_of(name, category, bool(tel or web)):
             residences.append((home[1], home[0], lat, lon, conf, addr or "", city or ""))
             continue
@@ -505,6 +569,8 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         icon, weight = OVERTURE.get(category or "") or GROUPS.get(hierarchy[0] if hierarchy else "", ("briefcase", 5))
         label = pretty(hierarchy[-1] if hierarchy else category)
         tel, web = phone(tel), website(web)
+        if conf < MIN_CONFIDENCE:
+            weight = min(weight, 24)  # nothing unsure is a landmark
         rank = weight + (conf - MIN_CONFIDENCE) * 34 + (7 if brand else 0) + (3 if web else 0) + (1 if tel else 0)
         ref, alt = None, ""
         if icon == "fuel" and LPG.search(name):
@@ -549,22 +615,32 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
             where = town(lat, lon) or where  # "Opp. Kargil Chowk" is not a city
         addr = re.sub(r"\s+", " ", addr or "").strip(" ,")[:110]
         add(name, icon_no[icon], label, rank, lat, lon, addr, where, tel, web, ref, " ".join(x for x in (alt, brand if brand and norm(brand) not in n else "", WORDS.get(icon, "")) if x))
-        stats["overture"] += 1
+        take_note(n, lat, lon)
+        stats["overture" if conf >= MIN_CONFIDENCE else "unsure" if conf >= LOW_CONFIDENCE else "foursquare"] += 1
     weights = {}
     for icon, w in [*OVERTURE.values(), *GROUPS.values()]:
         weights[icon] = max(w, weights.get(icon, 0))
     weights.update({"rail-metro": 54, "rail": 52})
     known: dict = defaultdict(list)  # a hospital mapped both as a point and as grounds is one hospital
-    for p in sorted(pois, key=lambda p: not p.get("used")):
+    by_kind: dict = defaultdict(list)
+    for p in sorted(pois, key=lambda p: (bool(p.get("nameless")), not p.get("used"))):
         spots = known[(p["n"], p["icon"])]
         twice = any(meters(p["lat"], p["lon"], *s) < 400 for s in spots)
         spots.append((p["lat"], p["lon"]))
+        if p.get("nameless"):
+            what, near = NAMELESS[p["icon"]]
+            twice = any(meters(p["lat"], p["lon"], *s) < near for s in by_kind.get((p["icon"], math.floor(p["lat"] * 200), math.floor(p["lon"] * 200)), ()))
+            if not twice:
+                stats["nameless"] += 1
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                by_kind[(p["icon"], math.floor(p["lat"] * 200) + dy, math.floor(p["lon"] * 200) + dx)].append((p["lat"], p["lon"]))
         if not p.get("used") and not twice:
             building_soon = p["label"] == "Station under construction"
             if is_landmark(p["icon"]):
                 sights[localities.canon(p["name"])].append((p["lat"], p["lon"]))
             note_name(p["name"], p["lat"], p["lon"], always=p["icon"] in ("park", "bus", "shopping-mall"))
-            add(p["name"], icon_no[p["icon"]], p["label"], 30 if building_soon else weights.get(p["icon"], 16) + (0 if p["label"] == "Bus stop" else 16), p["lat"], p["lon"], p["addr"], town(p["lat"], p["lon"]), p["phone"], p["web"], p["ref"],
+            add(p["name"], icon_no[p["icon"]], p["label"], 30 if building_soon else weights.get(p["icon"], 16) + (0 if p["label"] == "Bus stop" or p.get("nameless") else 16), p["lat"], p["lon"], p["addr"], town(p["lat"], p["lon"]), p["phone"], p["web"], p["ref"],
                 " ".join(x for x in (p.get("alt", ""), p["brand"] if norm(p["brand"]) not in p["n"] else "", WORDS.get(p["icon"], "")) if x))
             stats["osm"] += 1
     seen_areas: dict = {}
@@ -579,6 +655,7 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         icon, rank = PLACE_KINDS[kind]
         if kind in ("junction", "society", "building"):
             ref = None  # the base map does not draw these, so the app does
+            exact[localities.canon(name)].append((lat, lon))
             alt = [" ".join(x for x in (*alt, WORDS[icon]) if x)]
         add(name, icon_no[icon], KIND_LABEL.get(kind) or pretty(kind),
             rank + min(12, math.log10(population + 1) * 2 if population else 0) - (0 if population or kind not in ("city", "town") else 6), lat, lon, None, None if kind in ("city", "town") and city_of(lat, lon) == name and not state_of.get(name) else state_of.get(name) if kind == "city" else town(lat, lon), None, None, ref, " ".join(alt))
@@ -610,6 +687,7 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
             stats["duplicate"] += 1
             continue
         known_names[key].append((lat, lon))
+        exact[key].append((lat, lon))
         icon, rank = PLACE_KINDS["building" if kind == "block of flats" else kind]
         label = {"society": "Housing society", "block of flats": "Building"}.get(kind) or pretty(kind)
         if name.islower():
@@ -628,6 +706,29 @@ def build(dest: pathlib.Path, overture, osm: tuple[list, list, list], region: di
         label = {"road": "Road", "society": "Housing society"}.get(kind) or pretty(kind)
         add(name, icon_no[icon], label, rank, lat, lon, None, town(lat, lon), None, None, None, " ".join(x for x in (alt, WORDS.get(icon, "")) if x))
         stats["from addresses"] += 1
+        if kind in ("junction", "society", "building"):
+            exact[localities.canon(name)].append((lat, lon))
+
+    # Businesses pinned on a made-up spot go to the building, society or chowk their address names, when there is one of
+    # that name around.
+    for name, category, hierarchy, conf, lat, lon, addr, city, state, tel, web, brand in lost:
+        for spot_kind, spot_name in localities.named_in(addr, localities.plain(city or "")):
+            spots = [p for p in exact.get(localities.canon(spot_name), ()) if meters(lat, lon, *p) < 30_000] if spot_kind in ("building", "society", "junction") else []
+            if spots and all(meters(*spots[0], *p) < 400 for p in spots) and not there_already(norm(name), *spots[0]):
+                icon, weight = OVERTURE.get(category) or GROUPS.get((hierarchy or [""])[0], ("briefcase", 5))
+                a, o = spots[0]
+                add(name, icon_no[icon], pretty((hierarchy or [category])[-1]), min(weight, 24), a, o, re.sub(r"\s+", " ", addr).strip(" ,")[:110], town(a, o), phone(tel), website(web), None, WORDS.get(icon, ""))
+                take_note(norm(name), a, o)
+                stats["placed by address"] += 1
+                break
+
+    # PIN codes, in the middle of the businesses that have them.
+    for code, points in pins.items():
+        spot = localities.middle(points)
+        if len(points) >= 5 and sorted(meters(*spot, *p) for p in points)[len(points) // 2] < 8_000:
+            # 0: not an object of the map, and not one to draw on it either.
+            add(code, icon_no["locality"], "PIN code", 50, *spot, None, town(*spot), None, None, 0, "pincode pin code postal")
+            stats["pin codes"] += 1
 
     # The locality of every row: shown where there is no address, and searchable ("pharmacy palanpur").
     around = {"suburb": 1_800, "quarter": 1_200, "neighbourhood": 1_000, "village": 1_500, "hamlet": 800, "locality": 900, "borough": 2_000}
@@ -749,6 +850,9 @@ def main():
         raise SystemExit(f"only {stats['total']:,} places: refusing to publish")
     area = package(region, db, pathlib.Path(args.out), version, stats["total"])
     print(f"{region['id']}: {area['count']:,} places, {area['size'] / 1e6:.0f} MB on the phone, {sum(p['size'] for p in area['parts']) / 1e6:.0f} MB download")
+    if sys.platform == "linux":
+        import resource
+        print(f"most memory used: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6:.1f} GB")
 
 
 if __name__ == "__main__":

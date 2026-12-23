@@ -2,6 +2,7 @@
 # pre-release: the app streams them from there or downloads them for offline use. Regions: tools/routing/regions.json.
 name: Buildings
 
+# Started by data-refresh.yml when due, or by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +10,6 @@ on:
         description: "Region id from tools/routing/regions.json"
         required: false
         default: "india"
-  schedule:
-    - cron: "17 2 9 1,7 *"   # twice a year: outlines from aerial photos change slowly
 
 permissions:
   contents: read

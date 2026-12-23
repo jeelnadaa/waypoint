@@ -2,6 +2,7 @@
 # PMTiles file, published to the "basemap" pre-release. Regions: tools/routing/regions.json.
 name: Base map
 
+# Started by data-refresh.yml when due, or by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +10,6 @@ on:
         description: "Region id from tools/routing/regions.json"
         required: false
         default: "india"
-  schedule:
-    - cron: "23 1 12 * *"   # monthly: fresh OpenStreetMap data
 
 permissions:
   contents: read
@@ -59,7 +58,7 @@ jobs:
           ls -l map.pmtiles
           rm -rf data
       - name: Pack
-        run: python tools/basemap/build_basemap.py pack "$REGION" map.pmtiles dist/own.json --out dist
+        run: python tools/basemap/build_basemap.py pack "$REGION" map.pmtiles dist/own.json --out dist --version "$(python tools/refresh/refresh.py version basemap "$REGION")"
       - name: Publish to the basemap release
         env:
           GH_TOKEN: ${{ github.token }}

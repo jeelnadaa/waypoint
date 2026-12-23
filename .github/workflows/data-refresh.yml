@@ -1,0 +1,33 @@
+# Keeps the downloadable data fresh (SPEC.md §4.2): every day it starts the builds that are due, so one that failed is
+# tried again the next day. Fails, and so sends an e-mail, when something has not been renewed for far too long.
+name: Data refresh
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write   # start builds, keep schedules switched on
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the tool
+        run: |
+          pip install -q pytest
+          python3 -m pytest -q tools/refresh/tests
+      - name: Start what is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/refresh/refresh.py run

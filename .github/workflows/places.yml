@@ -2,6 +2,7 @@
 # "places" pre-release, where the app downloads it (SPEC.md §7.3). Regions: tools/routing/regions.json.
 name: Places database
 
+# Started by data-refresh.yml when due, or by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +10,6 @@ on:
         description: "Region id from tools/routing/regions.json (empty = all regions)"
         required: false
         default: ""
-  schedule:
-    - cron: "41 3 5 * *"   # monthly: fresh OpenStreetMap and Overture data
 
 permissions:
   contents: read
@@ -65,7 +64,10 @@ jobs:
       - name: Build the database
         env:
           PYTHONUNBUFFERED: "1"
-        run: python tools/places/build_places.py "${{ matrix.region }}" --work work --out dist
+          REGION: ${{ matrix.region }}
+        run: |
+          export PLACES_VERSION=$(python tools/refresh/refresh.py version places "$REGION")
+          python tools/places/build_places.py "$REGION" --work work --out dist
 
       - name: Publish to the places release
         env:

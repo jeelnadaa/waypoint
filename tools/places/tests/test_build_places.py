@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import build_places as b  # noqa: E402
+import foursquare  # noqa: E402
 import homes  # noqa: E402
 import localities  # noqa: E402
 
@@ -43,9 +44,10 @@ def test_same_place_in_both_sources_becomes_one_with_the_best_of_each(tmp_path):
 
 def test_misplaced_and_duplicate_entries_are_dropped(tmp_path):
     crowd = [row(f"Shop number {i}", "shopping", 28.6, 77.2) for i in range(b.CROWD)]
+    crowd += [row(f"Unsure shop {i}", "shopping", 28.7, 77.3, conf=0.2) for i in range(b.CROWD)] + [row("Ravi Electricals", "shopping", 28.7, 77.3)]
     db = make(tmp_path, [*crowd, row("India Gate", "monument", 28.6129, 77.2295), row("India Gate, New Delhi", "monument", 28.62, 77.23, conf=0.5),
                          row("KFC", "fast_food_restaurant", 28.6129, 77.2295), row("KFC", "fast_food_restaurant", 28.63, 77.22)])
-    assert sorted(r[0] for r in db.execute("select name from place")) == ["India Gate", "KFC", "KFC"]
+    assert sorted(r[0] for r in db.execute("select name from place")) == ["India Gate", "KFC", "KFC", "Ravi Electricals"]  # unsure entries do not push out a good one
 
 
 def test_search_finds_any_word_and_everyday_category_words(tmp_path):
@@ -179,4 +181,53 @@ def test_societies_are_on_the_map_once_even_when_the_source_is_unsure(tmp_path):
                  row("Home", "historic_site", 23.041, 72.55, **bare), row("Rajwada Fort", "historic_site", 23.042, 72.55), row("Unsure Cafe", "cafe", 23.043, 72.55, conf=0.2)],
             ([], [("Vrundavan Society", "society", 23.01, 72.5, 0, 0)], []), DELHI, 20261222, log=lambda *_: None, foursquare=fsq)
     found = sqlite3.connect(db).execute("select p.name, l.text from place p join label l on l.id = p.label order by 1").fetchall()
-    assert found == [("Kaladeep", "Housing society"), ("Milan Park Society", "Housing society"), ("Rajwada Fort", "Historic site"), ("Riviera Blues", "Building"), ("Swagat Society", "Housing society"), ("Vrundavan Society", "Housing society")]
+    assert found == [("Kaladeep", "Housing society"), ("Milan Park Society", "Housing society"), ("Rajwada Fort", "Historic site"), ("Riviera Blues", "Building"), ("Swagat Society", "Housing society"), ("Unsure Cafe", "Cafe"), ("Vrundavan Society", "Housing society")]
+
+
+def test_unsure_places_are_kept_but_come_last(tmp_path):
+    db = make(tmp_path, [row("Blue Tokai Coffee", "cafe", 28.6, 77.2), row("Blue Tokai Coffee", "cafe", 28.604, 77.203, conf=0.2), row("Blue Tokai", "cafe", 28.6004, 77.2, conf=0.2),
+                         row("Sharma General Store", "shopping", 28.61, 77.21, conf=0.12), row("Grand Fort View", "monument", 28.7, 77.3, conf=0.12)])
+    rank = dict(db.execute("select name, rank from place").fetchall())
+    assert set(rank) == {"Blue Tokai Coffee", "Sharma General Store", "Grand Fort View"}  # a second page of a known shop adds nothing
+    assert rank["Sharma General Store"] < rank["Blue Tokai Coffee"] and rank["Grand Fort View"] <= 24
+
+
+def test_foursquare_fills_the_gaps_and_leaves_out_what_is_old_or_no_place(tmp_path):
+    assert foursquare.category("[Retail > Hardware Store]", "2021-01-01") == "hardware_home_and_garden_store"
+    assert foursquare.category("[Retail > Hardware Store]", "2013-01-01") is None  # shops close
+    assert foursquare.category("[Community and Government > Spiritual Center > Hindu Temple]", "2011-01-01") == "hindu_place_of_worship"
+    assert foursquare.category("[Community and Government > Residential Building > Apartment or Condo]", "2012-01-01") == "apartment"
+    assert foursquare.category("['Dining and Drinking > Cafe, Coffee, and Tea House > Café']", "2020-01-01") == "cafe"
+    for path in ("[Travel and Transportation > Road]", "[Landmarks and Outdoors > States and Municipalities > City]", "[Travel and Transportation > Transport Hub > Airport > Plane]", "", None):
+        assert foursquare.category(path, "2024-01-01") is None, path
+    unknown = [c for _, c, _ in foursquare.RULES if c and c not in b.OVERTURE and c not in b.GROUPS and c not in homes.CATEGORIES]
+    assert not unknown
+    db = tmp_path / "p.db"
+    b.build(db, [row("Haldiram's", "restaurant", 28.6, 77.2)], ([], [], []), DELHI, 20261222, log=lambda *_: None,
+            foursquare=[("Haldiram's", "restaurant", 28.601, 77.201, "", "Delhi", "Restaurant", None, None), ("Gupta Hardware", "hardware_home_and_garden_store", 28.62, 77.22, "Main Bazar", "Delhi", "Hardware Store", "+91 98", None),
+                        ("1", "cafe", 28.64, 77.24, "", "Delhi", "Café", None, None), ("Old Shop", None, 28.63, 77.23, "", "Delhi", "Retail", None, None)])
+    assert sqlite3.connect(db).execute("select p.name, l.text from place p join label l on l.id = p.label order by 1").fetchall() == [("Gupta Hardware", "Hardware store"), ("Haldiram's", "Restaurant")]
+
+
+def test_things_without_a_name_are_called_what_they_are(tmp_path):
+    assert b.nameless({"amenity": "fuel", "brand": "Indian Oil"}) == "Indian Oil"
+    assert b.nameless({"amenity": "atm", "operator": "State Bank of India"}) == "State Bank of India ATM"
+    assert b.nameless({"amenity": "toilets"}) == "Toilets"
+    assert b.nameless({"amenity": "parking", "access": "private"}) is None and b.nameless({"amenity": "bench"}) is None
+    pump = {**poi("Petrol pump", "fuel", 28.6, 77.2, 11), "label": "Gas station", "nameless": True}
+    db = make(tmp_path, [], [pump, {**pump, "lat": 28.6005, "ref": 21}, {**pump, "lat": 28.61, "ref": 31}, {**poi("Indian Oil", "fuel", 28.6101, 77.2, 41), "label": "Gas station"}])
+    assert sorted(db.execute("select name, osm from place").fetchall()) == [("Indian Oil", 41), ("Petrol pump", 11)]
+
+
+def test_businesses_on_a_made_up_spot_go_where_their_address_says(tmp_path):
+    crowd = [row(f"Shop number {i}", "shopping", 28.6, 77.2)[:6] + ("Nowhere", "New Delhi", "IN-DL", None, None, None) for i in range(b.CROWD)]
+    lost = row("Kiran Tailors", "shopping", 28.6, 77.2)[:6] + ("Shop 4, Anupam Plaza, Hauz Khas", "New Delhi", "IN-DL", None, None, None)
+    db = make(tmp_path, [*crowd, lost], areas=[("Anupam Plaza", "building", 28.55, 77.2, 0, 21)])
+    assert db.execute("select lat, lon from place where name = 'Kiran Tailors'").fetchall() == [(28550000, 77200000)]
+    assert db.execute("select count(*) from place where name like 'Shop number%'").fetchone() == (0,)
+
+
+def test_pin_codes_can_be_searched_but_are_not_drawn(tmp_path):
+    db = make(tmp_path, [(*row(f"Shop {i} Traders", "shopping", 28.55 + i / 1000, 77.2), "110 016") for i in range(5)] + [(*row("Lone Traders", "shopping", 28.7, 77.1), "110099")])
+    assert db.execute("select p.name, p.osm from search s join place p on p.id = s.rowid where search match '110016'").fetchall() == [("110016", 0)]
+    assert db.execute("select count(*) from place where name = '110099'").fetchone() == (0,)

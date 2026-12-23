@@ -2,6 +2,7 @@
 # downloads them for offline routing (SPEC.md §7.2). Regions: tools/routing/regions.json.
 name: Routing tiles
 
+# Started by data-refresh.yml when due, or by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -9,8 +10,6 @@ on:
         description: "Region id from tools/routing/regions.json (empty = all regions)"
         required: false
         default: ""
-  schedule:
-    - cron: "23 2 3 * *"   # monthly: fresh OpenStreetMap data
 
 permissions:
   contents: read
@@ -54,7 +53,11 @@ jobs:
           df -h /
 
       - name: Build and test tiles
-        run: python3 tools/routing/build_region.py "${{ matrix.region }}" --work work --out dist
+        env:
+          REGION: ${{ matrix.region }}
+        run: |
+          export TILES_VERSION=$(python3 tools/refresh/refresh.py version routing "$REGION")
+          python3 tools/routing/build_region.py "$REGION" --work work --out dist
 
       - name: Publish to the routing release
         env:
