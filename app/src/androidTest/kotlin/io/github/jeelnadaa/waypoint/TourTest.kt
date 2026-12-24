@@ -241,8 +241,9 @@ class TourTest {
             val full = seen.maxOrNull() ?: 0
             if (now != null) seen += now
             // A map that was there and is gone would be an empty screen in the car. (Zoomed out, the streets first have to load.)
-            // While the map starts, a single frame without streets is drawn (in most runs, e.g. [10, 0, 77]), and a frame
-            // can take ten seconds here. So it has to stay away to count, and it has to come back.
+            // Here a single frame without streets can come while the map starts (e.g. [10, 0, 77]), most likely because this
+            // test's clock holds the app's layers back: on the real clock it never does (CarMapOpensTest). So it has to stay
+            // away to count, and it has to come back.
             if (!moved && now != null && full >= 30 && now < full / 2) {
                 gone++
                 Shots.keep(name, "${name}_gone_$gone")

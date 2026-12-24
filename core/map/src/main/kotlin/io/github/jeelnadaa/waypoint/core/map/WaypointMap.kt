@@ -105,6 +105,8 @@ fun WaypointMap(
     var overlays by remember { mutableStateOf<MapOverlays?>(null) }
     // Remembered outside LaunchedEffect(overlays, map) so theme/day-night switches never re-fly the camera.
     var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
+    // Nothing is drawn yet: the camera starts where it belongs. Easing there would load streets for views nobody sees.
+    var fresh by remember { mutableStateOf(true) }
     val currentPlayer by rememberUpdatedState(player)
     val currentRoutes by rememberUpdatedState(routes)
     val driven = player?.road ?: road
@@ -152,7 +154,8 @@ fun WaypointMap(
         }
         val start = initialCenter ?: GeoPoint(20.0, 0.0)
         m.moveCamera(CameraUpdateFactory.newCameraPosition(
-            CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (initialCenter == null) 2.0 else initialZoom).build(),
+            currentPlayer?.takeIf { currentFollow != FollowMode.NONE }?.let { FollowCamera.start(it, currentFollow, currentFollowZoom) }
+                ?: CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (initialCenter == null) 2.0 else initialZoom).build(),
         ))
         m.addOnMapClickListener { latLng ->
             val pt = m.projection.toScreenLocation(latLng)
@@ -295,6 +298,7 @@ fun WaypointMap(
             val mode = currentFollow
             val zoomWanted = currentFollowZoom
             if (target == null) {
+                fresh = false
                 o.setPlayer(null)
                 o.setRouteHead(emptyList(), null)
                 snapshotFlow { currentPlayer }.first { it != null }
@@ -305,16 +309,18 @@ fun WaypointMap(
             if (mode != appliedFollow) {
                 // Recenter: ease to the player at street zoom, north-up and flat (FOLLOW) or turned to the heading and
                 // tilted (HEADING_UP), while the arrow keeps moving. From far away, fly there first.
+                if (fresh) m.moveCamera(CameraUpdateFactory.newCameraPosition(FollowCamera.start(target, mode, zoomWanted)))
                 val at = m.cameraPosition.target
-                val far = at == null || Geo.distance(GeoPoint(at.latitude.coerceIn(-90.0, 90.0), at.longitude.wrapLon()), target.point) > FAR_M || m.cameraPosition.zoom < 12
+                val far = !fresh && (at == null || Geo.distance(GeoPoint(at.latitude.coerceIn(-90.0, 90.0), at.longitude.wrapLon()), target.point) > FAR_M || m.cameraPosition.zoom < 12)
                 if (far) {
                     withContext(NonCancellable) { m.animateTo(FollowCamera.position(target.point, target.headingDeg, mode), FollowCamera.ENTRY_MS) }
                     lastFrame = 0L
                 }
-                entry = if (far) 1.0 else 0.0
+                entry = if (far || fresh) 1.0 else 0.0
                 entryFrom = m.cameraPosition
                 appliedFollow = mode
             }
+            fresh = false
             var zoomSettled = false
             do {
                 val now = withFrameNanos { it }
@@ -415,6 +421,10 @@ internal object FollowCamera {
         .bearing(if (mode == FollowMode.HEADING_UP) headingDeg else 0.0)
         .tilt(if (mode == FollowMode.HEADING_UP) HEADING_UP_TILT else 0.0)
         .build()
+
+    /** Where a map that opens while following begins: already there, with the zoom it would ease to. */
+    fun start(player: PlayerMarker, mode: FollowMode, zoom: Double?): CameraPosition =
+        position(player.point, player.headingDeg, mode).let { if (zoom == null) it else CameraPosition.Builder(it).zoom(zoom).build() }
 
     /** The way from one camera to another, [t] of 0..1, gentle at both ends. */
     fun between(from: CameraPosition, to: CameraPosition, t: Double, zoom: Double?): CameraPosition {

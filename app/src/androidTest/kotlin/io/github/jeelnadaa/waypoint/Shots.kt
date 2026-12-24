@@ -69,6 +69,8 @@ internal object Shots {
         return pixels.count { far(it, ground) } * 100 / pixels.size
     }
 
+    fun write(name: String, picture: Bitmap) = File(dir, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
     /** A copy of a picture that the next one would overwrite. */
     fun keep(name: String, copy: String) { File(dir, "$name.png").copyTo(File(dir, "$copy.png"), overwrite = true) }
 

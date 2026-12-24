@@ -18,6 +18,7 @@ Short list of open work as of 2026-12-24. [PROGRESS.md](PROGRESS.md) is the runn
    - [ ] India's map, buildings, search and routing in airplane mode
    - [ ] Android Auto in the car. The app list shows Waypoint (seen by the owner on 2026-12-23). If another car hides it, use [the Google Play way](docs/ANDROID-AUTO.md). Open: does it take Google Maps' place in the split layout, how the cards and lists look there, voice through the speakers, taps on the map. The map is tested at three landscape car screen sizes on the emulator; the cards are drawn by Android Auto itself and were only tested by their content
    - [ ] Share a place from Google Maps or WhatsApp to Waypoint, the microphone in search, and the parked car after a drive
+   - [ ] In the car's menu: traffic and satellite (needs the TomTom key)
    - [ ] Compass arrow while standing still; battery use on a long drive
    - [ ] Updating from one release to the next
    - [ ] Data that updates by itself overnight: on Wi-Fi, charging, with a newer version out. Some phones stop background work; then allow Waypoint in the battery settings
@@ -30,11 +31,8 @@ Short list of open work as of 2026-12-24. [PROGRESS.md](PROGRESS.md) is the runn
 |------|-------|
 | Places for more countries | Add a region to `tools/routing/regions.json`, run `places.yml` and `routing-tiles.yml` |
 | Speed-camera warnings | OpenStreetMap has few in India; needs a decision on the data source |
-| Layers button in the car | Traffic and satellite follow the phone's switches; world, voice and day/night can be changed in the car |
 | Imperial lines for Netrunner, Builder, Arcade, Captain and Sage | They read miles with the phone's voice; about 80 credits each (Sage more), possible from 2027-01-22 |
-| The map loads twice when it opens | Streets and houses vanish when the app's own layers are added, then load again (seen on the car's map on the emulator; the phone's map uses the same code). A short blank on a real screen, and lost time |
-| Baseline profile and macrobenchmark | SPEC.md §13; can run on CI's emulator |
-| Deprecation cleanup | `MapLibreMap.setPadding`, `MessageTemplate.Builder.setHeaderAction` |
+| Speed measurements in CI | A start-up profile is built in; a benchmark that fails the build when the app gets slower does not exist yet (SPEC.md §13) |
 | Android Auto for everyone on Google Play | Google's review needs a simulated drive (`onAutoDriveEnabled`), a privacy policy and store pictures |
 
 ## Later

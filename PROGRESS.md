@@ -13,6 +13,15 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-24 — **Clean-up after 0.1.79** (owner: "fix everything"; SPEC.md §4 Phase 3, §7.3, §13):
+  - **The map does not load twice.** Sixteen openings of the car's map recorded frame by frame on the real clock (GitHub and this PC): the style loads once, the app's layers follow within a tenth of a second, streets come once and stay. The empty picture came up only in the tour, whose test clock holds the app's layers back; it did not come up again when the tour ran with every picture kept, so that explanation is likely, not proven. `CarMapOpensTest` now guards the real thing.
+  - **The map opens faster while following:** it began facing north at another zoom and then eased into the driving view, loading streets for views nobody sees. Now it begins in the final view. On the PC's emulator, streets already on the phone: 1.5 and 1.8 s before, 0.8 and 1.1 s now (7-inch car screen), with a third of the tiles prepared.
+  - **Search:** a request without an answer for 5 s gets a second one beside it. Before, the app waited up to 20 s before it tried again.
+  - **Car:** traffic and satellite in the menu (only with a TomTom key).
+  - **Start-up profile** recorded on GitHub's emulator and built into the release (`:baselineprofile`, `baseline-profile.yml`). What it gains on a real phone is not measured.
+  - **Emulator tests on this PC:** `tools/ci/local_tests.ps1`.
+  - **Tested:** 437 unit tests (5 run only by hand and were skipped), lint, all 12 emulator tests on this PC, pictures looked at.
+  - **Not tested:** a real car, the Desktop Head Unit, traffic and satellite with a real key.
 - 2026-12-24 — **Fixes from the owner's first drive with the car screen** (SPEC.md §4 Phase 3, §4.1, §7.1, §7.4):
   - **Wrong side of the road, service lanes, arrow beside the road:** the app only measured the distance to the route, and the other side of a road is closer than its limit of 25 to 40 m. It now lays the last positions onto the downloaded roads, learns how far the GPS is off, and knows which road it is. It then shows the legal way on, once, and says "Wrong side of the road?".
   - **Slow rerouting:** it waited 3 to 8 s, then for live traffic and other ways before showing anything. Now 2 to 5 s, at once when the road is known, and the route comes first, traffic after it.
@@ -22,7 +31,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
   - **Found on the way:** the arrow stuttered when the road under it was recognised anew with each position; the car kept the GPS on only to know the time of sunset.
   - **Tested:** 429 unit tests (5 more run only by hand and were skipped), lint, screens reviewed, signs and buttons of all eleven worlds in one picture (`car_worlds.png`). The app's own code replayed on real Delhi roads with simulated GPS errors: other side noticed in 57 of 60 cases (half within 5 s), one false alarm in 16 hours, missed turns noticed after 4 s (half of them; nine in ten within 5 s).
   - **Build 77 failed on GitHub and released nothing:** a download asked for in the instant the one before it ended was ignored (places, roads, worlds, voices). Fixed, with a test that fails on the old code. On a phone it most likely never happened, because there all of it runs on one thread.
-  - **Build 78 failed in the emulator tour and released nothing:** when the car's map opens, streets and houses are drawn, vanish when the app's own layers appear, and load a second time (0.1.79, wide screen: 54, 0, 10, 11, 54% of the picture filled). Most earlier builds did the same; it was noticed now because a whole map had been photographed first. The tour now fails only when the streets stay away, and keeps pictures of it. **The cause is not found and not fixed:** see REMAINING.md. The picture showed another fault, now fixed with a test: a new map first turned the arrow the way the trip began.
+  - **Build 78 failed in the emulator tour and released nothing:** one picture of the car's map had no streets after an earlier one had them. First taken for a map that loads twice; that was wrong, see the entry above. The picture showed another fault, now fixed with a test: a new map first turned the arrow the way the trip began.
   - **Released as 0.1.79** after one more run: the first stopped because the public search service did not answer for 20 seconds.
   - **Not tested:** a real drive, a real car, the Desktop Head Unit. Real GPS between tall buildings can be worse than simulated. Knowing the road needs India's roads on the phone.
 - 2026-12-23 — **All of India, and it keeps itself up to date** (owner: "just give the whole india", and does the data update by itself; SPEC.md §4.2, §7.3):
@@ -155,6 +164,7 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-24 — `MapLibreMap.setPadding` stays although it is marked outdated: it works, and its replacement would have to go into every camera move.
 - 2026-12-24 — In a vehicle the arrow is locked to the way driven (owner's idea). Not 4 or 8 fixed directions: the arrow would jump, and the lock already solves it.
 - 2026-12-24 — With a route on the map, traffic is shown on the ways only (owner).
 - 2026-12-24 — On the wrong side of a road the app shows the legal way on once and says so. It never guides against a one-way road.

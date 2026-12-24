@@ -62,7 +62,8 @@ Requirements: JDK 21, Android SDK with platform 37.1, NDK `30.0.16248370`, Pytho
 ./gradlew assembleDebug                       # debug APK
 ./gradlew lint testDebugUnitTest assembleRelease   # what CI runs, every module
 ./gradlew :app:recordRoborazziDebug           # re-record screenshots (app/src/test/screenshots)
-./gradlew connectedDebugAndroidTest           # device tests
+./gradlew :app:connectedDebugAndroidTest      # device tests
+tools\ci\local_tests.ps1                     # the same on this PC's emulator, with internet (-Tests CarMapOpensTest for one)
 python tools/themegen/generate.py             # regenerate map styles and badges (--check to verify; needs resvg-py, pillow)
 python tools/packs/build_packs.py             # pack zips + packs.json
 pytest tools/places/tests tools/refresh/tests tools/packs/tests tools/routing/tests tools/voicegen/tests
@@ -71,6 +72,10 @@ pytest tools/places/tests tools/refresh/tests tools/packs/tests tools/routing/te
 On Windows, run Gradle from PowerShell. The first build downloads the Satoshi font from Fontshare (license: never commit it).
 
 CI builds every push. Pushes to `main` publish a release that installed apps update to. To see the app on the emulator before a release, run **Android CI** by hand on a branch and open its `emulator-screenshots` artifact.
+
+**Testing on this PC:** `tools\ci\local_tests.ps1` starts a Pixel 8 emulator, gives it internet, runs the emulator tests and stops it again. It needs the SDK packages `emulator` and `system-images/android-35/google_apis/x86_64` and an emulator made once with `avdmanager create avd -n waypoint_pixel_8 -k "system-images;android-35;google_apis;x86_64" -d pixel_8`.
+
+The start-up profile in `app/src/release/generated/baselineProfiles` tells phones which code to prepare. Record it again with the workflow **Baseline profile** when the start or the map screen changes a lot, and commit its artifact.
 
 To run the search tests against a real places file, set `WAYPOINT_PLACES_DB` to its path (Delhi), or `WAYPOINT_TOWN_DB` and `WAYPOINT_PLACES_CASES` for any other town (see `RealPlacesTest`).
 
@@ -100,7 +105,8 @@ tools/buildings  buildings OpenStreetMap does not have (buildings.yml)
 tools/routing    offline routing tiles per region (routing-tiles.yml)
 tools/packs      pack zips
 tools/voicegen   character voices
-tools/ci         emulator test run with internet access
+tools/ci         emulator test run with internet access, on GitHub and on this PC
+baselineprofile  records the start-up profile (baseline-profile.yml)
 site/            landing page, download page and film (Cloudflare; see site/README.md)
 version.properties   major/minor version; the patch number comes from CI
 ```

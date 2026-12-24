@@ -23,4 +23,13 @@ class FollowCameraTest {
         assertThat(p.bearing).isEqualTo(137.0)
         assertThat(p.tilt).isEqualTo(45.0)
     }
+
+    @Test fun aMapThatOpensWhileFollowingBeginsInItsFinalView() {
+        val player = PlayerMarker(here, 5f, 137.0, 30.0)
+        assertThat(FollowCamera.start(player, FollowMode.HEADING_UP, zoom = null)).isEqualTo(FollowCamera.position(here, 137.0, FollowMode.HEADING_UP))
+        val driving = FollowCamera.start(player, FollowMode.HEADING_UP, zoom = 16.4)
+        assertThat(driving.zoom).isEqualTo(16.4)
+        assertThat(driving.bearing).isEqualTo(137.0)
+        assertThat(driving.tilt).isEqualTo(45.0)
+    }
 }
