@@ -1,11 +1,13 @@
 package io.github.jeelnadaa.waypoint.core.packs
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** A catalog entry with what this phone has of it. */
@@ -43,14 +45,15 @@ class PackManager(
             .onFailure { e -> publish(catalogError = (e as? PackException)?.error ?: PackError.NETWORK) }
     }
 
-    fun install(info: PackInfo): Job = jobs[info.key]?.takeIf { it.isActive } ?: scope.launch {
+    fun install(info: PackInfo): Job = jobs[info.key]?.takeIf { it.isActive } ?: scope.launch(start = CoroutineStart.LAZY) {
         setEntry(info.key) { it.copy(progress = 0f, error = null) }
         val result = runCatching { installNewest(info) }
         val error = (result.exceptionOrNull() as? PackException)?.error ?: result.exceptionOrNull()?.let { PackError.NETWORK }
-        publish(catalogError = _state.value.catalogError)
-        setEntry(info.key) { it.copy(progress = null, error = error) }
+        // Off the list first: whoever sees the result and asks again gets a new download, not this one that is over.
+        jobs.remove(info.key, coroutineContext.job)
+        publish(catalogError = _state.value.catalogError) { if (it.info.key == info.key) it.copy(progress = null, error = error) else it }
         if (error == null) onChanged(info.kind)
-    }.also { jobs[info.key] = it }
+    }.also { jobs[info.key] = it; it.start() }
 
     /** New versions replace the old file, so with an older list the download is refused: then the list is asked for again. */
     private suspend fun installNewest(info: PackInfo) {
@@ -85,13 +88,13 @@ class PackManager(
         _state.value.entries.filter { it.updateAvailable && it.progress == null }.forEach { install(it.info).join() }
     }
 
-    private fun publish(catalogError: PackError?) {
+    private fun publish(catalogError: PackError?, change: (PackEntry) -> PackEntry = { it }) {
         val have = installer.installed()
         _state.update { old ->
             PacksState(
                 entries = available.map { info ->
                     val prev = old.find(info.kind, info.id)
-                    PackEntry(info, have[info.key], prev?.progress, prev?.error)
+                    change(PackEntry(info, have[info.key], prev?.progress, prev?.error))
                 },
                 loading = false,
                 catalogError = catalogError,

@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
@@ -128,6 +129,30 @@ class SearchAreaManagerTest {
         m.install(area)
         m.until { it.entries.single().installed }
         Unit
+    }
+
+    /** The moment the result shows, the next tap counts: here a tap lands in every one of these moments. */
+    @Test fun askingAgainTheMomentTheResultShowsIsNeverIgnored() = runBlocking {
+        publish(20261223)
+        val m = manager()
+        m.refresh()
+        val area = m.india().area
+        val part = files.remove("places-india-20261223.db.gz.00")!!
+        val taps = java.util.concurrent.atomic.AtomicInteger()
+        val jobs = java.util.concurrent.ConcurrentHashMap.newKeySet<kotlinx.coroutines.Job>()
+        // Unconfined: runs inside the very update that shows the error.
+        val watcher = scope.launch(Dispatchers.Unconfined) {
+            m.state.collect { s ->
+                if (s.entries.single().error != null && taps.get() < 50) {
+                    if (taps.incrementAndGet() == 50) files["places-india-20261223.db.gz.00"] = part
+                    jobs += m.install(area)
+                }
+            }
+        }
+        jobs += m.install(area)
+        m.until { it.entries.single().installed }
+        watcher.cancel()
+        assertThat(jobs).hasSize(51)
     }
 
     @Test fun whatIsReallyMissingIsAnErrorAndTappingTwiceIsOneDownload() = runBlocking {

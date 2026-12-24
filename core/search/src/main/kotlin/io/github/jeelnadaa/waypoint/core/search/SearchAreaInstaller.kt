@@ -3,12 +3,14 @@ package io.github.jeelnadaa.waypoint.core.search
 import io.github.jeelnadaa.waypoint.core.model.KeptInput
 import io.github.jeelnadaa.waypoint.core.model.ResumingInput
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -220,12 +222,14 @@ class SearchAreaManager(
             }
     }
 
-    fun install(area: SearchArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch {
+    fun install(area: SearchArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch(start = CoroutineStart.LAZY) {
         updateEntry(area.id) { it.copy(progress = 0f, error = null) }
         val e = runCatching { installNewest(area) }.exceptionOrNull()
-        _state.update { reload(it) }
-        updateEntry(area.id) { it.copy(progress = null, error = e?.takeUnless { x -> x is kotlin.coroutines.cancellation.CancellationException }?.let { x -> (x as? SearchAreaException)?.error ?: SearchAreaError.NETWORK }) }
-    }.also { jobs[area.id] = it }
+        val error = e?.takeUnless { it is kotlin.coroutines.cancellation.CancellationException }?.let { (it as? SearchAreaException)?.error ?: SearchAreaError.NETWORK }
+        // Off the list first: whoever sees the result and asks again gets a new download, not this one that is over.
+        jobs.remove(area.id, coroutineContext.job)
+        _state.update { s -> reload(s).let { r -> r.copy(entries = r.entries.map { if (it.area.id == area.id) it.copy(progress = null, error = error) else it }) } }
+    }.also { jobs[area.id] = it; it.start() }
 
     /** A release keeps only its newest files, so an older list leads nowhere: then the list is asked for again. */
     private suspend fun installNewest(area: SearchArea) {

@@ -1,11 +1,13 @@
 package io.github.jeelnadaa.waypoint.core.routing
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** A downloadable region with what this phone has of it. */
@@ -41,7 +43,7 @@ class RoutingAreaManager(
             .onFailure { e -> publish((e as? RoutingAreaException)?.error ?: AreaError.NETWORK) }
     }
 
-    fun install(area: RoutingArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch {
+    fun install(area: RoutingArea): Job = jobs[area.id]?.takeIf { it.isActive } ?: scope.launch(start = CoroutineStart.LAZY) {
         set(area.id) { it.copy(progress = 0f, error = null) }
         val result = runCatching { installNewest(area) }
         val error = when (val e = result.exceptionOrNull()) {
@@ -49,9 +51,10 @@ class RoutingAreaManager(
             is RoutingAreaException -> e.error
             else -> AreaError.NETWORK
         }
-        publish(_state.value.catalogError)
-        set(area.id) { it.copy(progress = null, error = error) }
-    }.also { jobs[area.id] = it }
+        // Off the list first: whoever sees the result and asks again gets a new download, not this one that is over.
+        jobs.remove(area.id, coroutineContext.job)
+        publish(_state.value.catalogError) { if (it.area.id == area.id) it.copy(progress = null, error = error) else it }
+    }.also { jobs[area.id] = it; it.start() }
 
     /** A release keeps only its newest files, so an older list leads nowhere: then the list is asked for again. */
     private suspend fun installNewest(area: RoutingArea) {
@@ -75,13 +78,13 @@ class RoutingAreaManager(
         publish(_state.value.catalogError)
     }
 
-    private fun publish(catalogError: AreaError?) {
+    private fun publish(catalogError: AreaError?, change: (AreaEntry) -> AreaEntry = { it }) {
         val have = installer.installed()
         _state.update { old ->
             AreasState(
                 entries = available.map { a ->
                     val prev = old.entries.firstOrNull { it.area.id == a.id }
-                    AreaEntry(a, have.firstOrNull { it.area.id == a.id }?.area?.version, prev?.progress, prev?.error)
+                    change(AreaEntry(a, have.firstOrNull { it.area.id == a.id }?.area?.version, prev?.progress, prev?.error))
                 },
                 installed = have,
                 catalogError = catalogError,
