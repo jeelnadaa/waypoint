@@ -4,6 +4,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.Header
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MessageInfo
@@ -81,7 +82,7 @@ class CarHomeScreen(carContext: CarContext, private val host: CarHost, private v
     override fun onGetTemplate(): Template {
         if (!host.locationAllowed()) {
             return MessageTemplate.Builder(carContext.getString(R.string.car_location_needed))
-                .setHeaderAction(Action.APP_ICON).build()
+                .setHeader(Header.Builder().setTitle(carContext.applicationInfo.loadLabel(carContext.packageManager)).setStartHeaderAction(Action.APP_ICON).build()).build()
         }
         val world = host.world.value
         val lex = world.lexicon

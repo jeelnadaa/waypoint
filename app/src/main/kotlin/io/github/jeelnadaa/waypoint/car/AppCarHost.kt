@@ -190,6 +190,16 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
 
     override suspend fun setAppearance(a: CarAppearance) { graph.settings.setMapAppearance(MapAppearance.valueOf(a.name)) }
 
+    override val layers: StateFlow<CarLayers?> = graph.settings.settings.map { s -> graph.tomTomKey(s)?.let { CarLayers(s.trafficEnabled, s.satellite) } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override suspend fun setTraffic(on: Boolean) {
+        graph.settings.setTrafficEnabled(on)
+        graph.trafficSigns.clear()
+    }
+
+    override suspend fun setSatellite(on: Boolean) { graph.settings.setSatellite(on) }
+
     override suspend fun openTrip(): String? = withContext(Dispatchers.IO) { graph.tripMemory.load() }
         ?.takeIf { !graph.navigation.active }?.let { it.stops.last().name.ifBlank { world.value.lexicon.one("destination") } }
 

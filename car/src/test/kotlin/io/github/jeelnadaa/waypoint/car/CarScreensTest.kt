@@ -334,6 +334,17 @@ class CarScreensTest {
         assertThat(host.ended).isEqualTo(0)
     }
 
+    @Test fun trafficAndSatelliteAreSwitchedInTheCar() {
+        host.layers.value = CarLayers(traffic = true, satellite = false)
+        val menu = CarMenuScreen(car, host, map).also { idle() }
+        fun texts() = rows(menu).associate { it.title.toString() to it.texts.firstOrNull()?.toString() }
+        assertThat(texts()).containsAtLeast("Traffic", "On", "Satellite", "Off")
+        click(rows(menu).first { it.title.toString() == "Traffic" }).also { idle() }
+        click(rows(menu).first { it.title.toString() == "Satellite" }).also { idle() }
+        assertThat(host.layers.value).isEqualTo(CarLayers(traffic = false, satellite = true))
+        assertThat(texts()).containsAtLeast("Traffic", "Off", "Satellite", "On")
+    }
+
     @Test fun longListsHaveFurtherPages() {
         val all = (1..14).toList()
         val fits = CarTemplates.rows(car)

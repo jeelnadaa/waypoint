@@ -70,6 +70,10 @@ interface CarHost {
     suspend fun chooseWorld(id: String) = Unit
     suspend fun chooseVoice(id: String) = Unit
     val appearance: StateFlow<CarAppearance> get() = AUTO
+    /** Live traffic and satellite photos, the same switches as on the phone; null without the key both need. */
+    val layers: StateFlow<CarLayers?> get() = NO_LAYERS
+    suspend fun setTraffic(on: Boolean) = Unit
+    suspend fun setSatellite(on: Boolean) = Unit
     suspend fun setAppearance(a: CarAppearance) = Unit
 
     /** Where a trip that was cut short was going, or null. */
@@ -79,6 +83,7 @@ interface CarHost {
     private companion object {
         val NO_PLACES: StateFlow<List<Place>> = MutableStateFlow(emptyList())
         val NO_INCIDENTS: StateFlow<List<TrafficIncident>> = MutableStateFlow(emptyList())
+        val NO_LAYERS: StateFlow<CarLayers?> = MutableStateFlow(null)
         val AUTO: StateFlow<CarAppearance> = MutableStateFlow(CarAppearance.AUTO)
     }
 }
@@ -87,6 +92,8 @@ data class CarQuickSearch(val label: String, val query: String)
 
 /** A world or a voice on the phone. */
 data class CarChoice(val id: String, val name: String, val inUse: Boolean)
+
+data class CarLayers(val traffic: Boolean, val satellite: Boolean)
 
 enum class CarAppearance { AUTO, DAY, NIGHT }
 

@@ -22,6 +22,10 @@
     <string name="car_map_auto">Day and night by the sun</string>
     <string name="car_map_day">Always day</string>
     <string name="car_map_night">Always night</string>
+    <string name="car_traffic">Traffic</string>
+    <string name="car_satellite">Satellite</string>
+    <string name="car_on">On</string>
+    <string name="car_off">Off</string>
     <string name="car_in_use">In use</string>
     <string name="car_go_first">Go here next</string>
     <string name="car_remove_stop">Remove from the trip</string>

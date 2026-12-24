@@ -65,6 +65,9 @@ class FakeCarHost : CarHost {
     override suspend fun chooseWorld(id: String) { worldId = id }
     override suspend fun chooseVoice(id: String) { voiceId = id }
     override suspend fun setAppearance(a: CarAppearance) { appearance.value = a }
+    override val layers = MutableStateFlow<CarLayers?>(null)
+    override suspend fun setTraffic(on: Boolean) { layers.value = layers.value?.copy(traffic = on) }
+    override suspend fun setSatellite(on: Boolean) { layers.value = layers.value?.copy(satellite = on) }
     override suspend fun openTrip() = open
     override suspend fun continueTrip(): Boolean { continued++; return true }
     override fun switchRoute(index: Int) { switchedTo += index }

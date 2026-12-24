@@ -57,7 +57,7 @@ abstract class CarListScreen(carContext: CarContext, protected val host: CarHost
         }.setBrowsable(opens).setOnClickListener(onClick).build()
 }
 
-/** What the phone's trip menu has: stops ahead, other ways, world, voice, day and night. */
+/** What the phone's trip menu has: stops ahead, other ways, world, voice, day and night, traffic and satellite. */
 class CarMenuScreen(carContext: CarContext, host: CarHost, map: CarMapController) : CarListScreen(carContext, host, map) {
     private var world: String? = null
     private var voice: String? = null
@@ -69,6 +69,7 @@ class CarMenuScreen(carContext: CarContext, host: CarHost, map: CarMapController
             voice = host.voices().firstOrNull { it.inUse }?.name
             invalidate()
         }
+        lifecycleScope.launch { host.layers.drop(1).collect { invalidate() } }
     }
 
     override fun rows(): List<Row> = buildList {
@@ -96,7 +97,15 @@ class CarMenuScreen(carContext: CarContext, host: CarHost, map: CarMapController
                 }) { host.setAppearance(CarAppearance.valueOf(it.id)) },
             )
         })
+        host.layers.value?.let { l ->
+            add(layer(R.string.car_traffic, R.drawable.ic_car_traffic, l.traffic) { host.setTraffic(!l.traffic) })
+            add(layer(R.string.car_satellite, R.drawable.ic_car_satellite, l.satellite) { host.setSatellite(!l.satellite) })
+        }
     }
+
+    /** A tap switches it, and the map beside the list shows it at once. */
+    private fun layer(name: Int, icon: Int, on: Boolean, switch: suspend () -> Unit) =
+        row(carContext.getString(name), carContext.getString(if (on) R.string.car_on else R.string.car_off), icon) { lifecycleScope.launch { switch() } }
 
     private fun stopName(s: RouteStop) = s.name.ifBlank { host.world.value.lexicon.one("stop") }
 
