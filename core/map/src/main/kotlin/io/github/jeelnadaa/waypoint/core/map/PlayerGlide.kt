@@ -74,7 +74,6 @@ class PlayerGlide {
         onRoad = matchRoad(marker, wasOnRoad, near = if (roadChanged) carriedOn else fixAlong)
 
         val from = shown
-        if (from == null) heading = wantedHeading(marker)
         if (from == null || Geo.distance(from, marker.point) > JUMP_M) {
             along = fixAlong
             alongError = 0.0
@@ -90,6 +89,8 @@ class PlayerGlide {
             alongError = 0.0
             offsetFrom(from, target(marker))
         }
+        // Once the place on the road is known: the road there points another way than where the trip began.
+        if (from == null) heading = wantedHeading(marker)
     }
 
     private fun matchRoad(m: PlayerMarker, wasOnRoad: Boolean, near: Double?): Boolean {

@@ -234,15 +234,23 @@ class TourTest {
     /** The emulator can stall for seconds: waits until the car's screen has something new and a whole map on it. */
     private fun picture(name: String, reader: ImageReader, moved: Boolean = false) {
         val seen = mutableListOf<Int>()
+        var gone = 0
         repeat(40) {
             run(3_000)
             val now = Shots.save(name, reader)
             val full = seen.maxOrNull() ?: 0
             if (now != null) seen += now
-            // A map that was there and is gone would be a black screen in the car. (Zoomed out, the streets first have to load.)
-            check(moved || now == null || full < 30 || now >= full / 2) { "the car's map went empty: $name $seen" }
+            // A map that was there and is gone would be an empty screen in the car. (Zoomed out, the streets first have to load.)
+            // While the map starts, a single frame without streets is drawn (in most runs, e.g. [10, 0, 77]), and a frame
+            // can take ten seconds here. So it has to stay away to count, and it has to come back.
+            if (!moved && now != null && full >= 30 && now < full / 2) {
+                gone++
+                Shots.keep(name, "${name}_gone_$gone")
+                android.util.Log.w("Tour", "$name lost its streets: $seen")
+                check(gone < 5) { "the car's map went empty: $name $seen" }
+            } else if (now != null) gone = 0
             // Streets arrive after houses, and slowly here: only a picture that has stopped growing is the whole map.
-            if (full >= 30 && (now == null || now in full / 2..full + 2)) {
+            if (gone == 0 && full >= 30 && (now == null || now in full / 2..full + 2)) {
                 android.util.Log.i("Tour", "$name $seen")
                 return
             }

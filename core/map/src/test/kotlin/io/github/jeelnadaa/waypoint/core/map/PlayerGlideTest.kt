@@ -73,6 +73,13 @@ class PlayerGlideTest {
         assertThat(shownFor(false).headingDeg).isWithin(1.0).of(180.0) // on foot the phone turns it
     }
 
+    /** The car's screen opens in the middle of a trip, long after the first bend. */
+    @Test fun aNewMapPointsTheArrowAlongTheRoadFromTheFirstFrame() {
+        val glide = PlayerGlide()
+        glide.retarget(marker(p(205.0, 200.0), 0.0, 14.0, 90.0), listOf(p(0.0), p(205.0), p(205.0, 400.0)))
+        assertThat(glide.frame(0.0)!!.headingDeg).isWithin(1.0).of(90.0)
+    }
+
     @Test fun cornersFollowTheRoadInsteadOfCuttingIt() {
         val road = listOf(p(0.0), p(205.0), p(205.0, 400.0))
         val line = RoadLine(road)

@@ -69,6 +69,9 @@ internal object Shots {
         return pixels.count { far(it, ground) } * 100 / pixels.size
     }
 
+    /** A copy of a picture that the next one would overwrite. */
+    fun keep(name: String, copy: String) { File(dir, "$name.png").copyTo(File(dir, "$copy.png"), overwrite = true) }
+
     /** The slow emulator's launcher often "isn't responding"; its dialog would cover every picture. */
     private fun closeSystemDialog() {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return
