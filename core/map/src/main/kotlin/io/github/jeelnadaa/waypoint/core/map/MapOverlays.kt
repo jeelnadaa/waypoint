@@ -52,7 +52,7 @@ import org.maplibre.geojson.Point
 import kotlin.math.cos
 
 /** Sources and layers the app draws on top of a theme style. */
-internal class MapOverlays(private val style: Style, private val colors: MapOverlayColors, private val density: Float) {
+internal class MapOverlays(private val style: Style, private val colors: MapOverlayColors, private val density: Float, private val font: android.graphics.Typeface = android.graphics.Typeface.DEFAULT_BOLD) {
     private val routes = GeoJsonSource(SRC_ROUTES)
     private val callouts = GeoJsonSource(SRC_CALLOUTS)
     private val head = GeoJsonSource(SRC_HEAD, GeoJsonOptions().withSynchronousUpdate(true))
@@ -116,7 +116,7 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
             Expression.stop(10, at10), Expression.stop(16, at16), Expression.stop(19, at19)))
         val isPrimary = Expression.eq(Expression.get("primary"), Expression.literal(true))
         val isFuture = Expression.eq(Expression.get("futureLeg"), Expression.literal(true))
-        val isAlt = Expression.all(Expression.not(isPrimary), Expression.not(isFuture))
+        val isAlt = Expression.all(Expression.not(isPrimary), Expression.not(isFuture), Expression.not(Expression.has("altJam")))
         addBelowSymbols(LineLayer(LYR_ROUTE_ALT_CASING, SRC_ROUTES).withFilter(isAlt).withProperties(
             lineColor(colors.routeCasing), wide(7f, 11f, 18f), lineOpacity(0.55f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
@@ -124,6 +124,13 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
         addBelowSymbols(LineLayer(LYR_ROUTE_ALT, SRC_ROUTES).withFilter(isAlt).withProperties(
             lineColor(colors.routeAlt), wide(4.5f, 7.5f, 13f), lineOpacity(0.95f), lineCap(Property.LINE_CAP_ROUND),
             lineJoin(Property.LINE_JOIN_ROUND),
+        ))
+        // Slow stretches on another way: to be seen, but as grey as the way itself.
+        fun muted(jam: Int) = Expression.color(mix(jam, colors.routeAlt, 0.45f))
+        addBelowSymbols(LineLayer("wp-route-alt-jam", SRC_ROUTES).withFilter(Expression.has("altJam")).withProperties(
+            lineColor(Expression.match(Expression.get("altJam"), muted(colors.traffic.moderate),
+                Expression.stop("HEAVY", muted(colors.traffic.heavy)), Expression.stop("STOPPED", muted(colors.traffic.severe)))),
+            wide(4.5f, 7.5f, 13f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ))
         addBelowSymbols(LineLayer(LYR_ROUTE_FUTURE, SRC_ROUTES).withFilter(isFuture).withProperties(
             lineColor(colors.route), lineWidth(5.5f), lineOpacity(0.5f), lineDasharray(arrayOf(2f, 2f)),
@@ -281,29 +288,24 @@ internal class MapOverlays(private val style: Style, private val colors: MapOver
                 addNumberProperty("routeIndex", r.index)
             }
         }
-        val jams = list.filter { it.primary }.flatMap { it.jams }.filter { it.points.size >= 2 }.map { j ->
+        val jams = list.filterNot { it.futureLeg }.flatMap { r -> r.jams.map { r.primary to it } }.filter { it.second.points.size >= 2 }.map { (primary, j) ->
             Feature.fromGeometry(LineString.fromLngLats(j.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
-                addBooleanProperty("primary", true)
-                addStringProperty("jam", j.level.name)
+                addBooleanProperty("primary", primary)
+                addStringProperty(if (primary) "jam" else "altJam", j.level.name)
             }
         }
         routes.setGeoJson(FeatureCollection.fromFeatures(features + jams))
 
-        // Build callout pill images cleanly; reuse cached bitmaps by key so pan/updates stay cheap.
+        // Bitmaps are kept by key, so moving on stays cheap.
         val activeKeys = HashSet<String>()
-        val calloutFeatures = list.mapNotNull { r ->
+        val calloutFeatures = list.sortedBy { it.primary }.mapNotNull { r ->
             val label = r.callout?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val pt = r.calloutPoint ?: return@mapNotNull null
             val styleKey = if (r.primary) "p" else if (r.faster) "f" else "a"
             val imgKey = "wp-co-$styleKey-${label.hashCode()}"
             activeKeys += imgKey
             if (calloutImages.add(imgKey)) {
-                val (bg, fg, border) = when {
-                    r.primary -> Triple(colors.route, colors.onRoute, colors.routeCasing)
-                    r.faster -> Triple(colors.surface, colors.routeText, colors.route)
-                    else -> Triple(colors.surface, colors.onSurface, colors.border)
-                }
-                style.addImage(imgKey, MarkerBitmaps.routeCallout(label, colors.poiShape, bg, fg, border, density))
+                style.addImage(imgKey, RouteLabel.draw(label, colors, font, r.primary, r.faster, density))
             }
             Feature.fromGeometry(Point.fromLngLat(pt.lon, pt.lat)).apply {
                 addStringProperty("icon", imgKey)

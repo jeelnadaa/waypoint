@@ -77,6 +77,17 @@ data class GuidanceState(
     val plannedSecondsRemaining: Double = secondsRemaining,
 )
 
+/** What the downloaded roads say about where the vehicle is. */
+enum class RoadSense {
+    /** Nothing: guidance goes by the distance to the route alone. */
+    UNKNOWN,
+    ON_ROUTE,
+    /** On another road, also one right beside the route: a new route is needed at once. */
+    LEFT,
+    /** On the wrong side of a road, and the route from there is known already: asking again would not change it. */
+    WAIT,
+}
+
 data class GuidanceUpdate(val state: GuidanceState, val events: List<GuidanceEvent>, val rerouteNeeded: Boolean)
 
 /**
@@ -179,7 +190,7 @@ class GuidanceEngine(
     }
 
     /** [courseDeg] is the direction of travel, when moving. */
-    fun update(position: GeoPoint, speedMps: Double?, accuracyMeters: Double, courseDeg: Double? = null): GuidanceUpdate {
+    fun update(position: GeoPoint, speedMps: Double?, accuracyMeters: Double, courseDeg: Double? = null, sense: RoadSense = RoadSense.UNKNOWN): GuidanceUpdate {
         val events = ArrayList<GuidanceEvent>(pending).also { pending.clear() }
         val now = clock()
         val road = road ?: return GuidanceUpdate(GuidanceState(null, null, 0.0, 0.0, false, true, null), events, false)
@@ -196,7 +207,12 @@ class GuidanceEngine(
 
         // Off route and rerouting.
         val back = !arrived && turnedBack(p.distanceAlong, previousAlong, near, course, accuracyMeters, now)
-        val reroute = back || (!arrived && leftTheRoute(position, match, course, accuracyMeters, now))
+        val reroute = !arrived && when (sense) {
+            RoadSense.WAIT -> false
+            RoadSense.LEFT -> now - lastReroute >= REROUTE_EVERY_MS
+            RoadSense.ON_ROUTE -> { offSince = null; startDistance = 0.0; back }
+            RoadSense.UNKNOWN -> leftTheRoute(position, match, course, accuracyMeters, now) || back
+        }
         if (reroute) {
             if (!offRoute) events += GuidanceEvent(GuidanceEventType.REROUTING)
             offRoute = true
@@ -319,7 +335,7 @@ class GuidanceEngine(
 
     /**
      * True when the driver has really taken another way. One bad fix, standing still, a car park beside the route or a
-     * service lane next to it is not that; a clear turn away is noticed within three seconds.
+     * service lane next to it is not that; a clear turn away is noticed within two seconds.
      */
     private fun leftTheRoute(position: GeoPoint, match: RoadLine.Match, course: Double?, accuracyMeters: Double, now: Long): Boolean {
         val distance = match.nearestDistance
@@ -412,20 +428,20 @@ class GuidanceEngine(
 
     companion object {
         const val OFF_ROUTE_MIN_M = 40.0
-        const val OFF_ROUTE_AFTER_MS = 5_000L
+        const val OFF_ROUTE_AFTER_MS = 4_000L
         /** Below this a GPS direction is noise. */
         const val COURSE_MIN_MPS = 3.0
         const val TURNED_AWAY_DEG = 50.0
         const val TURNED_AWAY_M = 25.0
-        const val TURNED_AWAY_AFTER_MS = 3_000L
+        const val TURNED_AWAY_AFTER_MS = 2_000L
         /** Driving the same way next to the route: a service lane, or a flyover above it. */
         const val ALONGSIDE_DEG = 30.0
         const val ALONGSIDE_M = 65.0
         const val BACKWARDS_DEG = 140.0
-        const val BACKWARDS_AFTER_MS = 8_000L
+        const val BACKWARDS_AFTER_MS = 5_000L
         const val MOVED_AWAY_M = 20.0
         const val TURNED_BACK_M = 30.0
-        const val REROUTE_EVERY_MS = 10_000L
+        const val REROUTE_EVERY_MS = 6_000L
         const val BACK_ON_ROUTE_M = 25.0
         const val ARRIVED_M = 25.0
         /** Farther from the road than this, a place along it cannot be reached (more when the GPS is vague, up to the maximum). */

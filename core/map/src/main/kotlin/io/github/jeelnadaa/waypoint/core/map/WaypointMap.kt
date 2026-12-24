@@ -35,7 +35,6 @@ import kotlinx.coroutines.NonCancellable
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -108,7 +107,9 @@ fun WaypointMap(
     var appliedFollow by remember { mutableStateOf(FollowMode.NONE) }
     val currentPlayer by rememberUpdatedState(player)
     val currentRoutes by rememberUpdatedState(routes)
-    val currentRoad by rememberUpdatedState(road)
+    val driven = player?.road ?: road
+    val currentRoad by rememberUpdatedState(driven)
+    val currentTripRoad by rememberUpdatedState(road)
     // Outlives a change of world, so the arrow keeps gliding through it.
     val glide = remember { PlayerGlide() }
     val currentFollow by rememberUpdatedState(follow)
@@ -245,7 +246,7 @@ fun WaypointMap(
         overlays = null
         val style = suspendCancellableCoroutine<Style> { cont -> m.setStyle(Style.Builder().fromUri(styleUri)) { cont.resume(it) } }
         satelliteKey?.let { Satellite.addTo(style, it) }
-        overlays = MapOverlays(style, colors, density.density)
+        overlays = MapOverlays(style, colors, density.density, WorldFonts.of(context.assets, colors.font))
     }
 
     LaunchedEffect(overlays, routes) { overlays?.setRoutes(routes) }
@@ -265,9 +266,11 @@ fun WaypointMap(
                 ), 600,
             )
             is CameraRequest.Fit -> if (r.points.size >= 2) {
-                val bounds = LatLngBounds.Builder().includes(r.points.map { LatLng(it.lat, it.lon) }).build()
-                val pad = (48 * density.density).toInt()
-                m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad), 700)
+                val side = contentPadding.calculateStartPadding(layoutDirection) + contentPadding.calculateEndPadding(layoutDirection)
+                val high = contentPadding.calculateTopPadding() + contentPadding.calculateBottomPadding()
+                FitCamera.of(r.points, mapView.width / density.density.toDouble() - side.value, mapView.height / density.density.toDouble() - high.value)?.let { (at, zoom) ->
+                    m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(at.lat, at.lon)).zoom(zoom).bearing(0.0).tilt(0.0).build()), 700)
+                }
             } else if (r.points.size == 1) {
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(r.points[0].lat, r.points[0].lon), 15.0), 600)
             }
@@ -320,7 +323,8 @@ fun WaypointMap(
                 val shown = glide.frame(dt) ?: break
                 o.setPlayer(shown)
                 val head = currentRoutes.firstOrNull { it.primary }?.head
-                val line = glide.onLine ?: road?.takeIf { head != null }?.let { points -> offLine?.takeIf { it.points === points } ?: RoadLine(points).also { offLine = it } }?.let { it to head!!.from }
+                val tripRoad = currentTripRoad
+                val line = glide.onLine?.takeIf { it.first.points === tripRoad } ?: tripRoad?.takeIf { head != null }?.let { points -> offLine?.takeIf { it.points === points } ?: RoadLine(points).also { offLine = it } }?.let { it to head!!.from }
                 o.setRouteHead(if (head == null || line == null) emptyList() else line.first.slice(line.second, head.to), head?.jam)
                 val following = currentFollow
                 if (following != FollowMode.NONE && following == appliedFollow) {

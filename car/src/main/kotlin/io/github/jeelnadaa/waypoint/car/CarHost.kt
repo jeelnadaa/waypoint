@@ -123,4 +123,6 @@ data class CarTrip(
     val hasNextStop: Boolean = false,
     /** Every stop still ahead, the destination last. */
     val stops: List<RouteStop> = emptyList(),
+    /** Driving against a one-way road, as far as the GPS can tell. */
+    val wrongSide: Boolean = false,
 )

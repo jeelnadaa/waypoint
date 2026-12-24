@@ -18,6 +18,7 @@ import io.github.jeelnadaa.waypoint.PIXEL_8
 import io.github.jeelnadaa.waypoint.TestWaypointApp
 import io.github.jeelnadaa.waypoint.core.designsystem.WaypointTheme
 import io.github.jeelnadaa.waypoint.core.designsystem.toTokens
+import io.github.jeelnadaa.waypoint.core.map.overlayColors
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.SavedPlaceKind
@@ -81,6 +82,45 @@ class ScreensTest {
         compose.onNodeWithText("Street City").assertIsDisplayed()
         compose.onNodeWithText("Frontier").assertIsDisplayed()
         compose.onRoot().captureRoboImage("src/test/screenshots/world_picker.png")
+    }
+
+    /** What the app itself draws on the car's screen: the signs on the routes, the pictures on the buttons. */
+    @Test fun theCarLooksLikeTheWorld() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val packs = java.io.File("../packs/themes").listFiles().orEmpty().filter { it.isDirectory }.map { dir ->
+            io.github.jeelnadaa.waypoint.core.themes.ThemePack(
+                io.github.jeelnadaa.waypoint.core.themes.ThemeManifest.parse(java.io.File(dir, "theme.json").readText()),
+                io.github.jeelnadaa.waypoint.core.model.PackLocation.Files(dir.absolutePath),
+            )
+        }
+        val vm = viewModel("street")
+        val worlds = (vm.state.value.themes + packs).distinctBy { it.id }.sortedBy { it.id }
+        val icons = listOf(io.github.jeelnadaa.waypoint.car.R.drawable.ic_car_search, io.github.jeelnadaa.waypoint.car.R.drawable.ic_car_saved, io.github.jeelnadaa.waypoint.car.R.drawable.ic_car_volume, io.github.jeelnadaa.waypoint.car.R.drawable.ic_car_recenter, io.github.jeelnadaa.waypoint.car.R.drawable.ic_car_zoom_in)
+        val row = 290f
+        val sheet = android.graphics.Bitmap.createBitmap(1260, (row * worlds.size).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(sheet)
+        worlds.forEachIndexed { i, t ->
+            val colors = t.overlayColors()
+            val y = i * row
+            val font = io.github.jeelnadaa.waypoint.core.map.WorldFonts.of(context.assets, colors.font)
+            canvas.drawRect(0f, y, 1260f, y + row, android.graphics.Paint().apply { color = io.github.jeelnadaa.waypoint.core.themes.ThemeColor.parse(t.manifest.map.land) })
+            fun way(color: Int, width: Float, dy: Float) = canvas.drawLine(0f, y + dy, 640f, y + dy, android.graphics.Paint().apply { this.color = color; strokeWidth = width })
+            way(colors.routeCasing, 26f, 60f); way(colors.route, 17f, 60f)
+            way(colors.routeCasing, 21f, 205f); way(colors.routeAlt, 14f, 205f)
+            canvas.drawBitmap(io.github.jeelnadaa.waypoint.core.map.RouteLabel.draw("42 min\n36 km", colors, font, primary = true, faster = false, density = 2f), 20f, y + 10, null)
+            canvas.drawBitmap(io.github.jeelnadaa.waypoint.core.map.RouteLabel.draw("47 min\n+5 min · 38 km", colors, font, primary = false, faster = false, density = 2f), 20f, y + 150, null)
+            canvas.drawBitmap(io.github.jeelnadaa.waypoint.core.map.RouteLabel.draw("38 min\n4 min faster · 41 km", colors, font, primary = false, faster = true, density = 2f), 320f, y + 150, null)
+            val world = io.github.jeelnadaa.waypoint.car.CarWorld(t.id, t.id, colors, t.lexicon)
+            val pictures = icons.map { io.github.jeelnadaa.waypoint.car.CarIcons.panel(context, world, it) } + listOf(true, false).map { io.github.jeelnadaa.waypoint.car.CarIcons.way(context, world, it) }
+            // The car's own round, dark buttons under them.
+            pictures.forEachIndexed { n, icon ->
+                val x = 680f + n * 82
+                canvas.drawCircle(x + 36, y + 105, 40f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2B2D30.toInt() })
+                icon.icon!!.loadDrawable(context)!!.apply { setBounds(x.toInt() + 8, y.toInt() + 77, x.toInt() + 64, y.toInt() + 133); draw(canvas) }
+            }
+        }
+        assertThat(worlds.size).isAtLeast(11)
+        sheet.captureRoboImage("src/test/screenshots/car_worlds.png")
     }
 
     @Test fun pickingAWorldSwitchesThemeLive() {
@@ -441,6 +481,22 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/trip_frontier.png")
         vm.endTrip()
         waitFor { vm.state.value.nav == null }
+    }
+
+    @Test fun theWrongSideOfTheRoadIsPointedOut() {
+        val vm = viewModel("street")
+        val trip = startTrip(vm)
+        val app = ApplicationProvider.getApplicationContext<TestWaypointApp>()
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.TripOverlay(it, null, trip, vm) }
+        compose.onNodeWithText("Wrong side of the road?").assertDoesNotExist()
+        app.graph.navigation.onFix(
+            io.github.jeelnadaa.waypoint.core.location.LocationFix(GeoPoint(37.0 + 1.61 * 0.0089932, -122.0), 5f, 0.0, 13.0, 0.0, 2,
+                road = io.github.jeelnadaa.waypoint.core.model.RoadSpot(io.github.jeelnadaa.waypoint.core.model.RoadSpot.Kind.ROUTE, against = true)),
+        )
+        waitFor { vm.state.value.nav?.wrongSide == true }
+        compose.onNodeWithText("Wrong side of the road?").assertIsDisplayed()
+        compose.onNodeWithText("Turn round when it is safe").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/trip_wrong_side_street.png")
     }
 
     @Test fun drivingHudShowsBigTurnAndStats() {

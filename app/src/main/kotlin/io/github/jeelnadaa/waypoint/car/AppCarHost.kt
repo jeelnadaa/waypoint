@@ -29,6 +29,8 @@ import io.github.jeelnadaa.waypoint.ui.label
 import io.github.jeelnadaa.waypoint.ui.toMapPlace
 import io.github.jeelnadaa.waypoint.ui.toMarker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -50,10 +52,22 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
     override val units: StateFlow<Units> = graph.settings.settings.map { it.units }
         .stateIn(scope, SharingStarted.Eagerly, Units.METRIC)
 
+    /** Where in the world the car is, to a degree: for sunset. */
+    private val region = MutableStateFlow<GeoPoint?>(null)
+
+    /** Dusk can come in the middle of a trip. Must not listen to the GPS: this runs on after the car is gone. */
+    private val night = combine(region, flow { while (true) { emit(Unit); delay(60_000) } }) { p, _ -> SunTimes.isNight(System.currentTimeMillis(), p) }.distinctUntilChanged()
+
     /** GPS + compass only while the car map is on screen. */
     override val player: StateFlow<PlayerMarker?> = flow {
-        if (locationAllowed()) emitAll(graph.player.states().distinctUntilChanged { a, b -> PlayerChange.insignificant(a, b) })
-    }.map { s -> s.toMarker() }
+        if (!locationAllowed()) return@flow
+        graph.inCar = true
+        try {
+            emitAll(graph.player.states().distinctUntilChanged { a, b -> PlayerChange.insignificant(a, b) })
+        } finally {
+            graph.inCar = false
+        }
+    }.map { s -> s.toMarker()?.also { m -> region.value = GeoPoint(Math.rint(m.point.lat), Math.rint(m.point.lon)) } }
         .stateIn(scope, SharingStarted.WhileSubscribed(3_000), null)
 
     override val world: StateFlow<CarWorld> = combine(
@@ -61,15 +75,14 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             val key = graph.tomTomKey(s)
             Look(s.themeId, s.mapAppearance, key.takeIf { s.trafficEnabled }, key.takeIf { s.satellite })
         }.distinctUntilChanged(),
-        // Dusk can come in the middle of a trip.
-        player.map { p -> SunTimes.isNight(System.currentTimeMillis(), p?.point) }.distinctUntilChanged(),
+        night,
         graph.packsChanged.map { Unit }.let { f -> flow { emit(Unit); emitAll(f) } },
-    ) { look, _, _ ->
+    ) { look, dark, _ ->
         val t = graph.themes.byId(look.themeId)
         val night = when (look.appearance) {
             MapAppearance.DAY -> false
             MapAppearance.NIGHT -> true
-            MapAppearance.AUTO -> SunTimes.isNight(System.currentTimeMillis(), player.value?.point)
+            MapAppearance.AUTO -> dark
         }
         CarWorld(t.id, t.styleUriFor(night), t.overlayColors(night), t.lexicon, look.trafficKey, look.satelliteKey)
     }.stateIn(scope, SharingStarted.Eagerly, CarWorld.LOADING)
@@ -210,6 +223,7 @@ class AppCarHost(private val app: Application, private val graph: AppGraph) : Ca
             nextStopName = if (hasNext) remainingStops.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: lexicon.one("stop") else null,
             hasNextStop = hasNext,
             stops = remainingStops,
+            wrongSide = wrongSide,
         )
     }
 

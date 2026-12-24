@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.Shader
 import kotlin.math.cos
 import kotlin.math.sin
@@ -149,27 +150,24 @@ internal object MarkerBitmaps {
         drawPath(p, fill(color))
     }
 
-    /** Travel time or time difference next to a route. */
-    fun routeCallout(text: String, shape: String, bgColor: Int, textColor: Int, borderColor: Int, density: Float): Bitmap {
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textColor
-            textSize = 13f
-            isFakeBoldText = true
-        }
-        val fm = textPaint.fontMetrics
-        val tw = textPaint.measureText(text)
-        val w = tw + 24
-        val h = fm.descent - fm.ascent + 13
+    /** Time and length of a route: the first line of [text] large in the world's own font, the rest small below it. */
+    fun routeCallout(text: String, world: MapOverlayColors, font: Typeface, bgColor: Int, textColor: Int, borderColor: Int, density: Float): Bitmap {
+        val lines = text.split('\n')
+        val large = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = textColor; textSize = 17f * world.fontScale.coerceIn(0.6f, 1.1f); typeface = font }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = textColor; textSize = 12f; isFakeBoldText = true }
+        val paints = lines.indices.map { if (it == 0) large else small }
+        val heights = paints.map { it.fontMetrics.run { descent - ascent } }
+        val w = lines.indices.maxOf { paints[it].measureText(lines[it]) } + 22
+        val h = heights.sum() + 12
         return draw(w.toInt() + 1, h.toInt() + 1, density) {
-            val rect = RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f)
-            val radius = when (shape) {
-                "pixel" -> 0f
-                "square", "hex", "diamond" -> 4f
-                else -> h / 2
+            val panel = PanelPath.of(world.corners, RectF(1.5f, 1.5f, w - 1.5f, h - 1.5f), if (world.corners == "pixel") 6f else world.radius.coerceIn(2f, 11f))
+            drawPath(panel, fill(bgColor))
+            drawPath(panel, stroke(borderColor, 1.8f))
+            var y = 6f
+            lines.forEachIndexed { i, line ->
+                drawText(line, (w - paints[i].measureText(line)) / 2, y - paints[i].fontMetrics.ascent, paints[i])
+                y += heights[i]
             }
-            drawRoundRect(rect, radius, radius, fill(bgColor))
-            drawRoundRect(rect, radius, radius, stroke(borderColor, 1.8f))
-            drawText(text, (w - tw) / 2, h / 2 - (fm.ascent + fm.descent) / 2, textPaint)
         }
     }
 

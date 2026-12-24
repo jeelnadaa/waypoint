@@ -60,16 +60,23 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
     val nav = state.nav
     val trip = state.mapMode is MapMode.Trip && nav != null
     val worldMap = state.screen == Screen.WorldMap
-    val routes = remember(state.mapMode, nav) {
+    val units = state.settings?.units ?: io.github.jeelnadaa.waypoint.core.model.Units.METRIC
+    // Moved by hand, the map is for looking around: then the labels are spread over it instead of standing at the forks.
+    val overview = trip && state.follow == FollowMode.NONE
+    val labels = remember(trip, nav?.route?.legs, nav?.alternatives, overview) { if (trip && nav != null) RouteLines.labelPoints(nav.route, nav.alternatives, overview, player?.fix?.point) else emptyList() }
+    val routes = remember(state.mapMode, nav, units, labels) {
         when (val mode = state.mapMode) {
-            is MapMode.Planning -> RouteLines.planning(mode.routes, mode.selected)
-            is MapMode.Trip -> nav?.let { RouteLines.trip(it.route, it.guidance, it.alternatives, it.alternativeDeltas, player?.fix?.speedMps ?: 0.0) }.orEmpty()
+            is MapMode.Planning -> RouteLines.planning(mode.routes, mode.selected, units)
+            is MapMode.Trip -> nav?.let { RouteLines.trip(it.route, it.guidance, it.alternatives, it.alternativeDeltas, player?.fix?.speedMps ?: 0.0, units, overview, labels) }.orEmpty()
             else -> emptyList()
         }
     }
     val results = remember(state.mapMode) {
         (state.mapMode as? MapMode.Results ?: (state.mapMode as? MapMode.PlaceSelected)?.from)?.shown().orEmpty().map { it.toMapPlace() }
     }
+    // With a way on the map, traffic belongs to that way alone: other roads and their signs only hide it.
+    val shownWays = (state.mapMode as? MapMode.Planning)?.routes?.map { it.points } ?: nav?.takeIf { trip }?.let { n -> (listOf(n.route) + n.alternatives).map { it.points } }.orEmpty()
+    val incidents = remember(state.incidents, shownWays) { if (shownWays.isEmpty()) state.incidents else RouteLines.incidentsOn(shownWays, state.incidents) }
     val turnArrow = remember(trip, nav?.route, nav?.guidance) { if (trip && nav != null) RouteLines.turnArrow(nav.route, nav.guidance) else emptyList() }
     Box(Modifier.fillMaxSize()) {
         val key = vm.effectiveTrafficKey(state.settings)
@@ -93,10 +100,10 @@ fun HomeScreen(state: AppUiState, player: PlayerState?, vm: MainViewModel, onReq
             onUserGesture = vm::onUserGesture,
             onRouteClick = vm::selectRoute,
             onFeatureClick = vm::onFeatureClick,
-            trafficApiKey = key.takeIf { trafficOn && !worldMap },
+            trafficApiKey = key.takeIf { trafficOn && !worldMap && shownWays.isEmpty() },
             places = if (worldMap) emptyList() else state.mapPlaces,
             results = results,
-            incidents = if (trafficOn && !worldMap) state.incidents else emptyList(),
+            incidents = if (trafficOn && !worldMap) incidents else emptyList(),
             turnArrow = turnArrow,
             followZoom = if (trip && state.follow == FollowMode.HEADING_UP) DriveZoom.at(player?.fix?.speedMps ?: 0.0, nav?.guidance?.next?.distanceMeters) else null,
             satelliteKey = key.takeIf { state.settings?.satellite == true && !worldMap },

@@ -13,6 +13,15 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-24 — **Fixes from the owner's first drive with the car screen** (SPEC.md §4 Phase 3, §4.1, §7.1, §7.4):
+  - **Wrong side of the road, service lanes, arrow beside the road:** the app only measured the distance to the route, and the other side of a road is closer than its limit of 25 to 40 m. It now lays the last positions onto the downloaded roads, learns how far the GPS is off, and knows which road it is. It then shows the legal way on, once, and says "Wrong side of the road?".
+  - **Slow rerouting:** it waited 3 to 8 s, then for live traffic and other ways before showing anything. Now 2 to 5 s, at once when the road is known, and the route comes first, traffic after it.
+  - **Arrow pointing back in the car:** below 7 km/h it followed the compass, so the way the phone lay. In a vehicle it is now locked to the way driven. Standing without a trip, turning the phone still turns it.
+  - **Routes:** labels with time and distance that do not cover each other, on the part of the screen the car leaves free; a button that shows all ways while driving; tapping a route shows it, its button starts it. Traffic colours and signs only on the ways shown, muted on the grey ones.
+  - **Buttons in the world's look:** pictures in the world's colours and corners, the main button in its accent colour. The shape of buttons and panels is Android Auto's own and cannot be changed.
+  - **Found on the way:** the arrow stuttered when the road under it was recognised anew with each position; the car kept the GPS on only to know the time of sunset.
+  - **Tested:** 427 unit tests (5 more run only by hand and were skipped), lint, screens reviewed, signs and buttons of all eleven worlds in one picture (`car_worlds.png`). The app's own code replayed on real Delhi roads with simulated GPS errors: other side noticed in 57 of 60 cases (half within 5 s), one false alarm in 16 hours, missed turns noticed after 4 s (half of them; nine in ten within 5 s).
+  - **Not tested:** a real drive, a real car, the Desktop Head Unit. Real GPS between tall buildings can be worse than simulated. Knowing the road needs India's roads on the phone.
 - 2026-12-23 — **All of India, and it keeps itself up to date** (owner: "just give the whole india", and does the data update by itself; SPEC.md §4.2, §7.3):
   - **Size of India now:** map 2.1 GB, buildings 4.3 GB, roads 1.8 GB, places 0.64 GB: 8.8 GB to download, 12.5 GB on the phone.
   - **Places: 6,228,648** (5,130,841 before), 638 MB download, 1.6 GB on the phone. New: 796,000 the sources are unsure of (they come last), 231,000 from Foursquare, 50,000 petrol pumps, toilets, temples and the like without a name on the map, 18,500 PIN codes, 6,500 businesses put where their address says. Left out: 287,000 duplicates and 225,000 pinned on a made-up spot.
@@ -143,6 +152,10 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-24 — In a vehicle the arrow is locked to the way driven (owner's idea). Not 4 or 8 fixed directions: the arrow would jump, and the lock already solves it.
+- 2026-12-24 — With a route on the map, traffic is shown on the ways only (owner).
+- 2026-12-24 — On the wrong side of a road the app shows the legal way on once and says so. It never guides against a one-way road.
+- 2026-12-24 — In the car, tapping a route shows it and its button starts it; before, a tap started it.
 - 2026-12-23 — Everything the sources have goes in, the unsure last (owner). Only duplicates, closed places, private homes and made-up positions stay out. Replaces the confidence limit of 0.35.
 - 2026-12-23 — Downloads update by themselves on Wi-Fi while charging (owner). Replaces "large ones never start by themselves" from the same day.
 - 2026-12-23 — Data is rebuilt every two weeks, not daily: each update of map, roads and places is 4.5 GB on the phone.

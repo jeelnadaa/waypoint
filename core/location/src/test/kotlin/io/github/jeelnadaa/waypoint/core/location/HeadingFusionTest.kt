@@ -45,25 +45,77 @@ class HeadingFusionTest {
         assertThat(s.coneWidthDeg).isEqualTo(HeadingFusion.MIN_CONE)
     }
 
-    @Test fun hysteresisKeepsGpsBetweenSevenAndTenKmh() {
-        val f = HeadingFusion()
-        f.onGps(45.0, 9.0 / 3.6, 0) // below 10 km/h: not yet GPS
-        assertThat(f.state.source).isNotEqualTo(HeadingSource.GPS_COURSE)
-        f.onGps(45.0, 12.0 / 3.6, 1000) // above 10: GPS
-        assertThat(f.state.source).isEqualTo(HeadingSource.GPS_COURSE)
-        f.onGps(45.0, 8.0 / 3.6, 2000) // 8 km/h: stays GPS (exit is 7)
-        assertThat(f.state.source).isEqualTo(HeadingSource.GPS_COURSE)
-        f.onGps(45.0, 5.0 / 3.6, 3000) // below 7: back to compass
-        f.onCompass(300.0, 10.0, 3100)
-        assertThat(f.state.source).isEqualTo(HeadingSource.COMPASS)
+    /** Driven north for a while with the phone upside down. */
+    private fun drive(f: HeadingFusion, seconds: Int = 10): Long {
+        repeat(seconds) { f.onGps(0.0, 12.0, it * 1000L); f.onCompass(180.0, 10.0, it * 1000L + 100) }
+        return seconds * 1000L
     }
 
-    @Test fun lostGpsBearingFallsBackToCompass() {
+    @Test fun walkingPaceIsNotDriving() {
+        val f = HeadingFusion()
+        f.onGps(45.0, 9.0 / 3.6, 0)
+        assertThat(f.state.source).isNotEqualTo(HeadingSource.GPS_COURSE)
+    }
+
+    @Test fun atALightTheArrowStaysTheWayTheCarDroveHoweverThePhoneLies() {
+        val f = HeadingFusion()
+        val t = drive(f)
+        repeat(90) { f.onGps(null, 0.0, t + it * 1000L); f.onCompass(180.0 + it % 3, 10.0, t + it * 1000L + 100) }
+        assertThat(f.state.heading).isWithin(1.0).of(0.0)
+        assertThat(f.state.locked).isTrue()
+    }
+
+    @Test fun turningThePhoneByHandWhileStandingShowsWhatLiesWhichWay() {
+        val f = HeadingFusion()
+        val t = drive(f)
+        f.onGps(null, 0.0, t)
+        f.onCompass(180.0, 10.0, t + 100)
+        assertThat(settle(f, 270.0, start = t + 200).heading).isWithin(1.0).of(270.0)
+    }
+
+    @Test fun onATripThePhoneCannotTurnTheArrow() {
+        val f = HeadingFusion().apply { vehicle = true }
+        val t = drive(f)
+        f.onGps(null, 0.0, t)
+        f.onCompass(180.0, 10.0, t + 100)
+        assertThat(settle(f, 270.0, start = t + 200).heading).isWithin(1.0).of(0.0)
+    }
+
+    @Test fun aSlowTurnInAQueueIsFollowed() {
+        val f = HeadingFusion()
+        val t = drive(f)
+        repeat(10) { f.onGps(90.0, 2.0, t + it * 1000L) }
+        assertThat(f.state.heading).isWithin(2.0).of(90.0)
+    }
+
+    @Test fun reversingOutOfAParkingSpaceDoesNotTurnTheArrow() {
+        val f = HeadingFusion()
+        val t = drive(f)
+        repeat(3) { f.onGps(180.0, 1.8, t + it * 1000L) }
+        assertThat(f.state.heading).isWithin(1.0).of(0.0)
+    }
+
+    @Test fun walkingAwayFromTheCarGivesTheCompassBack() {
+        val f = HeadingFusion()
+        val t = drive(f)
+        repeat(30) { f.onGps(null, 1.2, t + it * 1000L) }
+        assertThat(settle(f, 120.0, start = t + 31_000).heading).isWithin(1.0).of(120.0)
+    }
+
+    @Test fun aTremblingCompassDoesNotMoveTheArrow() {
+        val f = HeadingFusion()
+        settle(f, 90.0)
+        val before = f.state.heading
+        repeat(50) { f.onCompass(90.0 + (if (it % 2 == 0) 5 else -5), 10.0, 5_000L + it * 60) }
+        assertThat(f.state.heading).isWithin(0.6).of(before)
+    }
+
+    @Test fun lostGpsBearingKeepsTheWayDriven() {
         val f = HeadingFusion()
         f.onGps(45.0, 20.0, 0)
         f.onGps(null, 20.0, 1000)
         f.onCompass(120.0, 10.0, 1100)
-        assertThat(f.state.source).isEqualTo(HeadingSource.COMPASS)
+        assertThat(f.state.heading).isWithin(1.0).of(45.0)
     }
 
     @Test fun coneWidensWithPoorAccuracy() {

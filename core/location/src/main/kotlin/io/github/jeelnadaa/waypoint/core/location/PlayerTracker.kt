@@ -16,6 +16,8 @@ import kotlinx.coroutines.sync.withLock
 class PlayerTracker(
     private val locations: LocationSource,
     private val compass: CompassSensor,
+    /** On a trip by car, motorbike or bicycle, or shown on a car's screen. */
+    private val vehicle: () -> Boolean = { false },
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun states(): Flow<PlayerState> = channelFlow {
@@ -31,6 +33,7 @@ class PlayerTracker(
                     declination = GeomagneticField(
                         fix.point.lat.toFloat(), fix.point.lon.toFloat(), fix.altitude.toFloat(), fix.timeMs,
                     ).declination.toDouble()
+                    fusion.vehicle = vehicle()
                     val heading = fusion.onGps(fix.bearingDeg, fix.speedMps, fix.timeMs)
                     send(PlayerState(fix, heading))
                 }
@@ -43,6 +46,7 @@ class PlayerTracker(
                 compass.readings()
             }.collect { r ->
                 lock.withLock {
+                    fusion.vehicle = vehicle()
                     val heading = fusion.onCompass(r.azimuthMagneticDeg + declination, r.accuracyDeg, r.timeMs)
                     send(PlayerState(lastFix, heading))
                 }

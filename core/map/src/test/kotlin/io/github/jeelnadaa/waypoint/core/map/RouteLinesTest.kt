@@ -64,9 +64,61 @@ class RouteLinesTest {
     @Test fun alternativesSayWhatTheyCostFromHere() {
         val alt = route.copy(durationSeconds = 999.0)
         val lines = RouteLines.trip(route, null, listOf(alt, alt), listOf(-240.0, 180.0))
-        assertThat(lines.drop(1).map { it.callout }).containsExactly("4 min faster", "+3 min").inOrder()
+        assertThat(lines.drop(1).map { it.callout }).containsExactly("4 min faster\n2.2 km", "+3 min\n2.2 km").inOrder()
         assertThat(lines.drop(1).map { it.faster }).containsExactly(true, false).inOrder()
         assertThat(lines.drop(1).map { it.index }).containsExactly(1, 2).inOrder()
+    }
+
+    /** Leaves the route after 550 m, runs beside it and joins it at the end. */
+    private val bypass = Route(
+        listOf(RouteLeg(pts.take(6) + GeoPoint(5 * step, 10 * step) + pts.last(), 2300.0, 260.0, emptyList())), 2300.0, 260.0, TravelMode.DRIVE,
+        traffic = RouteTraffic(260.0, 60.0, listOf(TrafficJam(5, 6, JamLevel.HEAVY, 60.0))),
+    )
+
+    @Test fun whileDrivingAnotherWayIsLabelledAtTheFork() {
+        val fork = RouteLines.labelPoints(route, listOf(bypass), overview = false)
+        assertThat(fork[0]).isNull()
+        assertThat(Geo.distance(fork[1]!!, pts[5])).isWithin(15.0).of(50.0)
+    }
+
+    @Test fun lookingAtAllWaysTheirLabelsStandApartWithTimeAndDistance() {
+        val here = GeoPoint(step, 0.0)
+        val labels = RouteLines.labelPoints(route, listOf(bypass), overview = true, here = here)
+        val lines = RouteLines.trip(route, guidanceAt(here), listOf(bypass), listOf(60.0), overview = true, labels = labels)
+        val main = lines.single { it.primary }
+        val other = lines.single { !it.primary }
+        assertThat(main.callout).matches("\\d+ min\\n2.1 km")
+        assertThat(other.callout).matches("\\d+ min\\n\\+1 min · 2.2 km")
+        assertThat(Geo.distance(main.calloutPoint!!, other.calloutPoint!!)).isGreaterThan(400.0)
+        assertThat(io.github.jeelnadaa.waypoint.core.model.RoadLine(pts).match(other.calloutPoint!!).nearestDistance).isGreaterThan(100.0)
+        assertThat(other.jams.single().level).isEqualTo(JamLevel.HEAVY)
+    }
+
+    @Test fun choosingAWayMovesTheColourNotTheLabels() {
+        val a = RouteLines.planning(listOf(route, bypass), 0)
+        val b = RouteLines.planning(listOf(route, bypass), 1)
+        assertThat(a.map { it.calloutPoint }).isEqualTo(b.map { it.calloutPoint })
+        assertThat(b.map { it.primary }).containsExactly(false, true).inOrder()
+        assertThat(a[0].callout).isEqualTo("3 min\n2.2 km")
+        assertThat(a[1].callout).isEqualTo("4 min\n+1 min · 2.3 km")
+    }
+
+    @Test fun onlySignsOnTheWaysShownAreLeft() {
+        fun sign(id: String, p: GeoPoint) = io.github.jeelnadaa.waypoint.core.model.TrafficIncident(id, io.github.jeelnadaa.waypoint.core.model.IncidentKind.ROADWORKS, p, "")
+        val all = listOf(sign("on", GeoPoint(3 * step, 0.0002)), sign("beside", GeoPoint(3 * step, 0.002)), sign("other way", GeoPoint(5 * step, 5 * step)))
+        assertThat(RouteLines.incidentsOn(listOf(pts, bypass.points), all).map { it.id }).containsExactly("on", "other way")
+    }
+
+    @Test fun theCameraShowsEveryPointInTheFreePart() {
+        val points = listOf(GeoPoint(28.50, 77.05), GeoPoint(28.70, 77.30))
+        val (at, zoom) = FitCamera.of(points, width = 420.0, height = 440.0)!!
+        val world = 512 * Math.pow(2.0, zoom)
+        points.forEach { p ->
+            assertThat(Math.abs((p.lon - at.lon) / 360 * world)).isAtMost(420 / 2 - 60.0)
+            assertThat(Math.abs((FitCamera.y(p.lat) - FitCamera.y(at.lat)) * world)).isAtMost(440 / 2 - 45.0)
+        }
+        assertThat(FitCamera.of(points.take(1), 400.0, 400.0)!!.second).isEqualTo(16.5)
+        assertThat(FitCamera.of(points, 0.0, 400.0)).isNull()
     }
 
     @Test fun theTurnArrowBendsAroundTheNextTurnOnceItIsNear() {

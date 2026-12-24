@@ -64,8 +64,14 @@ class PlayerGlide {
             age = 0.0
         }
         if (roadChanged) road = roadPoints?.takeIf { it.size >= 2 }?.let(::RoadLine)
-        val wasOnRoad = onRoad && !roadChanged
-        onRoad = matchRoad(marker, wasOnRoad)
+        // The same road, known a little further with every fix: the arrow goes on from where it is.
+        val carriedOn = shown?.takeIf { onRoad && roadChanged }?.let { at -> road?.match(at)?.takeIf { it.nearestDistance < SAME_ROAD_M }?.progress?.distanceAlong }
+        if (carriedOn != null) {
+            along = carriedOn
+            against = 0
+        }
+        val wasOnRoad = onRoad && (!roadChanged || carriedOn != null)
+        onRoad = matchRoad(marker, wasOnRoad, near = if (roadChanged) carriedOn else fixAlong)
 
         val from = shown
         if (from == null) heading = wantedHeading(marker)
@@ -86,11 +92,11 @@ class PlayerGlide {
         }
     }
 
-    private fun matchRoad(m: PlayerMarker, wasOnRoad: Boolean): Boolean {
+    private fun matchRoad(m: PlayerMarker, wasOnRoad: Boolean, near: Double?): Boolean {
         val r = road ?: return false
         if (!wasOnRoad) against = 0
         val course = m.courseDeg?.takeIf { speed > 3 }
-        val match = r.match(m.point, course, fixAlong.takeIf { wasOnRoad })
+        val match = r.match(m.point, course, near.takeIf { wasOnRoad })
         val far = match.progress.offRouteDistance > (if (wasOnRoad) 35.0 else 25.0) + min(m.accuracyMeters, 20f)
         // One fix that points elsewhere is a bend; two are another road.
         strayed = if (course != null && abs(Geo.angleDelta(match.roadBearing, course)) > 55) strayed + 1 else 0
@@ -133,7 +139,7 @@ class PlayerGlide {
     }
 
     private fun wantedHeading(f: PlayerMarker): Double = when {
-        !onRoad || speed <= 1.5 -> f.headingDeg
+        !onRoad || (speed <= 1.5 && !f.locked) -> f.headingDeg
         goingBack -> Geo.normalizeDegrees(road!!.bearingAt(along) + 180)
         else -> road!!.bearingAt(along)
     }
@@ -158,6 +164,7 @@ class PlayerGlide {
         const val METERS_PER_DEGREE = 111_195.08
         const val JUMP_M = 250.0
         const val MAX_HOLD_M = 25.0
+        const val SAME_ROAD_M = 5.0
         const val MAX_BEHIND = 3
         const val WALKING_MPS = 0.6
         const val AGAINST_DEG = 120.0

@@ -51,11 +51,11 @@ class RouteAlternativesAndAttributesTest {
         assertThat(RouteAlternatives.deltaLabel(slower, current)).isEqualTo("+4 min")
         assertThat(RouteAlternatives.isFaster(slower, current)).isFalse()
         assertThat(RouteAlternatives.deltaLabel(similar, current)).isEqualTo("Similar ETA")
-        assertThat(RouteAlternatives.calloutLabel(current, current, isPrimary = true)).isEqualTo("20 min")
-        assertThat(RouteAlternatives.calloutLabel(faster, current, isPrimary = false)).contains("3 min faster")
+        assertThat(RouteAlternatives.calloutLabel(1200.0, 8000.0, io.github.jeelnadaa.waypoint.core.model.Units.METRIC)).isEqualTo("20 min\n8.0 km")
+        assertThat(RouteAlternatives.calloutLabel(1020.0, 9000.0, io.github.jeelnadaa.waypoint.core.model.Units.METRIC, -180.0)).isEqualTo("17 min\n3 min faster · 9.0 km")
     }
 
-    @Test fun calloutPointPicksWidestDivergenceAndDistinctFiltersDuplicates() {
+    @Test fun distinctFiltersDuplicates() {
         val main = straightRoute(0.0, 1200.0)
         val nearDup = straightRoute(0.0001, 1210.0)
         val distinct = straightRoute(0.01, 1080.0)
@@ -63,9 +63,6 @@ class RouteAlternativesAndAttributesTest {
         assertThat(RouteAlternatives.isDistinct(nearDup, main)).isFalse()
         assertThat(RouteAlternatives.isDistinct(distinct, main)).isTrue()
         assertThat(RouteAlternatives.distinctAlternatives(main, listOf(nearDup, distinct))).containsExactly(distinct)
-
-        val pt = RouteAlternatives.calloutPoint(distinct, listOf(main))!!
-        assertThat(pt.lat).isGreaterThan(28.605)
     }
 
     @Test fun nearestAlternativeIndexHitsCloseAlternateOnly() {

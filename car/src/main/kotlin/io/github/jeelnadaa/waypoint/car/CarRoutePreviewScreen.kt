@@ -17,9 +17,10 @@ import androidx.lifecycle.lifecycleScope
 import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.Place
 import io.github.jeelnadaa.waypoint.core.model.Route
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/** Routes to a place, drawn on the map; tapping a route starts the trip. */
+/** Routes to a place, drawn on the map. Tapping one, in the list or on the map, shows it; its button starts the trip. */
 class CarRoutePreviewScreen(
     carContext: CarContext,
     private val host: CarHost,
@@ -39,12 +40,14 @@ class CarRoutePreviewScreen(
             failed = result.isFailure || routes.isNullOrEmpty()
             routes?.takeIf { it.isNotEmpty() }?.let { map.showPreview(it, destination.point) }
             invalidate()
+            map.selected.drop(1).collect { invalidate() }
         }
     }
 
     override fun onGetTemplate(): Template {
         val units = host.units.value
-        val start = host.world.value.lexicon.one("start_navigation")
+        val world = host.world.value
+        val start = world.lexicon.one("start_navigation")
         val list = ListTemplate.Builder()
             .setHeader(Header.Builder().setTitle(destination.name).setStartHeaderAction(Action.BACK).build())
         val r = routes
@@ -63,10 +66,10 @@ class CarRoutePreviewScreen(
                         val traffic = route.traffic?.delaySeconds?.takeIf { it >= 60 }?.let { carContext.getString(R.string.car_traffic_delay, Format.duration(it)) }
                         val sub = listOfNotNull(via, delta.takeIf { it.isNotEmpty() }, traffic).joinToString(" · ")
                         addItem(
-                            Row.Builder().setTitle(summary).apply {
+                            Row.Builder().setTitle(summary).setImage(CarIcons.way(carContext, world, chosen = i == map.selected.value)).apply {
                                 if (sub.isNotEmpty()) addText(sub)
-                            }.addAction(CarTemplates.action(carContext, start) { start(i) })
-                                .setOnClickListener { start(i) }.build(),
+                            }.addAction(CarTemplates.action(carContext, world, start, main = i == map.selected.value) { start(i) })
+                                .setOnClickListener { map.select(i) }.build(),
                         )
                     }
                 }.build(),
@@ -74,7 +77,7 @@ class CarRoutePreviewScreen(
         }
         return MapWithContentTemplate.Builder()
             .setContentTemplate(list.build())
-            .setMapController(MapController.Builder().setMapActionStrip(zoomStrip(carContext, map)).build())
+            .setMapController(MapController.Builder().setMapActionStrip(zoomStrip(carContext, world, map)).build())
             .build()
     }
 
@@ -88,10 +91,10 @@ class CarRoutePreviewScreen(
     }
 
     companion object {
-        fun zoomStrip(ctx: CarContext, map: CarMapController): ActionStrip = ActionStrip.Builder()
+        fun zoomStrip(ctx: CarContext, world: CarWorld, map: CarMapController): ActionStrip = ActionStrip.Builder()
             .addAction(Action.PAN)
-            .addAction(CarTemplates.iconAction(ctx, R.drawable.ic_car_zoom_in) { map.zoomBy(1.0) })
-            .addAction(CarTemplates.iconAction(ctx, R.drawable.ic_car_zoom_out) { map.zoomBy(-1.0) })
+            .addAction(CarTemplates.iconAction(ctx, world, R.drawable.ic_car_zoom_in) { map.zoomBy(1.0) })
+            .addAction(CarTemplates.iconAction(ctx, world, R.drawable.ic_car_zoom_out) { map.zoomBy(-1.0) })
             .build()
     }
 }

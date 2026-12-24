@@ -1,6 +1,7 @@
 package io.github.jeelnadaa.waypoint.core.location
 
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.RoadSpot
 
 data class LocationFix(
     val point: GeoPoint,
@@ -9,6 +10,8 @@ data class LocationFix(
     val speedMps: Double?,
     val altitude: Double,
     val timeMs: Long,
+    /** The road the vehicle is on, when [RoadKeeper] knows it. */
+    val road: RoadSpot? = null,
 )
 
 data class CompassReading(

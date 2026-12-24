@@ -61,7 +61,7 @@ class CarSearchScreen(
     private fun suggestions(): List<() -> Row> {
         val quick = host.quickSearches.map { q ->
             {
-                Row.Builder().setTitle(q.label).setImage(CarTemplates.icon(carContext, R.drawable.ic_car_search)).setBrowsable(true).setOnClickListener {
+                Row.Builder().setTitle(q.label).setImage(CarIcons.panel(carContext, host.world.value, R.drawable.ic_car_search)).setBrowsable(true).setOnClickListener {
                     screenManager.push(CarSearchScreen(carContext, host, map, forStop, initialQuery = q.query))
                 }.build()
             }
@@ -78,7 +78,7 @@ class CarSearchScreen(
         ).joinToString(" · ")
         return Row.Builder().setTitle(p.name).apply {
             if (detail.isNotEmpty()) addText(detail)
-            icon?.let { setImage(CarTemplates.icon(carContext, it)) }
+            icon?.let { setImage(CarIcons.panel(carContext, host.world.value, it)) }
         }.setOnClickListener {
             if (forStop) {
                 host.addStop(p) { why -> CarTemplates.toast(carContext, carContext.getString(R.string.car_trip_problem, why)) }

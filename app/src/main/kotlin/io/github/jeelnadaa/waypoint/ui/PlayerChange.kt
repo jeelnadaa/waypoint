@@ -13,6 +13,7 @@ object PlayerChange {
             kotlin.math.abs(Geo.angleDelta(a.heading.heading, b.heading.heading)) < 1.5 &&
             kotlin.math.abs(a.heading.coneWidthDeg - b.heading.coneWidthDeg) < 10 &&
             a.heading.source == b.heading.source &&
+            a.heading.locked == b.heading.locked &&
             a.heading.needsCalibration == b.heading.needsCalibration
     }
 }

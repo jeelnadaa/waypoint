@@ -31,6 +31,7 @@
     <string name="car_continuing">To %1$s</string>
     <string name="car_nothing_to_choose">Nothing to choose here yet</string>
     <string name="car_way">%1$s · %2$s</string>
+    <string name="car_wrong_side">This looks like the wrong side of the road. Turn round when it is safe.</string>
     <string name="car_kmh">km/h</string>
     <string name="car_mph">mph</string>
 </resources>

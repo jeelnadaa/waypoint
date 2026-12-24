@@ -3,7 +3,10 @@ package io.github.jeelnadaa.waypoint.core.nav
 import io.github.jeelnadaa.waypoint.core.model.EdgeAttribute
 import io.github.jeelnadaa.waypoint.core.model.LaneDirection
 import io.github.jeelnadaa.waypoint.core.model.LaneInfo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
+import io.github.jeelnadaa.waypoint.core.model.RoadMatch
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
@@ -39,8 +42,8 @@ class RoutingException(message: String) : Exception(message)
 
 /** Anything that turns stops into routes: the Valhalla server, Valhalla on the phone, or both. */
 interface Router {
-    /** Returns the main route first, then alternatives. */
-    suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units = Units.METRIC): List<Route>
+    /** Returns the main route first, then alternatives, when [others] are wanted. */
+    suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units = Units.METRIC, others: Boolean = true): List<Route>
 }
 
 /** Optional lookup of road speed limits and turn-lane guidance via Valhalla /trace_attributes. */
@@ -60,10 +63,10 @@ class ValhallaClient(
     private val options: () -> RouteOptions = { RouteOptions() },
 ) : Router, RouteAttributeLookup {
     /** Returns the main route first, then alternatives (only requested when there are no stops). */
-    override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> {
+    override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units, others: Boolean): List<Route> {
         require(stops.size >= 2) { "need a start and a destination" }
         require(stops.size <= MAX_LOCATIONS) { "at most ${MAX_STOPS} stops between start and destination" }
-        val body = requestJson(stops, mode, units)
+        val body = requestJson(stops, mode, units, others)
         val request = Request.Builder()
             .url("$baseUrl/route")
             .post(body.toRequestBody("application/json".toMediaType()))
@@ -91,7 +94,7 @@ class ValhallaClient(
     }
 
     /** The /route request body; the on-device engine takes the same JSON. */
-    fun requestJson(stops: List<RouteStop>, mode: TravelMode, units: Units): String = buildJsonObject {
+    fun requestJson(stops: List<RouteStop>, mode: TravelMode, units: Units, others: Boolean = true): String = buildJsonObject {
         putJsonArray("locations") {
             stops.forEachIndexed { i, s ->
                 addJsonObject {
@@ -117,7 +120,7 @@ class ValhallaClient(
                 if (avoid.avoidFerries) put("use_ferry", 0)
             }
         }
-        if (stops.size == 2) put("alternates", 2)
+        if (stops.size == 2 && others) put("alternates", 2)
         putJsonObject("directions_options") {
             put("units", if (units == Units.METRIC) "kilometers" else "miles")
             put("language", language)
@@ -200,6 +203,45 @@ class ValhallaClient(
                 }
             }
         }.toString()
+
+        /** A /trace_attributes request that lays a few positions onto the roads; [free] also against one-way roads. */
+        fun matchRequestJson(trace: List<GeoPoint>, mode: TravelMode, free: Boolean): String = buildJsonObject {
+            putJsonArray("shape") { trace.forEachIndexed { i, p -> addJsonObject { put("lat", p.lat); put("lon", p.lon); put("time", i) } } }
+            put("costing", mode.valhallaCosting)
+            if (free) putJsonObject("costing_options") { putJsonObject(mode.valhallaCosting) { put("ignore_oneways", true) } }
+            put("shape_match", "map_snap")
+            putJsonObject("trace_options") { put("search_radius", 30); put("gps_accuracy", 5) }
+            putJsonObject("filters") {
+                put("action", "include")
+                putJsonArray("attributes") {
+                    listOf("shape", "edge.end_heading", "edge.begin_heading", "edge.forward", "edge.traversability",
+                        "matched.point", "matched.type", "matched.edge_index", "matched.distance_from_trace_point", "matched.distance_along_edge").forEach { add(it) }
+                }
+            }
+        }.toString()
+
+        /** Null when the positions fit no road. */
+        fun parseMatch(body: String): RoadMatch? = runCatching {
+            val root = json.parseToJsonElement(body).jsonObject
+            val edges = root["edges"]?.jsonArray.orEmpty().map { it.jsonObject }
+            val line = Polyline.decode(root["shape"]?.jsonPrimitive?.contentOrNull ?: return null)
+            if (line.size < 2) return null
+            val spots = root["matched_points"]?.jsonArray.orEmpty().map { el ->
+                val m = el.jsonObject
+                val edge = m["edge_index"]?.jsonPrimitive?.longOrNull?.let { edges.getOrNull(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
+                if (edge == null || m["type"]?.jsonPrimitive?.contentOrNull == "unmatched") return@map null
+                val forward = edge["forward"]?.jsonPrimitive?.booleanOrNull ?: true
+                val open = edge["traversability"]?.jsonPrimitive?.contentOrNull
+                val point = GeoPoint(m.num("lat") ?: return@map null, m.num("lon") ?: return@map null)
+                RoadMatch.Spot(
+                    point = point, distance = m.num("distance_from_trace_point") ?: return@map null,
+                    // The line itself knows the direction within a long bend; an edge only knows its ends.
+                    headingDeg = RoadLine(line).run { bearingAt(match(point).progress.distanceAlong) },
+                    against = open == if (forward) "backward" else "forward",
+                )
+            }
+            RoadMatch(line, spots)
+        }.getOrNull()
 
         /** Parses speed limits (km/h) and turn lanes from a Valhalla /trace_attributes JSON response. */
         fun parseTraceAttributes(body: String): RouteAttributes = runCatching {

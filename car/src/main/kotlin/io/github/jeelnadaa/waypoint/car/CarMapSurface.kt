@@ -3,6 +3,7 @@ package io.github.jeelnadaa.waypoint.car
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.SystemClock
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,9 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,9 +57,11 @@ import io.github.jeelnadaa.waypoint.core.map.MapMarker
 import io.github.jeelnadaa.waypoint.core.map.MapOverlayColors
 import io.github.jeelnadaa.waypoint.core.map.MapPlace
 import io.github.jeelnadaa.waypoint.core.map.MarkerKind
+import io.github.jeelnadaa.waypoint.core.map.PanelPath
 import io.github.jeelnadaa.waypoint.core.map.RouteLines
 import io.github.jeelnadaa.waypoint.core.map.VisibleArea
 import io.github.jeelnadaa.waypoint.core.map.WaypointMap
+import io.github.jeelnadaa.waypoint.core.map.WorldFonts
 import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.SavedPlace
@@ -171,15 +177,22 @@ private fun CarMap(host: CarHost, map: CarMapController) {
     val camera by map.camera.collectAsStateWithLifecycle()
     val padding by map.padding.collectAsStateWithLifecycle()
     val preview by map.preview.collectAsStateWithLifecycle()
+    val selected by map.selected.collectAsStateWithLifecycle()
     val pin by map.pin.collectAsStateWithLifecycle()
     val zoom by map.zoom.collectAsStateWithLifecycle()
     if (world.styleUri.isEmpty()) return
     // Ways to a new place are shown on their own, also in the middle of a trip.
     val t = trip.takeIf { preview.isEmpty() }
     val speed = player?.speedMps ?: 0.0
-    val routes = remember(t, preview) {
-        if (t != null) RouteLines.trip(t.route, t.guidance, t.alternatives, t.alternativeDeltas, speed) else RouteLines.planning(preview, 0)
+    // Not following: the driver looks at the ways, so their labels are spread over them instead of standing at the forks.
+    val overview = follow == FollowMode.NONE
+    val labels = remember(t?.route?.legs, t?.alternatives, overview) { if (t != null) RouteLines.labelPoints(t.route, t.alternatives, overview, player?.point) else emptyList() }
+    val routes = remember(t, preview, selected, units, labels) {
+        if (t != null) RouteLines.trip(t.route, t.guidance, t.alternatives, t.alternativeDeltas, speed, units, overview, labels) else RouteLines.planning(preview, selected, units)
     }
+    // With a way on the map, traffic belongs to that way alone: other roads and their signs only hide it.
+    val ways = if (t != null) (listOf(t.route) + t.alternatives).map { it.points } else preview.map { it.points }
+    val signs = remember(incidents, ways) { if (ways.isEmpty()) incidents else RouteLines.incidentsOn(ways, incidents) }
     val turnArrow = remember(t?.route, t?.guidance) { if (t != null) RouteLines.turnArrow(t.route, t.guidance) else emptyList() }
     var area by remember { mutableStateOf<VisibleArea?>(null) }
     val places by produceState(emptyList<MapPlace>(), area) { area?.let { value = host.placesOnMap(it) } }
@@ -209,10 +222,10 @@ private fun CarMap(host: CarHost, map: CarMapController) {
                 if (last == null || abs(last.zoom - a.zoom) > 0.5 || Geo.distance(last.center, a.center) > Geo.distance(GeoPoint(a.south, a.west), GeoPoint(a.north, a.west)) * 0.25) area = a
             },
             onUserGesture = {},
-            onRouteClick = if (t != null) host::switchRoute else null,
-            trafficApiKey = world.trafficApiKey,
+            onRouteClick = if (t != null) host::switchRoute else map::select,
+            trafficApiKey = world.trafficApiKey.takeIf { ways.isEmpty() },
             places = places,
-            incidents = if (world.trafficApiKey != null) incidents else emptyList(),
+            incidents = if (world.trafficApiKey != null) signs else emptyList(),
             turnArrow = turnArrow,
             followZoom = zoom ?: if (t != null && follow == FollowMode.HEADING_UP) DriveZoom.at(speed, t.guidance?.next?.distanceMeters) else null,
             satelliteKey = world.satelliteKey,
@@ -245,14 +258,22 @@ private fun CarSpeed(mps: Double, g: GuidanceState?, units: Units, colors: MapOv
     val perKmh = if (units == Units.METRIC) 1.0 else 0.621371
     val over = g?.isSpeeding == true
     val red = Color(0xFFC5221F)
-    val shape = RoundedCornerShape(8.dp * k)
+    // The world's own corners and numbers, like the same sign on the phone.
+    val shape = remember(colors.corners, colors.radius) {
+        GenericShape { size, _ ->
+            addPath(PanelPath.of(colors.corners, RectF(0f, 0f, size.width, size.height), size.height * (if (colors.corners == "pixel") 12f else colors.radius.coerceIn(4f, 20f)) / 64f).asComposePath())
+        }
+    }
+    val context = LocalContext.current
+    val font = remember(colors.font) { FontFamily(WorldFonts.of(context.assets, colors.font)) }
+    val figures = 26.sp * k * colors.fontScale.coerceIn(0.6f, 1.1f)
     val speed = @Composable {
         Column(
             Modifier.size(64.dp * k).background(if (over) red else Color(colors.surface), shape).border(1.dp, Color(colors.border), shape),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             val ink = if (over) Color.White else Color(colors.onSurface)
-            BasicText((mps * 3.6 * perKmh).roundToInt().toString(), style = TextStyle(color = ink, fontSize = 26.sp * k, fontWeight = FontWeight.Bold))
+            BasicText((mps * 3.6 * perKmh).roundToInt().toString(), style = TextStyle(color = ink, fontSize = figures, fontFamily = font))
             BasicText(stringResource(if (units == Units.METRIC) R.string.car_kmh else R.string.car_mph), style = TextStyle(color = ink, fontSize = 12.sp * k))
         }
     }

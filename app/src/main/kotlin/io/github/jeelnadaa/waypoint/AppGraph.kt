@@ -20,6 +20,7 @@ import io.github.jeelnadaa.waypoint.navigation.NavigationSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
@@ -153,8 +154,25 @@ class AppGraph(
     val themes by lazy { ThemeRepository(app.assets, BuildConfig.VERSION_CODE, File(packsDir, "themes")) }
     val settings by lazy { SettingsRepository(Stores.settings(app)) }
     val places by lazy { PlacesRepository(Stores.places(app)) }
-    val locationSource by lazy { LocationSource(app) }
-    val player by lazy { PlayerTracker(locationSource, CompassSensor(app)) }
+    /** Knows which road the vehicle is on, from the downloaded roads. */
+    private val roads by lazy {
+        io.github.jeelnadaa.waypoint.core.location.RoadKeeper(
+            match = { trace, free ->
+                val mode = navigation.state.value?.mode?.takeIf { it != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK } ?: io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE
+                // The engine may be opening its files or working on a long route: the arrow does not wait for that.
+                kotlinx.coroutines.withTimeoutOrNull(400) { appScope.async(Dispatchers.Default) { router.match(trace, mode, free) }.await() }
+            },
+            trip = {
+                navigation.state.value?.let { io.github.jeelnadaa.waypoint.core.location.RoadKeeper.Trip(it.route.points, it.mode != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK) }
+            },
+        )
+    }
+    /** The map is on a car's screen. */
+    @Volatile var inCar = false
+    val locationSource by lazy { LocationSource(app, roads) }
+    val player by lazy {
+        PlayerTracker(locationSource, CompassSensor(app)) { inCar || navigation.state.value?.mode?.let { it != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK } == true }
+    }
     val offline by lazy { OfflineMaps(app, BuildConfig.OFFLINE_STYLE_URL) }
     val updates by lazy { UpdateChecker(http, BuildConfig.UPDATE_REPO, BuildConfig.VERSION_CODE) }
     val installer by lazy { UpdateInstaller(app) }
@@ -221,6 +239,7 @@ class AppGraph(
         NavigationSession(
             scope = appScope,
             router = ::route,
+            quickRouter = { stops, mode, units -> router.route(stops, mode, units, others = false) },
             say = { voicePlayer.say(it) },
             clock = clock,
             game = game,

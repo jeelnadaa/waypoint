@@ -13,20 +13,24 @@ data class HeadingState(
     val coneWidthDeg: Double,
     /** True when the compass has been unreliable for a while: show the "figure 8" hint. */
     val needsCalibration: Boolean,
+    /** In a vehicle: the arrow shows the way it drives, however the phone lies. */
+    val locked: Boolean = false,
 )
 
 /**
  * Decides where the player arrow points (SPEC.md §4.1).
  *
- * - Slow or standing: compass heading (true north), so the arrow follows the phone even when still.
- * - Moving at >= [enterGpsSpeedMps] with a GPS bearing: GPS course. Back to compass below [exitGpsSpeedMps].
+ * - On foot or standing: compass heading (true north), so the arrow follows the phone even when still. Trembling of a
+ *   few degrees is not shown.
+ * - In a vehicle ([vehicle], or driven at >= [enterGpsSpeedMps] just now): the way it drives, also while it waits at a
+ *   light. The phone may lie upside down. Without a trip the compass comes back when the phone is turned by hand while
+ *   standing, or after walking away from the car.
  * - A circular low-pass filter smooths every change, so 359 -> 1 degree never spins the long way round.
  *
  * Pure logic, no Android types: fully unit-testable.
  */
 class HeadingFusion(
     private val enterGpsSpeedMps: Double = 10.0 / 3.6,
-    private val exitGpsSpeedMps: Double = 7.0 / 3.6,
     private val smoothing: Double = 0.25,
     /** GPS speaks once a second, the compass 16 times: smoothing it as much would turn the arrow seconds late. */
     private val gpsSmoothing: Double = 0.8,
@@ -34,6 +38,21 @@ class HeadingFusion(
     private val calibrationHintAfterMs: Long = 4_000,
 ) {
     private var smoothed: Double? = null
+    /** On a trip by car, motorbike or bicycle, or shown on a car's screen. */
+    var vehicle = false
+    /** Driven just now, by the GPS alone. */
+    private var driving = false
+    private var courseKnown = false
+    private val locked get() = driving || (vehicle && courseKnown)
+    private var slowSince: Long? = null
+    private var standing = false
+    /** Where the phone pointed when the vehicle stopped, and since when it has pointed elsewhere. */
+    private var pointed: Double? = null
+    private var turnedSince: Long? = null
+    private var backwards = 0
+    /** The compass is followed until it has been reached, then small changes are left out. */
+    private var turning = true
+    private var steady = 0.0
     private var usingGps = false
     private var lastCompassAccuracy: Double? = null
     private var unreliableSince: Long? = null
@@ -53,20 +72,79 @@ class HeadingFusion(
         // Without news from the GPS the compass takes over again.
         val since = gpsSince ?: timeMs.also { gpsSince = it }
         if (usingGps && timeMs - since > GPS_SILENT_MS) usingGps = false
+        // A tunnel is no reason to look at the compass; a minute without any news is.
+        if (driving && !vehicle && (timeMs - since > DRIVEN_SILENT_MS || turnedByHand(timeMs))) park()
+        if (locked) {
+            state = state.copy(needsCalibration = false, locked = true)
+            return state
+        }
         val unreliable = accuracyDeg == null || accuracyDeg > unreliableAccuracyDeg
         unreliableSince = if (unreliable) (unreliableSince ?: timeMs) else null
-        if (!usingGps) apply(azimuthTrueDeg, HeadingSource.COMPASS, timeMs)
+        if (!usingGps) followCompass(timeMs)
         else state = state.copy(needsCalibration = calibrationNeeded(timeMs))
         return state
     }
 
     fun onGps(bearingDeg: Double?, speedMps: Double?, timeMs: Long): HeadingState {
         val speed = speedMps ?: 0.0
-        val driving = bearingDeg != null && speed >= (if (usingGps) exitGpsSpeedMps else enterGpsSpeedMps)
         gpsSince = null
-        usingGps = driving || walking(bearingDeg, speed)
+        if (bearingDeg != null && speed >= enterGpsSpeedMps) driving = true
+        if (speed < STANDING_MPS != standing) {
+            standing = !standing
+            pointed = null
+            turnedSince = null
+        }
+        if (driving && !vehicle) {
+            slowSince = if (speed >= WALKING_MPS && speed < enterGpsSpeedMps) slowSince ?: timeMs else if (speed >= enterGpsSpeedMps) null else slowSince
+            if (slowSince?.let { timeMs - it > ON_FOOT_AFTER_MS } == true) park()
+        }
+        if (driving || vehicle) {
+            usingGps = false
+            walked.clear()
+            if (bearingDeg != null && speed >= ROLLING_MPS && !rollsBack(bearingDeg, speed)) {
+                courseKnown = true
+                apply(bearingDeg, HeadingSource.GPS_COURSE, timeMs)
+            }
+            return state
+        }
+        usingGps = walking(bearingDeg, speed)
         if (usingGps && bearingDeg != null) apply(bearingDeg, HeadingSource.GPS_COURSE, timeMs)
         return state
+    }
+
+    /** Out of the car: the compass counts again. */
+    private fun park() {
+        driving = false
+        courseKnown = false
+        slowSince = null
+        turning = true
+    }
+
+    /** Someone took the phone and turned it to see what lies which way. Only while standing: a turning car turns the phone too. */
+    private fun turnedByHand(timeMs: Long): Boolean {
+        val now = lastCompass ?: return false
+        if (!standing) return false
+        val from = pointed ?: now.also { pointed = it }
+        if (abs(Geo.angleDelta(from, now)) < BY_HAND_DEG) turnedSince = null
+        else if (turnedSince == null) turnedSince = timeMs
+        return turnedSince?.let { timeMs - it >= BY_HAND_MS } == true
+    }
+
+    /** Reversing out of a parking space: the car still points the other way. Several fixes that say so are a U-turn. */
+    private fun rollsBack(bearingDeg: Double, speed: Double): Boolean {
+        val now = smoothed?.takeIf { courseKnown } ?: return false
+        backwards = if (speed < enterGpsSpeedMps && abs(Geo.angleDelta(now, bearingDeg)) > 120) backwards + 1 else 0
+        return backwards in 1..4
+    }
+
+    private fun followCompass(timeMs: Long) {
+        val to = lastCompass ?: return
+        if (!turning && abs(Geo.angleDelta(steady, to)) > STEADY_DEG) turning = true
+        apply(if (turning) to else steady, HeadingSource.COMPASS, timeMs)
+        if (turning && abs(Geo.angleDelta(smoothed ?: to, to)) < 0.5) {
+            turning = false
+            steady = to
+        }
     }
 
     /**
@@ -94,7 +172,8 @@ class HeadingFusion(
             heading = next,
             source = source,
             coneWidthDeg = coneWidth(source),
-            needsCalibration = source == HeadingSource.COMPASS && calibrationNeeded(timeMs),
+            needsCalibration = source == HeadingSource.COMPASS && !vehicle && calibrationNeeded(timeMs),
+            locked = driving || vehicle,
         )
     }
 
@@ -109,6 +188,14 @@ class HeadingFusion(
 
     companion object {
         const val WALKING_MPS = 0.7
+        const val STANDING_MPS = 0.5
+        /** Slower than this the direction of the GPS is noise. */
+        const val ROLLING_MPS = 1.5
+        const val ON_FOOT_AFTER_MS = 25_000L
+        const val BY_HAND_DEG = 35.0
+        const val BY_HAND_MS = 400L
+        const val STEADY_DEG = 8.0
+        const val DRIVEN_SILENT_MS = 60_000L
         const val WALKED_FIXES = 4
         const val WALKED_SPREAD_DEG = 35.0
         const val COMPASS_WRONG_DEG = 50.0

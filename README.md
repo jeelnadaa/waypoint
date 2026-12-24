@@ -27,18 +27,20 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Change a running trip: tap the destination to move, remove or add stops. A trip that was cut short can be continued.
 - The next turn stays on screen in a small window when you open another app. Long-press the app icon for home, work, the parked car or fuel.
 - Alternatives on the map with the time they save or cost from where you are; tap one to take it, also while driving.
+- Drives on the road you are really on: with downloaded roads the app tells the two sides of a divided road and a service lane apart, notices the wrong side, and has a new route within seconds.
+- In a vehicle the arrow points the way you drive, however the phone lies; on foot it turns with the phone.
 - Lane guidance, speed limits, roundabout exits, an arrow painted on the road at the next turn, a camera that adapts to speed.
 - Position off or arrow pointing the wrong way? **Recalibrate position** (World button or Settings) starts GPS and compass again; most of the time the app corrects itself.
 - Offline routing on the phone for downloaded regions.
 - **World button, with or without a trip:** change world, voice, day/night, traffic or satellite without interrupting guidance. Settings has the same choices, and both always agree. Worlds and voices you do not have yet are downloaded from there with one tap.
-- **Live traffic** (optional): ETAs and routes with real traffic, jams on your route, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone. The free plan is enough for hours of driving every day.
+- **Live traffic** (optional): ETAs and routes with real traffic, jams on your routes only, not on every street around them, accidents, closures and roadworks, satellite photos. Needs your own free TomTom key: create one at <https://developer.tomtom.com>, then Settings → Traffic and satellite key. It stays on the phone. The free plan is enough for hours of driving every day.
 
 **Voices**
 - Eleven original characters, one per world: Sergeant, Hustler, Outlaw, Netrunner, Builder, Arcade, Sage, Scavenger, Sword Master, Shipmind, Captain. Ten are designed from a written description with ElevenLabs, Sage uses one of its stock voices; none is a clone of anyone. The voice follows the world unless you pick one.
 
 **Android Auto**
 - The same themed map, search, saved places, route choice with traffic delays, lanes, turn cards and voice in the car. Phone and car share one trip.
-- Change world, voice, day or night, the stops ahead or the way in the middle of a trip, from the car's own menu. The map fits small and wide car screens. One-tap searches for fuel, food, cash and parking while driving. Speed and speed limit on the map. An interrupted trip can be continued.
+- Change world, voice, day or night, the stops ahead or the way in the middle of a trip, from the car's own menu. One button shows every way with its time and distance. The pictures on the buttons and the main button take the colours of your world; their shape is Android Auto's own. The map fits small and wide car screens. One-tap searches for fuel, food, cash and parking while driving. Speed and speed limit on the map. An interrupted trip can be continued.
 
 **Game layer** (optional): fog of war, XP and ranks, achievements, mission checklist, heat meter.
 

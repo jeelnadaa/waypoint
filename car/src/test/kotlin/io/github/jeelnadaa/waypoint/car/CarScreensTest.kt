@@ -156,9 +156,74 @@ class CarScreensTest {
         val row = list.singleList!!.items.first() as Row
         assertThat(row.title.toString()).isEqualTo("5 min · 3.0 km")
         assertThat(row.actions.first().title.toString()).isEqualTo("Ride")
+        assertThat(row.image).isNotNull()
         screen.start(0)
         assertThat(host.started!!.second).isEqualTo(dest)
         assertThat(map.preview.value).isEmpty()
+    }
+
+    @Test fun tappingARouteShowsItAndItsButtonStartsIt() {
+        host.world.value = world("cut", 0xFF0B120E, 0xFFFFB020)
+        host.routes = listOf(FakeCarHost.route(), FakeCarHost.route().copy(distanceMeters = 4200.0, durationSeconds = 420.0))
+        val screen = CarRoutePreviewScreen(car, host, map, host.results.first()).also { idle() }
+        click(rows(screen)[1])
+        assertThat(map.selected.value).isEqualTo(1)
+        assertThat(host.started).isNull()
+        assertThat(rows(screen).map { it.actions.first().flags and Action.FLAG_PRIMARY != 0 }).containsExactly(false, true).inOrder()
+        click(rows(screen)[1].actions.first())
+        assertThat(host.started!!.first.distanceMeters).isEqualTo(4200.0)
+        assertThat(map.selected.value).isEqualTo(0)
+    }
+
+    @Test fun aNewFreePartOfTheScreenShowsTheRoutesAgainUntilTheDriverMovesTheMap() {
+        map.showPreview(listOf(FakeCarHost.route()), saloon.point)
+        val first = map.camera.value!!
+        map.setVisibleArea(left = 700, top = 0, right = 1280, bottom = 720, width = 1280, height = 720, dpi = 160)
+        assertThat(map.camera.value).isInstanceOf(CameraRequest.Fit::class.java)
+        assertThat(map.camera.value!!.token).isGreaterThan(first.token)
+        map.panBy(10f, 0f)
+        map.setVisibleArea(left = 0, top = 0, right = 1280, bottom = 720, width = 1280, height = 720, dpi = 160)
+        assertThat(map.camera.value).isInstanceOf(CameraRequest.PanBy::class.java)
+    }
+
+    @Test fun whileDrivingOneButtonShowsEveryWayAndTheMapComesBack() {
+        host.trip.value = trip(saloon).copy(alternatives = listOf(FakeCarHost.route()), alternativeDeltas = listOf(240.0))
+        val home = CarHomeScreen(car, host, map).also { idle() }
+        map.recenter(headingUp = true)
+        click((home.onGetTemplate() as NavigationTemplate).mapActionStrip!!.actions[1])
+        assertThat(screens.screensPushed.last()).isInstanceOf(CarWaysScreen::class.java)
+        assertThat(map.follow.value).isEqualTo(FollowMode.NONE)
+        assertThat(map.camera.value).isInstanceOf(CameraRequest.Fit::class.java)
+        // With the map moved, the same button recentres.
+        click((home.onGetTemplate() as NavigationTemplate).mapActionStrip!!.actions[1])
+        assertThat(map.follow.value).isEqualTo(FollowMode.HEADING_UP)
+        map.showWays(FakeCarHost.route().points)
+        map.hideWays()
+        assertThat(map.follow.value).isEqualTo(FollowMode.HEADING_UP)
+    }
+
+    private fun world(corners: String, surface: Long, accent: Long) = CarWorld(corners, "x", io.github.jeelnadaa.waypoint.core.map.MapOverlayColors(
+        accent.toInt(), 0xFF000000.toInt(), 0xFF888888.toInt(), 0, 0, null, surface = surface.toInt(), accent = accent.toInt(), corners = corners), host.lexicon)
+
+    @Test fun buttonsLookLikeTheirWorld() {
+        val a = CarIcons.panel(car, world("pixel", 0xFF14122B, 0xFFFFCC00), R.drawable.ic_car_search)
+        val b = CarIcons.panel(car, world("cut", 0xFF0B120E, 0xFFFFB020), R.drawable.ic_car_search)
+        assertThat(a.icon!!.type).isEqualTo(android.graphics.drawable.Icon.TYPE_BITMAP)
+        assertThat(a.tint).isNull() // the car must not paint over it
+        assertThat(a.icon!!.bitmap).isNotSameInstanceAs(b.icon!!.bitmap)
+        host.world.value = world("pixel", 0xFF14122B, 0xFFFFCC00)
+        val search = (CarHomeScreen(car, host, map).onGetTemplate() as NavigationTemplate).actionStrip!!.actions.first()
+        assertThat(search.backgroundColor!!.color).isEqualTo(0xFFFFCC00.toInt())
+    }
+
+    @Test fun theWrongSideOfTheRoadIsSaidOnce() {
+        host.trip.value = trip(saloon)
+        val controller = androidx.car.app.testing.ScreenController(CarHomeScreen(car, host, map))
+        controller.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        idle()
+        repeat(3) { host.trip.value = trip(saloon, guidance = FakeCarHost.guidance(240.0 - it * 20)).copy(wrongSide = true); idle() }
+        val said = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).toastsShown.map { it.toString() }
+        assertThat(said.single()).contains("wrong side")
     }
 
     @Test fun routeFailureSaysSo() {
@@ -306,9 +371,9 @@ class CarScreensTest {
         val third = FakeCarHost.route().copy(distanceMeters = 5200.0)
         host.trip.value = trip(saloon).copy(alternatives = listOf(other, third), alternativeDeltas = listOf(60.0, -120.0))
         val ways = CarWaysScreen(car, host, map)
-        assertThat(names(ways)).containsExactly("+1 min", "2 min faster").inOrder()
-        assertThat(rows(ways)[1].texts.first().toString()).contains("5.2 km")
-        click(rows(ways)[1])
+        assertThat(names(ways)).containsExactly("5 min · 3.0 km", "6 min · 4.2 km", "3 min · 5.2 km").inOrder()
+        assertThat(rows(ways).map { it.texts.first().toString().substringBefore(" ·") }).containsExactly("In use", "+1 min", "2 min faster").inOrder()
+        click(rows(ways)[2])
         assertThat(host.switchedTo).containsExactly(2)
     }
 

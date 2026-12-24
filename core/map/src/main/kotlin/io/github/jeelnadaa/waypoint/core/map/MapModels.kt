@@ -13,6 +13,10 @@ data class PlayerMarker(
     val speedMps: Double? = null,
     val courseDeg: Double? = null,
     val timeMs: Long = 0,
+    /** In a vehicle: on a road the arrow points along it, never where the phone points. */
+    val locked: Boolean = false,
+    /** The road the vehicle is really on, where that is not the trip's route. */
+    val road: List<GeoPoint>? = null,
 )
 
 data class MapRoute(
@@ -20,7 +24,7 @@ data class MapRoute(
     val primary: Boolean,
     /** Route index reported by [WaypointMap]'s `onRouteClick`. */
     val index: Int = 0,
-    /** Optional pill label (e.g. "24 min", "22 min · 2 min faster"). */
+    /** Optional label: a large first line and small ones below ("24 min", "18 km"). */
     val callout: String? = null,
     /** Where to place [callout] along the route. */
     val calloutPoint: GeoPoint? = null,
@@ -107,4 +111,11 @@ data class MapOverlayColors(
     val arrow: String = "dart",
     val poiShape: String = "circle",
     val routeGlow: Boolean = false,
+    /** The world's buttons and panels (theme.json ui), for labels on the map and for the car. */
+    val accent: Int = route,
+    val corners: String = "round",
+    val radius: Float = 8f,
+    /** The display font, a key for [WorldFonts]; null = the phone's own. */
+    val font: String? = null,
+    val fontScale: Float = 1f,
 )

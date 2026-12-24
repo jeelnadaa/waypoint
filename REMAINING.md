@@ -1,6 +1,6 @@
 # What's left
 
-Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the running log. Update both when an item is done.
+Short list of open work as of 2026-12-24. [PROGRESS.md](PROGRESS.md) is the running log. Update both when an item is done.
 
 ## Needs the owner
 
@@ -8,6 +8,7 @@ Short list of open work as of 2026-12-23. [PROGRESS.md](PROGRESS.md) is the runn
 2. **Download on Wi-Fi:** Settings → Offline maps → All of India → Download everything. Later versions come by themselves on Wi-Fi while the phone charges, or with "Update everything" on the same screen. Keep about 10 GB free: the old version stays until the new one is complete.
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
+   - [ ] The fixes of 2026-12-24 (needs India's roads on the phone): driving on the wrong side or on a service lane is noticed, a missed turn gets a new route within a few seconds, the arrow stays on the road and points the way you drive, the ways button in the car, no wrong "Wrong side of the road?"
    - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
    - [ ] Change the voice in the middle of a trip, also to one that is not the world's own: does the sound stay on?

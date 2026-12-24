@@ -116,6 +116,8 @@
     <string name="unmute_voice">Unmute voice</string>
     <string name="driving_hud">Driving HUD</string>
     <string name="full_map">Back to full map</string>
+    <string name="wrong_side">Wrong side of the road?</string>
+    <string name="wrong_side_sub">Turn round when it is safe</string>
     <string name="reroute_failed">Could not reroute: %1$s</string>
     <string name="voice">Voice</string>
     <string name="voice_phone">Phone voice</string>

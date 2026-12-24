@@ -1,6 +1,7 @@
 package io.github.jeelnadaa.waypoint.core.nav
 
 import com.google.common.truth.Truth.assertThat
+import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
@@ -61,6 +62,27 @@ class ValhallaClientTest {
         assertThat(sent["costing"]!!.jsonPrimitive.content).isEqualTo("bicycle")
         assertThat(sent.containsKey("alternates")).isFalse() // no alternatives with stops
         assertThat(sent["directions_options"]!!.jsonObject["units"]!!.jsonPrimitive.content).isEqualTo("miles")
+    }
+
+    @Test fun aQuickRequestAsksForOneRouteOnly() {
+        val stops = listOf(RouteStop(GeoPoint(1.0, 1.0)), RouteStop(GeoPoint(2.0, 2.0)))
+        assertThat(client.requestJson(stops, TravelMode.DRIVE, Units.METRIC)).contains("alternates")
+        assertThat(client.requestJson(stops, TravelMode.DRIVE, Units.METRIC, others = false)).doesNotContain("alternates")
+    }
+
+    /** A real answer of the engine for eight positions on the wrong side of a divided road in Delhi. */
+    @Test fun positionsOnTheWrongSideAreRecognised() {
+        val body = javaClass.getResource("/valhalla_match_wrong_side.json")!!.readText()
+        val match = ValhallaClient.parseMatch(body)!!
+        assertThat(match.spots).hasSize(8)
+        assertThat(match.spots.filterNotNull().all { it.against && it.distance < 3 }).isTrue()
+        val first = match.spots.first()!!
+        val last = match.spots.last()!!
+        assertThat(kotlin.math.abs(Geo.angleDelta(Geo.bearing(first.point, last.point), last.headingDeg))).isLessThan(30.0)
+        assertThat(ValhallaClient.parseMatch("""{"error":"No suitable edges near location"}""")).isNull()
+        assertThat(ValhallaClient.parseMatch("not json")).isNull()
+        val request = Json.parseToJsonElement(ValhallaClient.matchRequestJson(listOf(first.point, last.point), TravelMode.DRIVE, free = true)).jsonObject
+        assertThat(request["costing_options"].toString()).contains("ignore_oneways")
     }
 
     @Test fun serverErrorBecomesReadableException() = runTest {

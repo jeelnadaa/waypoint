@@ -44,6 +44,35 @@ class PlayerGlideTest {
         }
     }
 
+    /** Without a trip the road is recognised anew with every fix, a little further each time. */
+    @Test fun aRoadThatIsKnownPieceByPieceIsAsSteadyAsAWholeOne() {
+        val random = Random(3)
+        val glide = PlayerGlide()
+        val shown = mutableListOf<PlayerMarker>()
+        for (s in 0 until 40) {
+            val at = 100 + s * 12.0
+            val road = listOf(p(at - 80), p(at - 30), p(at + 60))
+            glide.retarget(marker(p(at + random.nextGaussian() * 3, random.nextGaussian() * 5), s.toDouble(), 12.0, random.nextGaussian() * 4).copy(road = road), road)
+            repeat(60) { shown += glide.frame(1 / 60.0)!! }
+        }
+        val steps = shown.drop(120).zipWithNext { a, b -> (b.point.lat - a.point.lat) / m }
+        assertThat(steps.min()).isAtLeast(0.0) // never back
+        assertThat(steps.max()).isLessThan(0.45) // 0.2 m a frame at this speed
+        shown.drop(120).forEach { assertThat(kotlin.math.abs(it.point.lon / m)).isLessThan(0.3) }
+    }
+
+    @Test fun aLockedArrowPointsAlongTheRoadWhileStandingHoweverThePhoneLies() {
+        val road = listOf(p(0.0), p(500.0))
+        fun shownFor(locked: Boolean): PlayerMarker {
+            val glide = PlayerGlide()
+            glide.retarget(marker(p(100.0), 0.0, 0.0, null).copy(headingDeg = 180.0, locked = locked), road)
+            repeat(60) { glide.frame(1 / 60.0) }
+            return glide.frame(1 / 60.0)!!
+        }
+        assertThat(Geo.angleDelta(shownFor(true).headingDeg, 0.0)).isWithin(1.0).of(0.0)
+        assertThat(shownFor(false).headingDeg).isWithin(1.0).of(180.0) // on foot the phone turns it
+    }
+
     @Test fun cornersFollowTheRoadInsteadOfCuttingIt() {
         val road = listOf(p(0.0), p(205.0), p(205.0, 400.0))
         val line = RoadLine(road)

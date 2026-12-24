@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import io.github.jeelnadaa.waypoint.core.location.LocationFix
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Maneuver
+import io.github.jeelnadaa.waypoint.core.model.RoadSpot
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
@@ -12,6 +13,7 @@ import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.core.themes.Lexicon
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import io.github.jeelnadaa.waypoint.core.voice.VoiceDirector
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -72,6 +74,53 @@ class NavigationSessionTest {
         assertThat(req.first().headingDeg).isEqualTo(95.0)
         assertThat(req.drop(1).map { it.name }).containsExactly("Fuel", "Saloon").inOrder()
         assertThat(session.state.value!!.rerouting).isFalse()
+    }
+
+    private fun beside(t: Long, north: Double, against: Boolean, kind: RoadSpot.Kind = RoadSpot.Kind.OTHER) =
+        fix(north / 111_195.0, 15 / 111_195.0, t).copy(road = RoadSpot(kind, GeoPoint(north / 111_195.0, 16 / 111_195.0), null, against))
+
+    @Test fun theWrongSideOfTheRoadGetsOneNewRouteFromThatVerySideAndANotice() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val quick = mutableListOf<List<RouteStop>>()
+        val session = NavigationSession(this, router = { _, _, _ -> error("the quick one is asked") }, say = {}, clock = { now }, quickRouter = { s, _, _ -> quick += s; listOf(route()) })
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(fix(0.0009, 0.0, now)); now += 1000
+        repeat(30) { session.onFix(beside(now, 110.0 + it * 14, against = true)); now += 1000 }
+        assertThat(quick).hasSize(1)
+        assertThat(quick.single().first().point.lon * 111_195).isWithin(0.1).of(16.0)
+        assertThat(session.state.value!!.wrongSide).isTrue()
+        // Off the wrong side, onto a service lane: a new way at once.
+        session.onFix(beside(now, 540.0, against = false))
+        assertThat(quick).hasSize(2)
+        assertThat(session.state.value!!.wrongSide).isFalse()
+    }
+
+    @Test fun theNewRouteDoesNotWaitForLiveTraffic() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val traffic = CompletableDeferred<List<Route>>()
+        val new = route().copy(durationSeconds = 400.0)
+        val session = NavigationSession(this, router = { _, _, _ -> traffic.await() }, say = {}, clock = { now }, quickRouter = { _, _, _ -> listOf(new) })
+        session.start(route(), listOf(stops.first(), stops.last()), TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        session.onFix(beside(now, 100.0, against = false)); now += 1000
+        assertThat(session.state.value!!.route.durationSeconds).isEqualTo(400.0)
+        assertThat(session.state.value!!.rerouting).isFalse()
+        session.onFix(fix(0.0011, 0.0, now)) // other ways and traffic are asked for now, and guidance goes on
+        assertThat(session.state.value!!.route.durationSeconds).isEqualTo(400.0)
+        traffic.complete(emptyList())
+        session.stop()
+    }
+
+    @Test fun aSecondWrongTurnStartsTheSearchAgain() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        val asked = mutableListOf<CompletableDeferred<List<Route>>>()
+        val session = NavigationSession(this, router = { _, _, _ -> emptyList() }, say = {}, clock = { now }, quickRouter = { _, _, _ -> CompletableDeferred<List<Route>>().also { asked += it }.await() })
+        session.start(route(), stops, TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        repeat(8) { session.onFix(beside(now, 100.0 + it * 14, against = false)); now += 1000 }
+        assertThat(asked).hasSize(2)
+        assertThat(asked.first().isCancelled || !asked.first().isCompleted).isTrue()
+        asked.last().complete(listOf(route().copy(durationSeconds = 77.0)))
+        assertThat(session.state.value!!.route.durationSeconds).isEqualTo(77.0)
+        session.stop()
     }
 
     @Test fun walkingBackFindsANewWayFromHereWithoutADirection() = runTest(UnconfinedTestDispatcher()) {

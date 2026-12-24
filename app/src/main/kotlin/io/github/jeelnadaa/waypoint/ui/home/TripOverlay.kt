@@ -176,6 +176,7 @@ private fun StandardTrip(state: AppUiState, player: PlayerState?, mode: MapMode.
                 g?.next != null -> g.next?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, g.then, vm.drivesOnLeft, g.lanes) }
                 g != null -> nav.lastStretch()?.let { ManeuverCard(it.maneuver, it.distanceMeters, units, null, vm.drivesOnLeft, g.lanes) }
             }
+            if (nav?.wrongSide == true) Banner(WpIcons.Info, stringResource(R.string.wrong_side), stringResource(R.string.wrong_side_sub), accent = true)
             // A clearly quicker way gets a banner; every other way is listed below and on the map.
             val better = nav?.alternativeDeltas?.withIndex()?.minByOrNull { it.value }?.takeIf { it.value <= RouteLines.WORTH_SWITCHING_S }
             if (better != null && !nav.rerouting) {

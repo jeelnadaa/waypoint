@@ -10,8 +10,11 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MapController
 import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.jeelnadaa.waypoint.core.model.Format
+import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -40,7 +43,7 @@ abstract class CarListScreen(carContext: CarContext, protected val host: CarHost
         }
         return MapWithContentTemplate.Builder()
             .setContentTemplate(list.build())
-            .setMapController(MapController.Builder().setMapActionStrip(CarRoutePreviewScreen.zoomStrip(carContext, map)).build())
+            .setMapController(MapController.Builder().setMapActionStrip(CarRoutePreviewScreen.zoomStrip(carContext, host.world.value, map)).build())
             .build()
     }
 
@@ -50,7 +53,7 @@ abstract class CarListScreen(carContext: CarContext, protected val host: CarHost
     protected fun row(title: String, text: String? = null, icon: Int? = null, opens: Boolean = false, onClick: () -> Unit): Row =
         Row.Builder().setTitle(title).apply {
             if (!text.isNullOrBlank()) addText(text)
-            icon?.let { setImage(CarTemplates.icon(carContext, it)) }
+            icon?.let { setImage(CarIcons.panel(carContext, host.world.value, it)) }
         }.setBrowsable(opens).setOnClickListener(onClick).build()
 }
 
@@ -178,7 +181,7 @@ class CarStopScreen(
     private fun problem(why: String) = CarTemplates.toast(carContext, carContext.getString(R.string.car_trip_problem, why))
 }
 
-/** The other ways to get there, with what they cost or save now. */
+/** Every way to get there, all of them on the map, with time and distance; a tap takes one. */
 class CarWaysScreen(carContext: CarContext, host: CarHost, map: CarMapController) : CarListScreen(carContext, host, map) {
     override val title: String = carContext.getString(R.string.car_other_ways)
 
@@ -186,20 +189,32 @@ class CarWaysScreen(carContext: CarContext, host: CarHost, map: CarMapController
         lifecycleScope.launch {
             host.trip.map { t -> t?.alternativeDeltas?.map { RouteAlternatives.deltaLabel(it) } }.distinctUntilChanged().drop(1).collect { invalidate() }
         }
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = map.hideWays()
+        })
+        host.trip.value?.let { t ->
+            val here = host.player.value?.point
+            map.showWays((listOf(t.route) + t.alternatives).filter { it.points.size >= 2 }.flatMap { r ->
+                if (here == null) r.points else RoadLine(r.points).let { it.slice(it.match(here).progress.distanceAlong, it.length) }
+            })
+        }
     }
 
     override fun rows(): List<Row> {
         val trip = host.trip.value ?: return emptyList()
-        return trip.alternatives.mapIndexed { i, route ->
-            val distance = Format.distance(route.distanceMeters, host.units.value)
+        fun way(seconds: Double, meters: Double, text: String, inUse: Boolean, onClick: () -> Unit) = Row.Builder()
+            .setTitle(carContext.getString(R.string.car_route_summary, Format.duration(seconds), Format.distance(meters, host.units.value)))
+            .addText(text).setImage(CarIcons.way(carContext, host.world.value, inUse)).setOnClickListener(onClick).build()
+        val left = trip.guidance?.secondsRemaining ?: trip.route.durationSeconds
+        val now = way(left, trip.guidance?.distanceRemaining ?: trip.route.distanceMeters, carContext.getString(R.string.car_in_use), inUse = true) { screenManager.popToRoot() }
+        return listOf(now) + trip.alternatives.mapIndexed { i, route ->
+            val delta = trip.alternativeDeltas.getOrNull(i) ?: (route.durationSeconds - left)
             val via = route.viaStreets.firstOrNull()?.let { carContext.getString(R.string.car_via, it) }
-            row(
-                trip.alternativeDeltas.getOrNull(i)?.let { RouteAlternatives.deltaLabel(it) } ?: Format.duration(route.durationSeconds),
-                if (via == null) distance else carContext.getString(R.string.car_way, via, distance), R.drawable.ic_car_ways,
-            ) {
+            val cost = RouteAlternatives.deltaLabel(delta)
+            way((left + delta).coerceAtLeast(60.0), route.distanceMeters, if (via == null) cost else carContext.getString(R.string.car_way, cost, via), inUse = false) {
                 // The lists may have changed since the row was drawn: this way, not this number.
-                val now = host.trip.value?.alternatives?.indexOf(route) ?: -1
-                if (now >= 0) host.switchRoute(now + 1)
+                val at = host.trip.value?.alternatives?.indexOf(route) ?: -1
+                if (at >= 0) host.switchRoute(at + 1)
                 screenManager.popToRoot()
             }
         }

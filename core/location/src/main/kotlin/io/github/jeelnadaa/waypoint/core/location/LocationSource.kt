@@ -18,6 +18,7 @@ import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,14 +26,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** GPS fixes from the fused provider, falling back to the platform LocationManager without Play services. */
-class LocationSource(private val context: Context) {
+class LocationSource(private val context: Context, private val roads: RoadKeeper? = null) {
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]). */
+    /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]), cars are kept on their road ([RoadKeeper]). */
     fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = steadyFixes(_recalibrations, SilenceWatch.LIMITS_MS) { fresh -> rawFixes(intervalMs, fresh) }
+        .map { roads?.place(it) ?: it }
 
     private val _recalibrations = MutableStateFlow(0)
 
@@ -40,7 +42,10 @@ class LocationSource(private val context: Context) {
     val recalibrations: StateFlow<Int> = _recalibrations.asStateFlow()
 
     /** Forget every position so far and ask the GPS anew. */
-    fun recalibrate() = _recalibrations.update { it + 1 }
+    fun recalibrate() {
+        roads?.startOver()
+        _recalibrations.update { it + 1 }
+    }
 
     @SuppressLint("MissingPermission")
     private fun rawFixes(intervalMs: Long, fresh: Boolean): Flow<LocationFix> = callbackFlow {

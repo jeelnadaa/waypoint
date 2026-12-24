@@ -30,7 +30,7 @@ import java.util.TimeZone
 internal object CarTemplates {
 
     /** The car tints it, so it can be seen on its light and its dark panels. */
-    fun icon(ctx: CarContext, res: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(ctx, res)).setTint(CarColor.DEFAULT).build()
+    fun icon(ctx: android.content.Context, res: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(ctx, res)).setTint(CarColor.DEFAULT).build()
 
     /** How many rows this car shows in a list (often six while driving). */
     fun rows(ctx: CarContext): Int = runCatching {
@@ -54,11 +54,15 @@ internal object CarTemplates {
     fun cardColor(colors: MapOverlayColors): CarColor? = listOf(colors.route, colors.surface).map { it or 0xFF000000.toInt() }
         .firstOrNull { Contrast.ratio(it, 0xFFFFFFFF.toInt()) >= 4.5 }?.let { CarColor.createCustom(it, it) }
 
-    fun action(ctx: CarContext, title: String, iconRes: Int? = null, onClick: () -> Unit): Action =
-        Action.Builder().setTitle(title).apply { iconRes?.let { setIcon(icon(ctx, it)) } }.setOnClickListener(onClick).build()
+    /** [main]: the one button that matters most here, in the world's own colour. */
+    fun action(ctx: CarContext, world: CarWorld, title: String, iconRes: Int? = null, main: Boolean = false, onClick: () -> Unit): Action =
+        Action.Builder().setTitle(title).apply {
+            iconRes?.let { setIcon(CarIcons.panel(ctx, world, it)) }
+            if (main) CarIcons.accent(world)?.let { setFlags(Action.FLAG_PRIMARY).setBackgroundColor(it) }
+        }.setOnClickListener(onClick).build()
 
-    fun iconAction(ctx: CarContext, iconRes: Int, onClick: () -> Unit): Action =
-        Action.Builder().setIcon(icon(ctx, iconRes)).setOnClickListener(onClick).build()
+    fun iconAction(ctx: CarContext, world: CarWorld, iconRes: Int, onClick: () -> Unit): Action =
+        Action.Builder().setIcon(CarIcons.panel(ctx, world, iconRes)).setOnClickListener(onClick).build()
 
     fun step(ctx: CarContext, next: UpcomingManeuver, lanes: List<LaneInfo> = emptyList(), drivesOnLeft: Boolean = false): Step {
         val exit = next.maneuver.roundaboutExit

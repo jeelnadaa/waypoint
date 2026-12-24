@@ -154,13 +154,13 @@ class GuidanceEngineTest {
     @Test fun aMissedTurnIsNoticedWithinSecondsOfDrivingAway() {
         // North on the route for 10 s, then a right turn and east.
         val away = reroutes(12.0, (0..10).map { Triple(it * 12.0, 0.0, 0.0) } + (1..12).map { Triple(120.0, it * 12.0, 90.0) })
-        assertThat(away.first()).isAtMost(17)
-        assertThat(away).hasSize(1) // and not again within 10 s
+        assertThat(away.first()).isAtMost(16)
+        assertThat(away.zipWithNext { a, b -> b - a }.all { it >= 6 }).isTrue() // and not again within 6 s
     }
 
-    @Test fun withoutADirectionItTakesFiveSecondsAndComesAtMostEveryTen() {
+    @Test fun withoutADirectionItTakesFourSecondsAndComesAtMostEverySix() {
         val away = reroutes(10.0, listOf<Triple<Double, Double, Double?>>(Triple(500.0, 0.0, null)) + (1..25).map { Triple(500.0, 50.0 + it * 10.0, null) })
-        assertThat(away).containsExactly(6, 16).inOrder()
+        assertThat(away).containsExactly(5, 11, 17, 23).inOrder()
     }
 
     @Test fun gpsSpikesNeverReroute() {
@@ -183,7 +183,22 @@ class GuidanceEngineTest {
     }
 
     @Test fun drivingTheRouteBackwardsAsksForANewOne() {
-        assertThat(reroutes(12.0, (0..12).map { Triple(1_000.0 - it * 12.0, 3.0, 180.0) })).containsExactly(8)
+        assertThat(reroutes(12.0, (0..12).map { Triple(1_000.0 - it * 12.0, 3.0, 180.0) }).first()).isEqualTo(5)
+    }
+
+    @Test fun theRoadsKnowBetterThanTheDistance() {
+        fun asks(sense: RoadSense, east: Double): List<Int> {
+            var time = 0L
+            val engine = GuidanceEngine(lRoute(), Units.METRIC, { time })
+            val m = 1 / 111_195.0
+            return (0..20).mapNotNull { i ->
+                time = i * 1000L
+                i.takeIf { engine.update(GeoPoint((500 + i * 12) * m, east * m), 12.0, 6.0, 0.0, sense).rerouteNeeded }
+            }
+        }
+        assertThat(asks(RoadSense.LEFT, 15.0).first()).isEqualTo(0) // the other side of the road: at once
+        assertThat(asks(RoadSense.WAIT, 15.0)).isEmpty()
+        assertThat(asks(RoadSense.ON_ROUTE, 80.0)).isEmpty() // the GPS is off, the car is not
     }
 
     @Test fun walkingAroundAfterArrivingDoesNotReroute() {

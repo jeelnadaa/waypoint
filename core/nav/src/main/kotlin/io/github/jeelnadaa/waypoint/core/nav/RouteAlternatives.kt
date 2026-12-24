@@ -5,10 +5,11 @@ import io.github.jeelnadaa.waypoint.core.model.Geo
 import io.github.jeelnadaa.waypoint.core.model.GeoPoint
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteProgress
+import io.github.jeelnadaa.waypoint.core.model.Units
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Helpers for live Google-Maps-style route comparison, callout placement, and tap-to-switch hit testing. */
+/** Helpers for live route comparison and tap-to-switch hit testing. */
 object RouteAlternatives {
 
     /** Short ETA comparison badge relative to [reference] (e.g. "2 min faster", "+4 min", "Similar ETA"). */
@@ -24,35 +25,13 @@ object RouteAlternatives {
         }
     }
 
-    /** Primary label shows total time; alternatives show time and delta (e.g. "22 min\n2 min faster"). */
-    fun calloutLabel(route: Route, reference: Route, isPrimary: Boolean): String {
-        val dur = Format.duration(route.durationSeconds)
-        return if (isPrimary) dur else "$dur · ${deltaLabel(route, reference)}"
-    }
+    /** Time, and below it the length; for another way also what it costs or saves: "22 min", "+4 min · 18 km". */
+    fun calloutLabel(seconds: Double, meters: Double, units: Units, delta: Double? = null): String =
+        Format.duration(seconds) + "\n" + listOfNotNull(delta?.let(::deltaLabel), Format.distance(meters, units)).joinToString(" · ")
 
     /** True when [candidate] is meaningfully faster than [current] (at least 60 s shorter). */
     fun isFaster(candidate: Route, current: Route, thresholdSeconds: Double = 60.0): Boolean =
         candidate.durationSeconds <= current.durationSeconds - thresholdSeconds
-
-    /**
-     * Picks the point along [target] (within 15%..85% of its length) furthest from every point in [others],
-     * so callout pills sit cleanly where routes separate rather than overlapping near start/destination.
-     */
-    fun calloutPoint(target: Route, others: List<Route>): GeoPoint? {
-        val pts = target.points
-        if (pts.isEmpty()) return null
-        if (pts.size < 3) return pts[pts.size / 2]
-        val startIdx = (pts.size * 0.15).toInt().coerceIn(0, pts.lastIndex)
-        val endIdx = (pts.size * 0.85).toInt().coerceIn(startIdx, pts.lastIndex)
-        if (others.isEmpty()) return pts[(startIdx + endIdx) / 2]
-
-        val otherSamples = others.flatMap { sample(it.points, maxSamples = 40) }
-        if (otherSamples.isEmpty()) return pts[(startIdx + endIdx) / 2]
-
-        val candidates = sample(pts.subList(startIdx, endIdx + 1), maxSamples = 48)
-        return candidates.maxByOrNull { c -> otherSamples.minOf { o -> Geo.distance(c, o) } }
-            ?: pts[(startIdx + endIdx) / 2]
-    }
 
     /** Returns true when [candidate] diverges from [current] enough to show as a separate live alternative. */
     fun isDistinct(

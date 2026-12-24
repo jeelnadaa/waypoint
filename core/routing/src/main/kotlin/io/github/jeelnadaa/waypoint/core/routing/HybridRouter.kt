@@ -1,5 +1,7 @@
 package io.github.jeelnadaa.waypoint.core.routing
 
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.RoadMatch
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteStop
@@ -43,23 +45,20 @@ class HybridRouter(
 
     enum class Source { DEVICE, ONLINE }
 
-    override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> {
+    override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units, others: Boolean): List<Route> {
         val area = areas().firstOrNull { a -> stops.all { a.area.contains(it.point) } }
         if (area != null) {
-            val local = runCatching { onDevice(area, stops, mode, units) }
+            val local = runCatching { onDevice(area, stops, mode, units, others) }
             local.getOrNull()?.let { lastSource = Source.DEVICE; return it }
         }
-        return online.route(stops, mode, units).also { lastSource = Source.ONLINE }
+        return online.route(stops, mode, units, others).also { lastSource = Source.ONLINE }
     }
 
-    private suspend fun onDevice(area: InstalledArea, stops: List<RouteStop>, mode: TravelMode, units: Units): List<Route> =
+    private suspend fun onDevice(area: InstalledArea, stops: List<RouteStop>, mode: TravelMode, units: Units, others: Boolean): List<Route> =
         withContext(Dispatchers.Default) {
             lock.withLock {
-                val engine = open?.takeIf { it.first == area.tilesPath + area.area.version }?.second ?: run {
-                    open?.second?.close()
-                    engineFor(area).also { open = area.tilesPath + area.area.version to it }
-                }
-                val body = engine.routeJson(request.requestJson(stops, mode, units))
+                val engine = engine(area)
+                val body = engine.routeJson(request.requestJson(stops, mode, units, others))
                 ValhallaClient.errorMessage(body)?.takeIf { !body.contains("\"trip\"") }?.let { throw RoutingException(it) }
                 val routes = ValhallaClient.parse(body, mode).map { route ->
                     if (!RoadTimes.applies(route)) return@map route
@@ -80,11 +79,7 @@ class HybridRouter(
             val local = runCatching {
                 withContext(Dispatchers.Default) {
                     val body = lock.withLock {
-                        val engine = open?.takeIf { it.first == area.tilesPath + area.area.version }?.second ?: run {
-                            open?.second?.close()
-                            engineFor(area).also { open = area.tilesPath + area.area.version to it }
-                        }
-                        engine.traceAttributesJson(ValhallaClient.traceAttributesRequestJson(route))
+                        engine(area).traceAttributesJson(ValhallaClient.traceAttributesRequestJson(route))
                     }
                     ValhallaClient.parseTraceAttributes(body)
                 }
@@ -92,6 +87,32 @@ class HybridRouter(
             if (local != null && !local.isEmpty) return local
         }
         return runCatching { onlineAttributes?.attributes(route) }.getOrNull() ?: RouteAttributes()
+    }
+
+    /**
+     * The last few positions laid onto the downloaded roads; [free] also against one-way roads. Null without downloaded
+     * roads there, or while a route is being worked out: that matters more than one position.
+     */
+    suspend fun match(trace: List<GeoPoint>, mode: TravelMode, free: Boolean): RoadMatch? {
+        val here = trace.lastOrNull() ?: return null
+        val area = areas().firstOrNull { it.area.contains(here) } ?: return null
+        return withContext(Dispatchers.Default) {
+            if (!lock.tryLock()) return@withContext null
+            try {
+                runCatching { ValhallaClient.parseMatch(engine(area).traceAttributesJson(ValhallaClient.matchRequestJson(trace, mode, free))) }.getOrNull()
+            } finally {
+                lock.unlock()
+            }
+        }
+    }
+
+    /** Call with [lock] held. */
+    private fun engine(area: InstalledArea): RouteEngine {
+        val id = area.tilesPath + area.area.version
+        return open?.takeIf { it.first == id }?.second ?: run {
+            open?.second?.close()
+            engineFor(area).also { open = id to it }
+        }
     }
 
     /** Close the phone's engine (region removed or replaced). */

@@ -1,6 +1,9 @@
 package io.github.jeelnadaa.waypoint.navigation
 
 import io.github.jeelnadaa.waypoint.core.location.LocationFix
+import io.github.jeelnadaa.waypoint.core.model.Geo
+import io.github.jeelnadaa.waypoint.core.model.GeoPoint
+import io.github.jeelnadaa.waypoint.core.model.RoadSpot
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteAttributes
 import io.github.jeelnadaa.waypoint.core.model.RouteProgress
@@ -12,12 +15,14 @@ import io.github.jeelnadaa.waypoint.core.model.withTraffic
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEngine
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEventType
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
+import io.github.jeelnadaa.waypoint.core.nav.RoadSense
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
 import io.github.jeelnadaa.waypoint.core.voice.VoiceDirector
 import io.github.jeelnadaa.waypoint.feature.game.TripResult
 import io.github.jeelnadaa.waypoint.feature.game.TripTracker
 import io.github.jeelnadaa.waypoint.game.GameRecorder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +49,8 @@ data class NavState(
     val alternativeDeltas: List<Double> = emptyList(),
     /** Game-layer heat level (0..5) when speeding above posted speed limits. */
     val heatLevel: Int = 0,
+    /** Driving against the direction of a one-way road; the route shown is the legal way on from there. */
+    val wrongSide: Boolean = false,
 )
 
 /**
@@ -58,6 +65,8 @@ class NavigationSession(
     private val game: GameRecorder? = null,
     private val attributeLookup: (suspend (Route) -> RouteAttributes)? = null,
     private val trafficLookup: (suspend (Route) -> RouteTraffic?)? = null,
+    /** One route as fast as possible, without live traffic; that and other ways follow once it is shown. */
+    private val quickRouter: (suspend (stops: List<RouteStop>, mode: TravelMode, units: Units) -> List<Route>)? = null,
 ) {
     private var tracker: TripTracker? = null
     private val _state = MutableStateFlow<NavState?>(null)
@@ -67,6 +76,8 @@ class NavigationSession(
     private var director: VoiceDirector? = null
     private var units = Units.METRIC
     private var rerouteJob: Job? = null
+    private var reroutingFrom: GeoPoint? = null
+    private var routedFromWrongSide = false
     private var altRefreshJob: Job? = null
     private var attrJob: Job? = null
     private var lastAltRefreshMs = Long.MIN_VALUE / 2
@@ -117,6 +128,7 @@ class NavigationSession(
         attrJob?.cancel()
         engine = null
         rematching = false
+        routedFromWrongSide = false
         director = null
         lastFix = null
         _state.value = null
@@ -185,7 +197,7 @@ class NavigationSession(
         val now = clock()
         val fresh = rematching.also { rematching = false }
         if (fresh) e.rematch()
-        val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble(), fix.bearingDeg)
+        val update = e.update(fix.point, fix.speedMps, fix.accuracyMeters.toDouble(), fix.bearingDeg, senseOf(fix))
         tracker?.onFix(fix.point, fix.accuracyMeters.toDouble(), fix.speedMps)
         val heat = tracker?.onSpeedSample(fix.speedMps, update.state.speedLimitKmh, now) ?: 0
         update.events.forEach { ev ->
@@ -211,13 +223,25 @@ class NavigationSession(
             }
         }
         dropPassedThrough(update.state)
-        _state.update { it?.copy(guidance = update.state, heatLevel = heat) }
+        _state.update { it?.copy(guidance = update.state, heatLevel = heat, wrongSide = fix.road?.against == true && !update.state.arrived) }
         val lost = fresh && !update.state.arrived && (update.state.progress?.offRouteDistance ?: 0.0) > maxOf(GuidanceEngine.OFF_ROUTE_MIN_M, 1.5 * fix.accuracyMeters)
         if (update.rerouteNeeded || lost) {
             reroute(fix)
         } else {
             dropPassedAlternatives(fix)
             maybeRefresh(fix, update.state, now)
+        }
+    }
+
+    private fun senseOf(fix: LocationFix): RoadSense {
+        val road = fix.road ?: return RoadSense.UNKNOWN
+        if (!road.against) routedFromWrongSide = false
+        return when {
+            road.kind == RoadSpot.Kind.ROUTE -> RoadSense.ON_ROUTE
+            road.kind != RoadSpot.Kind.OTHER -> RoadSense.UNKNOWN
+            // The way on from the wrong side is worked out once; from then on only getting off it changes anything.
+            road.against && routedFromWrongSide -> RoadSense.WAIT
+            else -> RoadSense.LEFT
         }
     }
 
@@ -286,21 +310,34 @@ class NavigationSession(
 
     /** On foot any direction is as good as another, and slowly moving its GPS direction is noise. */
     private fun startAt(fix: LocationFix, mode: TravelMode) =
-        RouteStop(fix.point, headingDeg = fix.bearingDeg?.takeIf { mode != TravelMode.WALK && (fix.speedMps ?: 0.0) >= GuidanceEngine.COURSE_MIN_MPS })
+        // On the very road that was recognised: a few metres decide between two sides of it.
+        RouteStop(fix.road?.point ?: fix.point, headingDeg = fix.bearingDeg?.takeIf { mode != TravelMode.WALK && (fix.speedMps ?: 0.0) >= GuidanceEngine.COURSE_MIN_MPS })
 
     private fun reroute(fix: LocationFix) {
         val s = _state.value ?: return
-        if (rerouteJob?.isActive == true) return
+        // A second wrong turn while the first is still being worked out: what comes back would be out of date.
+        if (rerouteJob?.isActive == true && reroutingFrom?.let { Geo.distance(it, fix.point) < OUTDATED_M } != false) return
+        rerouteJob?.cancel()
+        reroutingFrom = fix.point
+        routedFromWrongSide = fix.road?.against == true
         altRefreshJob?.cancel()
         _state.update { it?.copy(rerouting = true, rerouteError = null, alternatives = emptyList(), alternativeDeltas = emptyList()) }
         rerouteJob = scope.launch {
             val from = startAt(fix, s.mode)
-            val result = runCatching { router(listOf(from) + s.remainingStops, s.mode, units) }
+            val stops = listOf(from) + s.remainingStops
+            val result = try {
+                Result.success((quickRouter ?: router)(stops, s.mode, units))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
             result.onSuccess { routes ->
                 val r = routes.firstOrNull() ?: return@onSuccess
                 engine?.replaceRoute(r)
                 val alts = if (s.remainingStops.size == 1) RouteAlternatives.distinctAlternatives(r, routes.drop(1)) else emptyList()
-                lastAltRefreshMs = clock()
+                // Live traffic and other ways are looked up with the next position.
+                lastAltRefreshMs = if (quickRouter == null) clock() else Long.MIN_VALUE / 2
                 _state.update { it?.copy(route = r, rerouting = false, alternatives = alts, alternativeDeltas = alts.map { a -> a.durationSeconds - r.durationSeconds }) }
                 fetchAttributes(r)
             }.onFailure { err ->
@@ -310,6 +347,7 @@ class NavigationSession(
     }
 
     companion object {
+        const val OUTDATED_M = 60.0
         const val ALT_REFRESH_EVERY_MS = 120_000L
         const val ALT_REFRESH_MIN_REMAINING_M = 800.0
         /** This far from an alternative's line, its fork is behind the driver. */

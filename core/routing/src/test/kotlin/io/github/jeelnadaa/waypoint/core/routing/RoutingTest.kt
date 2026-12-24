@@ -159,7 +159,7 @@ class RoutingTest {
     private val inParis = listOf(RouteStop(GeoPoint(48.85, 2.35)), RouteStop(GeoPoint(48.86, 2.36)))
     private var onlineCalls = 0
     private val online = object : Router {
-        override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: io.github.jeelnadaa.waypoint.core.model.Units): List<Route> {
+        override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: io.github.jeelnadaa.waypoint.core.model.Units, others: Boolean): List<Route> {
             onlineCalls++
             return emptyList()
         }
@@ -186,6 +186,21 @@ class RoutingTest {
         assertThat(onlineCalls).isEqualTo(2) // phone engine answered with an error -> server
         router.route(inMonaco, TravelMode.DRIVE)
         assertThat(opened).isEqualTo(1) // the engine stays open between routes
+    }
+
+    @Test fun positionsAreLaidOntoDownloadedRoadsOnly() = runTest {
+        val body = """{"shape":"${io.github.jeelnadaa.waypoint.core.nav.Polyline.encode(inMonaco.map { it.point })}","edges":[{"forward":true,"traversability":"both"}],
+            "matched_points":[{"type":"matched","edge_index":0,"lat":43.7384,"lon":7.4246,"distance_from_trace_point":2.5}]}"""
+        val engine = object : RouteEngine {
+            override fun routeJson(request: String): String = fixture
+            override fun traceAttributesJson(request: String): String = body
+        }
+        val router = HybridRouter(online, requests, { listOf(monaco) }) { engine }
+        val spot = router.match(listOf(inMonaco[0].point), TravelMode.DRIVE, free = false)!!.spots.single()!!
+        assertThat(spot.distance).isEqualTo(2.5)
+        assertThat(spot.against).isFalse()
+        assertThat(router.match(listOf(inParis[0].point), TravelMode.DRIVE, free = false)).isNull()
+        assertThat(onlineCalls).isEqualTo(0)
     }
 
     @Test fun traceAttributesUsesDeviceFirstThenFallsBackOnline() = runTest {
