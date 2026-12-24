@@ -22,7 +22,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGIONS = ROOT / "tools" / "routing" / "regions.json"
 # Real driving speeds (motorway ... service road), so that the engine looks for the way that is quickest in real traffic
-# and not on empty roads. The same numbers as RoadTimes.kt in the app (a test compares them).
+# and not on empty roads. The same numbers as RoadTimes.kt in the app (a test compares them). For regions with "realSpeeds"
+# and not by country code: the extract of India lacks its whole border, so its roads do not know their country.
 SPEEDS = ROOT / "tools" / "routing" / "speeds.json"
 # Must match the Valhalla inside io.github.rallista:valhalla-mobile (RoutingCatalog.ENGINE_VALHALLA).
 VALHALLA = "3.9.2"
@@ -50,6 +51,12 @@ def valhalla(work: pathlib.Path, script: str) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
 
 
+def config_command(r: dict) -> str:
+    speeds = " --mjolnir-default-speeds-config /data/speeds.json" if r.get("realSpeeds") else ""
+    return ("valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar"
+            f" --mjolnir-timezone /data/timezones.sqlite --mjolnir-admin /data/admins.sqlite{speeds} > /data/valhalla.json")
+
+
 def build(r: dict, work: pathlib.Path) -> pathlib.Path:
     work.mkdir(parents=True, exist_ok=True)
     pbf = work / "region.osm.pbf"
@@ -61,9 +68,7 @@ def build(r: dict, work: pathlib.Path) -> pathlib.Path:
     print(f"building tiles with {IMAGE}", flush=True)
     valhalla(work, " && ".join([
         "cd /data",
-        "valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar"
-        " --mjolnir-timezone /data/timezones.sqlite --mjolnir-admin /data/admins.sqlite"
-        " --mjolnir-default-speeds-config /data/speeds.json > /data/valhalla.json",
+        config_command(r),
         "valhalla_build_timezones > /data/timezones.sqlite",
         "valhalla_build_admins -c /data/valhalla.json /data/region.osm.pbf",
         "valhalla_build_tiles -c /data/valhalla.json /data/region.osm.pbf",

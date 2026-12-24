@@ -1,6 +1,5 @@
 [
  {
-  "iso3166-1": "IN",
   "urban": {"way": [60, 36, 26, 23, 21, 18, 16, 12], "link_exiting": [48, 29, 21, 18, 17], "link_turning": [42, 25, 18, 16, 15], "roundabout": [42, 25, 18, 16, 15, 13, 11, 8],
    "driveway": 10, "alley": 10, "parking_aisle": 8, "drive-through": 8},
   "suburban": {"way": [72, 49, 37, 32, 28, 24, 19, 14], "link_exiting": [58, 39, 30, 26, 22], "link_turning": [50, 34, 26, 22, 20], "roundabout": [50, 34, 26, 22, 20, 17, 13, 10],

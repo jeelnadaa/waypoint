@@ -37,6 +37,16 @@ def test_engine_version_matches_the_app():
     assert f'ENGINE_VALHALLA = "{build_region.VALHALLA}"' in kt
 
 
+def test_real_speeds_are_used_where_they_are_true():
+    regions = {r["id"]: r for r in json.loads(build_region.REGIONS.read_text())["regions"]}
+    assert "--mjolnir-default-speeds-config /data/speeds.json" in build_region.config_command(regions["india"])
+    assert "speeds" not in build_region.config_command(regions["monaco"])
+    table = json.loads(build_region.SPEEDS.read_text())
+    assert len(table) == 1 and "iso3166-1" not in table[0]  # India's roads carry no country in its extract
+    for density in ("urban", "suburban", "rural"):
+        assert [len(table[0][density][k]) for k in ("way", "link_exiting", "link_turning", "roundabout")] == [8, 5, 5, 8]
+
+
 def test_regions_file_is_valid():
     regions = json.loads(build_region.REGIONS.read_text())["regions"]
     for r in regions:

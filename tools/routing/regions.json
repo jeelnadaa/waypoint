@@ -13,6 +13,7 @@
    "name": "India",
    "country": "IN",
    "minPlaces": 5000000,
+   "realSpeeds": true,
    "maxTestKmh": 45,
    "pbf": "https://download.geofabrik.de/asia/india-latest.osm.pbf",
    "bbox": [68.0, 6.5, 97.5, 35.7],
