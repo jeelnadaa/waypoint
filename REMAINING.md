@@ -32,6 +32,7 @@ Short list of open work as of 2026-12-24. [PROGRESS.md](PROGRESS.md) is the runn
 | Speed-camera warnings | OpenStreetMap has few in India; needs a decision on the data source |
 | Layers button in the car | Traffic and satellite follow the phone's switches; world, voice and day/night can be changed in the car |
 | Imperial lines for Netrunner, Builder, Arcade, Captain and Sage | They read miles with the phone's voice; about 80 credits each (Sage more), possible from 2027-01-22 |
+| The map loads twice when it opens | Streets and houses vanish when the app's own layers are added, then load again (seen on the car's map on the emulator; the phone's map uses the same code). A short blank on a real screen, and lost time |
 | Baseline profile and macrobenchmark | SPEC.md §13; can run on CI's emulator |
 | Deprecation cleanup | `MapLibreMap.setPadding`, `MessageTemplate.Builder.setHeaderAction` |
 | Android Auto for everyone on Google Play | Google's review needs a simulated drive (`onAutoDriveEnabled`), a privacy policy and store pictures |
