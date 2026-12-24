@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.baselineprofile)
 }
 
 val versionProps = Properties().apply {
@@ -122,6 +123,13 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// The profile is recorded on CI's emulator, which needs its own native libraries. The released app stays arm64 only.
+androidComponents.finalizeDsl { dsl ->
+    dsl.buildTypes.filter { it.name == "nonMinifiedRelease" || it.name == "benchmarkRelease" }.forEach { it.ndk { abiFilters += "x86_64" } }
+}
+
+baselineProfile { automaticGenerationDuringBuild = false }
+
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:designsystem"))
@@ -144,6 +152,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.splashscreen)
     implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.work.runtime)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)

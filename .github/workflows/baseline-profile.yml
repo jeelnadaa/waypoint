@@ -1,0 +1,69 @@
+# Records which code the app needs to start and to show its map (SPEC.md §13). Phones prepare that code when they install
+# the app, so it opens faster. By hand, or by pushing a branch named profile/<something>. Nothing is published: download the
+# artifact, put it in app/src/release/generated/baselineProfiles/ and commit it.
+name: Baseline profile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['profile/**']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install NDK (strips native libraries)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: Font cache
+        uses: actions/cache@v6
+        with:
+          path: .fonts-cache
+          key: fonts-satoshi-v1
+
+      - name: Record
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TASK: ':app:generateReleaseBaselineProfile'
+        with:
+          api-level: '35'
+          target: google_apis
+          arch: x86_64
+          profile: pixel_8
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/ci/device_tests.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: baseline-profile
+          path: |
+            app/src/release/generated/baselineProfiles/**
+            baselineprofile/build/outputs/connected_android_test_additional_output/**
+            **/build/reports/androidTests/**
+            emulator-log.txt
+          if-no-files-found: warn

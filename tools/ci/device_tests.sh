@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the emulator tests in CI (.github/workflows/android.yml). Arguments go to Gradle.
+# Runs the emulator tests in CI (.github/workflows/android.yml), or another Gradle task that needs the emulator ($TASK,
+# .github/workflows/baseline-profile.yml). Arguments go to Gradle.
 set -euo pipefail
 
 python3 tools/ci/proxy.py 8899 &
@@ -28,7 +29,7 @@ adb shell logcat -G 16M || true
 adb shell logcat -c || true
 
 code=0
-./gradlew --build-cache --stacktrace connectedDebugAndroidTest \
+./gradlew --build-cache --stacktrace "${TASK:-:app:connectedDebugAndroidTest}" \
   -Pandroid.testInstrumentationRunnerArguments.requireRoutingTiles=true \
   -Pandroid.testInstrumentationRunnerArguments.requireInternet=true "$@" || code=$?
 adb logcat -d > emulator-log.txt || true
