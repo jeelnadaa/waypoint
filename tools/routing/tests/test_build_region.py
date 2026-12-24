@@ -1,8 +1,10 @@
 import gzip
 import hashlib
+import http.server
 import json
 import pathlib
 import sys
+import threading
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import build_region  # noqa: E402
@@ -35,6 +37,35 @@ def test_merge_replaces_one_region_and_keeps_others():
 def test_engine_version_matches_the_app():
     kt = (build_region.ROOT / "core/routing/src/main/kotlin/io/github/jeelnadaa/waypoint/core/routing/RoutingAreas.kt").read_text()
     assert f'ENGINE_VALHALLA = "{build_region.VALHALLA}"' in kt
+
+
+def test_an_interrupted_map_download_carries_on(tmp_path, monkeypatch):
+    data = bytes(range(256)) * 400
+    asked = []
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.headers.get("Range"))
+            start = int((self.headers.get("Range") or "bytes=0-").split("=")[1].rstrip("-"))
+            self.send_response(206 if start else 200)
+            if start:
+                self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+            self.send_header("Content-Length", str(len(data) - start))
+            self.end_headers()
+            self.wfile.write(data[start:] if len(asked) > 1 else data[:50_000])  # the first time it breaks off
+
+        def log_message(self, *_):
+            pass
+
+    site = http.server.HTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    waits = []
+    monkeypatch.setattr(build_region.time, "sleep", waits.append)
+    monkeypatch.setattr(build_region, "valhalla", lambda *_: "")
+    build_region.build({**R, "pbf": f"http://127.0.0.1:{site.server_port}/x.pbf"}, tmp_path / "work")
+    site.shutdown()
+    assert (tmp_path / "work" / "region.osm.pbf").read_bytes() == data
+    assert asked == [None, "bytes=50000-"] and waits == [15]
 
 
 def test_real_speeds_are_used_where_they_are_true():

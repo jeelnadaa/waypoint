@@ -17,7 +17,7 @@ import os
 import pathlib
 import shutil
 import subprocess
-import urllib.request
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGIONS = ROOT / "tools" / "routing" / "regions.json"
@@ -62,8 +62,17 @@ def build(r: dict, work: pathlib.Path) -> pathlib.Path:
     pbf = work / "region.osm.pbf"
     if not pbf.exists():
         print(f"downloading {r['pbf']}", flush=True)
-        with urllib.request.urlopen(r["pbf"]) as src, pbf.open("wb") as dst:
-            shutil.copyfileobj(src, dst, 8 << 20)
+        # The site cannot be reached now and then: try for about a quarter of an hour, and carry on where it stopped.
+        part = work / "region.part"
+        for wait in (15, 30, 60, 120, 240, 480, None):
+            done = subprocess.run(["curl", "-sSfL", "--connect-timeout", "30", "--speed-limit", "10000", "--speed-time", "60",
+                                   "-C", "-", "-o", str(part), r["pbf"]]).returncode
+            if done == 0:
+                break
+            if wait is None:
+                raise SystemExit(f"could not download {r['pbf']} (curl {done})")
+            time.sleep(wait)
+        part.rename(pbf)
     shutil.copy(SPEEDS, work / "speeds.json")
     print(f"building tiles with {IMAGE}", flush=True)
     valhalla(work, " && ".join([
