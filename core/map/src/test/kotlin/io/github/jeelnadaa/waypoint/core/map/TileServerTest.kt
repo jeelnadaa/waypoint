@@ -190,6 +190,20 @@ class TileServerTest {
         Unit
     }
 
+    /** A new phone on a shaky connection: the extra buildings come as soon as their list can be had. */
+    @Test fun aListThatDidNotComeIsAskedForAgain() = runBlocking {
+        lists()
+        var broken = 3
+        answers = { r -> if (r.url.pathSegments.last() == "buildings.json" && broken-- > 0) MockResponse(503) else release(r) }
+        val tiles = OfflineTiles(store(File(tmp.root, "tiles")), scope, askAgainMs = 20)
+        tiles.refresh()
+        assertThat(tiles.until { it.buildings.isNotEmpty() && !it.loading }.error).isNull()
+        val times = synchronized(asked) { asked.count { it.url.pathSegments.last() == "buildings.json" } }
+        assertThat(times).isEqualTo(4) // and then no more
+        kotlinx.coroutines.delay(400)
+        assertThat(synchronized(asked) { asked.count { it.url.pathSegments.last() == "buildings.json" } }).isEqualTo(4)
+    }
+
     @Test fun aBrokenConnectionCarriesOnWhereItStoppedAndDamagedFilesAreRefused() = runBlocking {
         val (map, _) = lists()
         val dir = File(tmp.root, "tiles")

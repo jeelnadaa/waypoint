@@ -86,12 +86,14 @@ class OfflineTiles(
     private val store: TileStore,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val askAgainMs: Long = 10_000,
     /** A base map has arrived: fetch what else it needs without internet (its letters). */
     private val onMapInstalled: suspend () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(OfflineTilesState())
     val state: StateFlow<OfflineTilesState> = _state
     private var job: Job? = null
+    private var failures = 0
 
     init {
         scope.launch {
@@ -118,6 +120,15 @@ class OfflineTiles(
                     loading = false, maps = maps.getOrDefault(it.maps), buildings = buildings.getOrDefault(it.buildings),
                     error = e?.let { x -> (x as? TilesException)?.error ?: TilesError.NETWORK },
                 )
+            }
+            // The map shows no extra buildings without their list, and a phone that never had one cannot use an older one.
+            if (e == null) failures = 0
+            else if (_state.value.buildings.isEmpty() && buildings.isFailure && failures < MOST_FAILURES) {
+                val wait = (askAgainMs shl failures++).coerceAtMost(MOST_ASK_MS)
+                scope.launch {
+                    delay(wait)
+                    if (_state.value.buildings.isEmpty()) refresh()
+                }
             }
         }
     }
@@ -225,6 +236,8 @@ class OfflineTiles(
 
     private companion object {
         const val DAY_MS = 24 * 3600 * 1000L
+        const val MOST_FAILURES = 20
+        const val MOST_ASK_MS = 300_000L
         const val TRIES = 8
         const val RETRY_MS = 500L
         const val MAX_WAIT_MS = 30_000L

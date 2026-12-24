@@ -144,6 +144,10 @@ class TourTest {
                 run(500)
                 at += 11.0
             }
+            // The car stops. One that only falls silent is taken to drive on for a while (BlindDrive).
+            val (p, bearing) = along(points, at - 11.0)
+            stand(p, bearing, 0.0)
+            run(500)
         }
         drive(0.0, 330.0)
         until("guidance") { state.nav?.guidance?.next != null }
@@ -282,8 +286,11 @@ class TourTest {
             run(3_000)
             shot("14_back_from_small_window")
         }
-        // A map that kept the small window's size is stretched over the screen: everything large and soft.
-        val now = Shots.sharpnessOfTheMap()
+        // A map that kept the small window's size is stretched over the screen: everything large and soft. It takes some
+        // frames to grow, and an emulator may draw only two a second.
+        val since = SystemClock.uptimeMillis()
+        var now = Shots.sharpnessOfTheMap()
+        while (now <= sharp * 0.7 && SystemClock.uptimeMillis() - since < 10_000) { run(300); now = Shots.sharpnessOfTheMap() }
         check(now > sharp * 0.7) { "the map is blurred after the small window: $now, before $sharp" }
     }
 

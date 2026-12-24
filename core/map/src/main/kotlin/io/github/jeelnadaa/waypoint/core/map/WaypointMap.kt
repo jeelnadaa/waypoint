@@ -96,8 +96,16 @@ fun WaypointMap(
             // The engine also asks only once how large its surface is, sometimes before Android has made it larger:
             // the map would stay small and be stretched over the screen. So it is told again when the window has settled.
             // Not when the map first appears (a car's screen): its size is right then, and being told again blanks it.
+            // It then draws six more frames at the old size (measured), so a map at rest is kept drawing until it is sharp.
+            var frames = 0
+            addOnDidFinishRenderingFrameListener { _, _, _ -> if (frames > 0) { frames--; getMapAsync { it.triggerRepaint() } } }
             addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
-                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({ if (!isDestroyed) redrawAtFullSize(resized = or > ol && ob > ot) }, wait)
+                if (r - l != or - ol || b - t != ob - ot) for (wait in REDRAW_AFTER_MS) v.postDelayed({
+                    if (!isDestroyed) {
+                        frames = SETTLE_FRAMES
+                        redrawAtFullSize(resized = or > ol && ob > ot)
+                    }
+                }, wait)
             }
         }
     }
@@ -370,6 +378,7 @@ private fun MapView.redrawAtFullSize(resized: Boolean) {
 }
 
 private val REDRAW_AFTER_MS = listOf(0L, 400L, 1_500L)
+private const val SETTLE_FRAMES = 12
 
 private class Follow(val player: PlayerMarker?, val road: List<GeoPoint>?, val mode: FollowMode, val zoom: Double?)
 

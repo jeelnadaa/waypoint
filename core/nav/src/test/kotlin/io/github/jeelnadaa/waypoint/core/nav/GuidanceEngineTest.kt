@@ -336,6 +336,22 @@ class GuidanceEngineTest {
 
     @Test fun aFewStepsBackDoNot() = assertThat(walk(to = 150.0, back = 132.0)).isNull()
 
+    /** Without GPS the app took the car to drive on, but it had stopped: back to where it really is, without a new way. */
+    @Test fun aCarThatStoppedInAGapDidNotTurnBack() {
+        for (tooFar in listOf(20.0, 40.0, 165.0)) {
+            val drive = Drive(lRoute())
+            var asked = false
+            fun at(d: Double, speed: Double, course: Double?) {
+                asked = asked || drive.engine.update(drive.at(d), speed, 8.0, course).rerouteNeeded
+                drive.time += 1000
+            }
+            var d = 0.0
+            while (d < 500 + tooFar) { at(d, 11.0, 0.0); d += 11 }
+            repeat(20) { at(500.0, 0.0, null) }
+            assertThat(asked).isFalse()
+        }
+    }
+
     @Test fun crawlingBesideTheOtherLaneAfterAUTurnIsNotTurningBack() {
         // Out 200 m, U-turn, back 8 m beside it: standing in a queue the GPS jumps between the lanes.
         val lat = { m: Double -> m / 1000 * deg1km }
