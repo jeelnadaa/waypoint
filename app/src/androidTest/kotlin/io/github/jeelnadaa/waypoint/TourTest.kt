@@ -105,7 +105,7 @@ class TourTest {
         shot("2_search")
         // Everyday words: every fuel station around, on the map, directions in one tap.
         compose.onNode(hasSetTextAction()).performTextInput("fuel station near me")
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("Show all on the map").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(75_000) { compose.onAllNodesWithText("Show all on the map").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Show all on the map").performClick()
         until("fuel stations on the map") { (state.mapMode as? MapMode.Results)?.places.orEmpty().size > 1 }
         run(3_000) // opening hours arrive

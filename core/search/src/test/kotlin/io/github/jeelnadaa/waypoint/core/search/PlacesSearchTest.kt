@@ -294,6 +294,16 @@ class PlacesSearchTest {
         assertThat(server.requestCount).isEqualTo(2)
     }
 
+    @Test fun aRequestThatHangsIsNotWaitedFor() = runTest {
+        server.enqueue(MockResponse.Builder().headersDelay(15, java.util.concurrent.TimeUnit.SECONDS).body(photonFuel).build())
+        server.enqueue(MockResponse.Builder().body(photonFuel).build())
+        val search = HybridSearch(PhotonClient(server.url("").toString().trimEnd('/'), http), Dispatchers.Unconfined, patienceMs = 300) { emptyList() }
+        val began = System.nanoTime()
+        assertThat(search.search("fuel", cp, onlineAllowed = true).toList().single().places.map { it.name }).containsExactly("Indian Oil")
+        assertThat((System.nanoTime() - began) / 1_000_000).isLessThan(8_000)
+        assertThat(server.requestCount).isEqualTo(2)
+    }
+
     @Test fun offlineOrBrokenServerStillFindsLocalPlaces() = runTest {
         val search = hybrid(database(*delhi))
         assertThat(search.search("khan", cp, onlineAllowed = false).toList().single().places).hasSize(2)

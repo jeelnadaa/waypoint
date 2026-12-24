@@ -7,12 +7,16 @@ import io.github.jeelnadaa.waypoint.core.model.RoadLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** Search results. [complete] is false while the online half is still loading. */
@@ -36,6 +40,8 @@ data class PlaceAhead(val place: Place, val ahead: Double, val off: Double)
 class HybridSearch(
     private val online: PhotonClient,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** How long an unanswered request may take before it is sent a second time. */
+    private val patienceMs: Long = 5_000,
     private val installed: () -> List<InstalledSearchArea>,
 ) {
     private val lock = Mutex()
@@ -147,10 +153,20 @@ class HybridSearch(
         }
     }
 
-    /** One lost request must not mean "not found": the phone's signal comes and goes. */
-    private suspend fun <T> insist(block: suspend () -> T): T? = attempt(block) ?: run {
-        delay(RETRY_MS)
-        attempt(block)
+    /**
+     * One lost request must not mean "not found": the phone's signal comes and goes. A failed one is repeated, and one
+     * that hangs gets company after [patienceMs]: whichever answers first counts.
+     */
+    private suspend fun <T : Any> insist(block: suspend () -> T): T? = withContext(io) {
+        val first = async { attempt(block) }
+        withTimeoutOrNull(patienceMs) { first.await() }?.let { return@withContext it }
+        if (first.isCompleted) {
+            delay(RETRY_MS)
+            return@withContext attempt(block)
+        }
+        val second = async { attempt(block) }
+        val (sooner, later) = select { first.onAwait { it to second }; second.onAwait { it to first } }
+        (sooner ?: later.await()).also { coroutineContext.cancelChildren() }
     }
 
     private suspend fun <T> attempt(block: suspend () -> T): T? = try {
