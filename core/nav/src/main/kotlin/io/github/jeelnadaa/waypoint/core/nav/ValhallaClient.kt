@@ -61,6 +61,8 @@ class ValhallaClient(
     private val language: String = "en-US",
     /** Read for every request, so a changed setting applies to the next route (also on the phone's own engine). */
     private val options: () -> RouteOptions = { RouteOptions() },
+    /** The traffic to expect; without it all times are averages. */
+    private val traffic: Traffic = Traffic.AVERAGE,
 ) : Router, RouteAttributeLookup {
     /** Returns the main route first, then alternatives (only requested when there are no stops). */
     override suspend fun route(stops: List<RouteStop>, mode: TravelMode, units: Units, others: Boolean): List<Route> {
@@ -75,7 +77,8 @@ class ValhallaClient(
         response.use {
             val text = it.body.string()
             if (!it.isSuccessful) throw RoutingException(errorMessage(text) ?: "Routing failed (${it.code})")
-            return parse(text, mode).map(RoadTimes::online)
+            val routes = parse(text, mode).map { r -> RoadTimes.online(r, traffic) }
+            return if (routes.any(RoadTimes::applies)) routes.sortedBy { r -> r.durationSeconds } else routes
         }
     }
 
@@ -132,6 +135,7 @@ class ValhallaClient(
         const val MAX_LOCATIONS = MAX_STOPS + 2
         /** Valhalla counts the roads around, 0 to 15. */
         private const val CITY_DENSITY = 8.0
+        private val UNPAVED = setOf("compacted", "dirt", "gravel", "path")
         private val json = Json { ignoreUnknownKeys = true }
 
         fun parse(body: String, mode: TravelMode): List<Route> {
@@ -200,6 +204,8 @@ class ValhallaClient(
                     add("edge.length")
                     add("edge.road_class")
                     add("edge.density")
+                    add("edge.tunnel")
+                    add("edge.surface")
                 }
             }
         }.toString()
@@ -260,6 +266,8 @@ class ValhallaClient(
                     lengthMeters = e.num("length")?.times(1000),
                     roadClass = e["road_class"]?.jsonPrimitive?.contentOrNull,
                     urban = (e.num("density") ?: 0.0) >= CITY_DENSITY,
+                    tunnel = e["tunnel"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    unpaved = e["surface"]?.jsonPrimitive?.contentOrNull in UNPAVED,
                 )
             }
             RouteAttributes(edges)

@@ -16,6 +16,13 @@
     <string name="location_off_title">Location is off</string>
     <string name="location_off_body">Allow location to see where you are.</string>
     <string name="allow">Allow</string>
+    <string name="location_switch_body">Turn on location on your phone to see where you are.</string>
+    <string name="location_rough_title">Position is only approximate</string>
+    <string name="location_rough_body">Allow the precise position, or turns cannot be announced.</string>
+    <string name="location_help_title">Your position can be more accurate</string>
+    <string name="location_help_body">Wi-Fi and mobile networks help GPS between tall buildings.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="no_thanks">No thanks</string>
     <string name="calibrate_compass">Compass unsure: wave your phone in a figure 8</string>
     <string name="recalibrate">Recalibrate position</string>
     <string name="recalibrate_sub">GPS and compass start again from zero</string>
@@ -280,6 +287,10 @@
     <!-- Live traffic -->
     <string name="traffic_layer">Live traffic</string>
     <string name="traffic_layer_sub">Road speeds, accidents, closures and live arrival times</string>
+    <string name="own_pace">Arrival times</string>
+    <string name="own_pace_none">Get better with each trip you drive</string>
+    <string name="own_pace_sub">From %1$s of your driving, on this phone</string>
+    <string name="own_pace_forget">Forget</string>
     <string name="traffic_key_title">Traffic and satellite key</string>
     <string name="traffic_key_hint">Live traffic and satellite photos come from TomTom. Create a free key at developer.tomtom.com and paste it here. It is stored only on this phone.</string>
     <string name="traffic_key_needed">Needs a free TomTom key. Add it in Settings.</string>

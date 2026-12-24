@@ -34,6 +34,9 @@ data class EdgeAttribute(
     val roadClass: String? = null,
     /** Many roads around: a town or city. */
     val urban: Boolean = false,
+    val tunnel: Boolean = false,
+    /** Dirt, gravel or worse. */
+    val unpaved: Boolean = false,
 )
 
 /** Optional edge-level speed limit and turn-lane data fetched via Valhalla trace_attributes. */
@@ -41,6 +44,17 @@ data class RouteAttributes(
     val edges: List<EdgeAttribute> = emptyList(),
 ) {
     val isEmpty: Boolean get() = edges.isEmpty()
+
+    /** First and last point of each tunnel on the way. */
+    val tunnels: List<IntRange> by lazy {
+        buildList {
+            edges.filter { it.tunnel }.forEach { e ->
+                val before = lastOrNull()
+                if (before != null && e.beginShapeIndex <= before.last) set(lastIndex, before.first..maxOf(before.last, e.endShapeIndex))
+                else add(e.beginShapeIndex..e.endShapeIndex)
+            }
+        }
+    }
 
     fun edgeAt(shapeIndex: Int): EdgeAttribute? =
         edges.firstOrNull { shapeIndex in it.beginShapeIndex..it.endShapeIndex }

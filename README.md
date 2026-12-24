@@ -22,12 +22,13 @@ Current state: [PROGRESS.md](PROGRESS.md). What is left: [REMAINING.md](REMAININ
 - Speak instead of typing. Your parked car is remembered after a drive.
 
 **Navigation**
-- By car, motorbike, bicycle or on foot, each with realistic times for Indian roads that follow your pace on the way. Up to 8 stops (drag to reorder), avoid tolls, highways or ferries. Start anywhere, not only where you are.
+- By car, motorbike, bicycle or on foot, each with realistic times for Indian roads. By car and motorbike they know the usual traffic of the hour and learn from your own trips (on the phone only); all follow your pace on the way. Up to 8 stops (drag to reorder), avoid tolls, highways or ferries. Start anywhere, not only where you are.
 - "Distance" on any place page: by road and in a straight line to any other place.
 - Change a running trip: tap the destination to move, remove or add stops. A trip that was cut short can be continued.
 - The next turn stays on screen in a small window when you open another app. Long-press the app icon for home, work, the parked car or fuel.
 - Alternatives on the map with the time they save or cost from where you are; tap one to take it, also while driving.
 - Drives on the road you are really on: with downloaded roads the app tells the two sides of a divided road and a service lane apart, notices the wrong side, and has a new route within seconds.
+- Guidance goes on in tunnels and where the GPS drops out for a moment.
 - In a vehicle the arrow points the way you drive, however the phone lies; on foot it turns with the phone.
 - Lane guidance, speed limits, roundabout exits, an arrow painted on the road at the next turn, a camera that adapts to speed.
 - Position off or arrow pointing the wrong way? **Recalibrate position** (World button or Settings) starts GPS and compass again; most of the time the app corrects itself.
@@ -112,4 +113,4 @@ version.properties   major/minor version; the patch number comes from CI
 ```
 
 ## Credits
-Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0) and Foursquare OS Places (Apache-2.0). Extra buildings: Google Open Buildings and Microsoft, through Overture Maps (ODbL). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom. Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.
+Map data © OpenStreetMap contributors (ODbL). Places also from the Overture Maps Foundation (CDLA-Permissive-2.0) and Foursquare OS Places (Apache-2.0). Extra buildings: Google Open Buildings and Microsoft, through Overture Maps (ODbL). Tiles by OpenFreeMap, schema by OpenMapTiles. Terrain: Mapzen / AWS Open Data. Badges from Maki and Temaki (CC0). Routing by Valhalla (FOSSGIS). Search by Photon, place details by Nominatim. Traffic and satellite by TomTom; usual traffic by hour after averages from the TomTom Traffic Index. City positions and sizes from Natural Earth (public domain). Satoshi by Indian Type Foundry. Display fonts under the SIL Open Font License. Voices made with ElevenLabs.

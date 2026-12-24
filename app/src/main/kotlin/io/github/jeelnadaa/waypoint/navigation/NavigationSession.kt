@@ -15,6 +15,7 @@ import io.github.jeelnadaa.waypoint.core.model.withTraffic
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEngine
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceEventType
 import io.github.jeelnadaa.waypoint.core.nav.GuidanceState
+import io.github.jeelnadaa.waypoint.core.nav.OwnPace
 import io.github.jeelnadaa.waypoint.core.nav.RoadSense
 import io.github.jeelnadaa.waypoint.core.nav.RouteAlternatives
 import io.github.jeelnadaa.waypoint.core.voice.Utterance
@@ -67,6 +68,9 @@ class NavigationSession(
     private val trafficLookup: (suspend (Route) -> RouteTraffic?)? = null,
     /** One route as fast as possible, without live traffic; that and other ways follow once it is shown. */
     private val quickRouter: (suspend (stops: List<RouteStop>, mode: TravelMode, units: Units) -> List<Route>)? = null,
+    /** Learns from every trip how long this driver takes. */
+    private val ownPace: OwnPace? = null,
+    private val onLearned: () -> Unit = {},
 ) {
     private var tracker: TripTracker? = null
     private val _state = MutableStateFlow<NavState?>(null)
@@ -102,7 +106,7 @@ class NavigationSession(
         altRefreshJob?.cancel()
         attrJob?.cancel()
         lastAltRefreshMs = clock()
-        engine = GuidanceEngine(route, units, clock)
+        engine = GuidanceEngine(route, units, clock, own = ownPace)
         tracker = game?.takeIf { it.ready }?.startTrip(clock())
         val distinctAlts = if (stops.size <= 2) RouteAlternatives.distinctAlternatives(route, alternatives) else emptyList()
         _state.value = NavState(route, stops.drop(1), mode, guidance = null, alternatives = distinctAlts, alternativeDeltas = distinctAlts.map { it.durationSeconds - route.durationSeconds })
@@ -116,7 +120,12 @@ class NavigationSession(
         this.units = units
     }
 
+    private fun learnPace() {
+        if (ownPace?.learn() == true) onLearned()
+    }
+
     fun stop() {
+        if (engine != null) learnPace()
         // A trip ended early still counts its distance (no arrival bonus).
         val t = tracker
         if (t != null && _state.value?.result == null && t.meters > 100) {
@@ -211,6 +220,7 @@ class NavigationSession(
                 tracker?.let { it.speedingViolations++ }
             }
             if (ev.type == GuidanceEventType.ARRIVED) {
+                learnPace()
                 altRefreshJob?.cancel()
                 val t = tracker
                 if (t != null && game != null) scope.launch {

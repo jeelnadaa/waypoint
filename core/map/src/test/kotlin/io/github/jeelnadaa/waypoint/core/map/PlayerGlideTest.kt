@@ -44,6 +44,20 @@ class PlayerGlideTest {
         }
     }
 
+    /** A position is half a second old when it arrives: at 108 km/h the car is 15 m farther by then. */
+    @Test fun theArrowIsWhereTheCarIsNowNotWhereItWas() {
+        val road = listOf(p(0.0), p(2_000.0))
+        for (line in listOf(road, null)) {
+            val glide = PlayerGlide()
+            val shown = mutableListOf<Double>()
+            for (s in 0 until 20) {
+                glide.retarget(marker(p(s * 30.0), s.toDouble(), 30.0, 0.0), line, lateS = 0.5)
+                repeat(60) { f -> shown += glide.frame(1 / 60.0)!!.point.lat / m - (s + 0.5 + (f + 1) / 60.0) * 30.0 }
+            }
+            shown.drop(60).forEach { assertThat(kotlin.math.abs(it)).isLessThan(0.5) }
+        }
+    }
+
     /** Without a trip the road is recognised anew with every fix, a little further each time. */
     @Test fun aRoadThatIsKnownPieceByPieceIsAsSteadyAsAWholeOne() {
         val random = Random(3)

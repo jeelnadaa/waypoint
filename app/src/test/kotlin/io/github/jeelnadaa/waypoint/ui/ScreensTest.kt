@@ -158,6 +158,41 @@ class ScreensTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/settings_street.png")
     }
 
+    @Test fun settingsShowWhatWasLearnedAboutArrivalTimesAndForgetIt() {
+        val vm = viewModel("street")
+        show(vm) { SettingsScreen(it, vm) }
+        compose.onNodeWithText("Get better with each trip", substring = true).performScrollTo().assertIsDisplayed()
+        val own = io.github.jeelnadaa.waypoint.core.nav.OwnPace()
+        repeat(5400) { own.drove(GeoPoint(22.72, 75.86), true, io.github.jeelnadaa.waypoint.core.model.TravelMode.DRIVE, 1.1, 1.0) }
+        own.learn()
+        kotlinx.coroutines.runBlocking { ApplicationProvider.getApplicationContext<io.github.jeelnadaa.waypoint.WaypointApp>().graph.settings.setOwnPace(own.save()) }
+        waitFor { vm.state.value.settings?.ownPace?.isNotEmpty() == true }
+        compose.onNodeWithText("From 1 h 30 min of your driving", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("src/test/screenshots/settings_arrival_times_street.png")
+        compose.onNodeWithText("Forget").performClick()
+        waitFor { vm.state.value.settings?.ownPace?.isEmpty() == true }
+    }
+
+    /** A position that is off by streets, or none at all, is never a riddle. */
+    @Test fun theMapSaysWhyThePositionIsOff() {
+        val vm = viewModel("street")
+        val help = android.app.PendingIntent.getActivity(ApplicationProvider.getApplicationContext(), 0, android.content.Intent("x"), android.app.PendingIntent.FLAG_IMMUTABLE)
+        var problem: io.github.jeelnadaa.waypoint.core.location.PositionProblem? by androidx.compose.runtime.mutableStateOf(io.github.jeelnadaa.waypoint.core.location.PositionProblem.SwitchedOff)
+        var asked = 0
+        show(vm) { io.github.jeelnadaa.waypoint.ui.home.BrowseOverlay(it.copy(locationGranted = true, positionProblem = problem), null, vm) { asked++ } }
+        compose.onNodeWithText("Turn on").performClick()
+        problem = io.github.jeelnadaa.waypoint.core.location.PositionProblem.Approximate
+        compose.onNodeWithText("Allow").performClick()
+        compose.onRoot().captureRoboImage("src/test/screenshots/position_rough_street.png")
+        problem = io.github.jeelnadaa.waypoint.core.location.PositionProblem.NoHelp(help.intentSender)
+        compose.onNodeWithText("Turn on").performClick()
+        compose.onRoot().captureRoboImage("src/test/screenshots/position_help_street.png")
+        assertThat(asked).isEqualTo(3)
+        compose.onNodeWithContentDescription("No thanks").performClick() // asked once, not every day
+        waitFor { vm.state.value.settings?.gpsAlone == true }
+        compose.onNodeWithText("Turn on").assertDoesNotExist()
+    }
+
     /** Google Play brings that edition's updates: Android Auto drops an app that was updated from elsewhere. */
     @Test fun theGooglePlayEditionDoesNotOfferItsOwnUpdates() {
         val vm = viewModel("street")

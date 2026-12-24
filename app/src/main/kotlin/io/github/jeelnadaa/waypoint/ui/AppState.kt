@@ -131,6 +131,8 @@ data class AppUiState(
     val selfUpdate: Boolean = io.github.jeelnadaa.waypoint.BuildConfig.SELF_UPDATE,
     val online: Boolean = true,
     val locationGranted: Boolean = false,
+    /** A setting of the phone that makes the position worse than it could be. */
+    val positionProblem: io.github.jeelnadaa.waypoint.core.location.PositionProblem? = null,
     val message: String? = null,
     val nav: io.github.jeelnadaa.waypoint.navigation.NavState? = null,
     val subtitle: io.github.jeelnadaa.waypoint.core.voice.Utterance? = null,

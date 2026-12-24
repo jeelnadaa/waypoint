@@ -17,6 +17,8 @@ data class PlayerMarker(
     val locked: Boolean = false,
     /** The road the vehicle is really on, where that is not the trip's route. */
     val road: List<GeoPoint>? = null,
+    /** When the position was true, on the clock that runs since the phone was started; 0 = just now. */
+    val atMs: Long = 0,
 )
 
 data class MapRoute(

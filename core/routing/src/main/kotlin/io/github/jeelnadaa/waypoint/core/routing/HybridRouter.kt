@@ -11,6 +11,7 @@ import io.github.jeelnadaa.waypoint.core.nav.RoadTimes
 import io.github.jeelnadaa.waypoint.core.nav.RouteAttributeLookup
 import io.github.jeelnadaa.waypoint.core.nav.Router
 import io.github.jeelnadaa.waypoint.core.nav.RoutingException
+import io.github.jeelnadaa.waypoint.core.nav.Traffic
 import io.github.jeelnadaa.waypoint.core.nav.ValhallaClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +35,8 @@ class HybridRouter(
     private val request: ValhallaClient,
     private val areas: () -> List<InstalledArea>,
     private val onlineAttributes: RouteAttributeLookup? = null,
+    /** The traffic to expect; without it all times are averages. */
+    private val traffic: Traffic = Traffic.AVERAGE,
     private val engineFor: (InstalledArea) -> RouteEngine,
 ) : Router, RouteAttributeLookup {
     private val lock = Mutex()
@@ -64,7 +67,7 @@ class HybridRouter(
                     if (!RoadTimes.applies(route)) return@map route
                     // What roads it takes decides the time; the engine answers in milliseconds, but not over 200 km.
                     val roads = runCatching { ValhallaClient.parseTraceAttributes(engine.traceAttributesJson(ValhallaClient.traceAttributesRequestJson(route))) }.getOrDefault(RouteAttributes())
-                    RoadTimes.onPhone(route.copy(attributes = roads))
+                    RoadTimes.onPhone(route.copy(attributes = roads), traffic)
                 }
                 if (routes.any(RoadTimes::applies)) routes.sortedBy { it.durationSeconds } else routes
             }

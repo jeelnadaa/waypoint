@@ -9,6 +9,8 @@ Short list of open work as of 2026-12-24. [PROGRESS.md](PROGRESS.md) is the runn
 3. **Try it on a real phone and in the car.** The emulator in CI covers the main path; these need the real thing:
    - [ ] A drive at speed: the arrow glides, and it reroutes only when you really leave the route
    - [ ] The fixes of 2026-12-24 (needs India's roads on the phone): driving on the wrong side or on a service lane is noticed, a missed turn gets a new route within a few seconds, the arrow stays on the road and points the way you drive, the ways button in the car, no wrong "Wrong side of the road?"
+   - [ ] Arrival times: do they fit at rush hour, at night and on weekends, and do they get better after a few trips? (Settings → Navigation → Arrival times)
+   - [ ] A tunnel or long underpass during a trip: does guidance go on, and is the arrow right again at the end?
    - [ ] Walk up a street and back: the arrow comes back with you and points the way you go; Recalibrate position; are the times for car, bike and walking right?
    - [ ] Traffic with a key: colours, jams on the route, ETA, incidents, satellite
    - [ ] Change the voice in the middle of a trip, also to one that is not the world's own: does the sound stay on?

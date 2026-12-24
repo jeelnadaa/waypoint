@@ -47,6 +47,9 @@ data class Route(
         }
     }
 
+    /** Where in [points] each leg ends: the stops, and last the destination. */
+    val stopIndices: List<Int> by lazy { legs.runningFold(0) { at, leg -> at + (leg.points.size - 1).coerceAtLeast(0) }.drop(1) }
+
     /** Main streets used, for labels such as "via Grand Blvd". */
     val viaStreets: List<String> by lazy {
         legs.flatMap { it.maneuvers }

@@ -34,6 +34,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpSectionHeader
 import io.github.jeelnadaa.waypoint.core.designsystem.WpSwitchRow
 import io.github.jeelnadaa.waypoint.core.designsystem.WpTopBar
 import io.github.jeelnadaa.waypoint.core.designsystem.WpType
+import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.Units
 import io.github.jeelnadaa.waypoint.ui.AppUiState
 import io.github.jeelnadaa.waypoint.ui.DataUpdatesBanner
@@ -81,6 +82,13 @@ fun SettingsScreen(state: AppUiState, vm: MainViewModel) {
             subtitle = stringResource(if (s?.units == Units.IMPERIAL) R.string.units_imperial else R.string.units_metric),
             trailing = chevron,
             onClick = { vm.setUnits(if (s?.units == Units.IMPERIAL) Units.METRIC else Units.IMPERIAL) },
+        )
+        val learned = remember(s?.ownPace) { io.github.jeelnadaa.waypoint.core.nav.OwnPace(s?.ownPace.orEmpty()).hours }
+        WpListRow(
+            stringResource(R.string.own_pace),
+            subtitle = if (learned == 0.0) stringResource(R.string.own_pace_none) else stringResource(R.string.own_pace_sub, Format.duration(learned * 3600)),
+            trailing = if (learned == 0.0) null else ({ Text(stringResource(R.string.own_pace_forget), style = WpType.label, color = Wp.tokens.accent) }),
+            onClick = if (learned == 0.0) null else vm::forgetOwnPace,
         )
         val hasTrafficKey = !vm.effectiveTrafficKey(s).isNullOrBlank()
         WpListRow(

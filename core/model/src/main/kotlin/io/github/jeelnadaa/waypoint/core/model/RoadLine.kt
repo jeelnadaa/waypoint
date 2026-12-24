@@ -67,6 +67,9 @@ class RoadLine(val points: List<GeoPoint>) {
         )
     }
 
+    /** How far along the line its point number [index] is. */
+    fun at(index: Int): Double = cumulative[index.coerceIn(0, points.lastIndex)]
+
     fun pointAt(along: Double): GeoPoint {
         val i = segmentAt(along)
         val span = cumulative[i + 1] - cumulative[i]

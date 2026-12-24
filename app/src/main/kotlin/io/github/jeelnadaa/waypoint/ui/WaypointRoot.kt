@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jeelnadaa.waypoint.core.designsystem.Wp
+import io.github.jeelnadaa.waypoint.core.location.PositionProblem
 import io.github.jeelnadaa.waypoint.core.designsystem.WaypointTheme
 import io.github.jeelnadaa.waypoint.ui.home.HomeScreen
 import io.github.jeelnadaa.waypoint.ui.saved.SavedPlacesScreen
@@ -50,8 +52,22 @@ private fun SystemBars(state: AppUiState) {
 fun WaypointRoot(vm: MainViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
+    val activity = androidx.activity.compose.LocalActivity.current
+    /** The question was asked for by pressing the button, not by the app itself. */
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         vm.onLocationPermission(result.values.any { it })
+        // Android stops asking after two refusals; then only its own settings page can change it.
+        if (asked && result[Manifest.permission.ACCESS_FINE_LOCATION] != true && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == false) {
+            runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", activity.packageName, null))) }
+        }
+        asked = false
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locationSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.checkPosition() }
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        vm.checkPosition()
+        onPauseOrDispose { }
     }
     LaunchedEffect(state.ready, state.screen) {
         if (state.ready && state.screen == Screen.Map && !state.locationGranted) {
@@ -76,7 +92,14 @@ fun WaypointRoot(vm: MainViewModel) {
                 player = player,
                 vm = vm,
                 onRequestLocation = {
-                    permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    when (val problem = state.positionProblem) {
+                        is PositionProblem.NoHelp -> locationSettings.launch(androidx.activity.result.IntentSenderRequest.Builder(problem.fix).build())
+                        PositionProblem.SwitchedOff -> runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                        else -> {
+                            asked = true
+                            permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }
+                    }
                 },
             )
             if (!state.floating) AnimatedContent(

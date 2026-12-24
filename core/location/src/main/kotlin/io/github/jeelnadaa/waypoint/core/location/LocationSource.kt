@@ -8,6 +8,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -32,9 +33,10 @@ class LocationSource(private val context: Context, private val roads: RoadKeeper
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]), cars are kept on their road ([RoadKeeper]). */
+    /** Positions to show and navigate by: impossible jumps and standing-still drift are taken out ([FixFilter]), cars are kept on their road ([RoadKeeper]) and carried on through tunnels ([BlindDrive]). */
     fun fixes(intervalMs: Long = 1_000): Flow<LocationFix> = steadyFixes(_recalibrations, SilenceWatch.LIMITS_MS) { fresh -> rawFixes(intervalMs, fresh) }
         .map { roads?.place(it) ?: it }
+        .carriedOn(BlindDrive { roads?.trip?.invoke() }, SystemClock::elapsedRealtime)
 
     private val _recalibrations = MutableStateFlow(0)
 
@@ -99,6 +101,7 @@ class LocationSource(private val context: Context, private val roads: RoadKeeper
             speedMps = if (hasSpeed()) speed.toDouble() else null,
             altitude = if (hasAltitude()) altitude else 0.0,
             timeMs = time,
+            atMs = elapsedRealtimeNanos / 1_000_000,
         )
     }
 }

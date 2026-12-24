@@ -12,6 +12,10 @@ data class LocationFix(
     val timeMs: Long,
     /** The road the vehicle is on, when [RoadKeeper] knows it. */
     val road: RoadSpot? = null,
+    /** When this position was true, on the clock that runs since the phone was started; 0 = unknown. */
+    val atMs: Long = 0,
+    /** Worked out where the GPS says nothing, such as in a tunnel ([BlindDrive]). */
+    val estimated: Boolean = false,
 )
 
 data class CompassReading(

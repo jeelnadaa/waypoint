@@ -62,6 +62,29 @@ class NavigationSessionTest {
         assertThat(session.state.value!!.guidance!!.arrived).isTrue()
     }
 
+    /** Known at the destination, also when the app is closed there without ending the trip. */
+    @Test fun aTripTeachesHowLongThisDriverTakes() = runTest(UnconfinedTestDispatcher()) {
+        var now = 0L
+        var saved = 0
+        val own = io.github.jeelnadaa.waypoint.core.nav.OwnPace()
+        val session = NavigationSession(this, router = { _, _, _ -> error("no reroute expected") }, say = {}, clock = { now }, ownPace = own, onLearned = { saved++ })
+        val from = GeoPoint(22.72, 75.86); val to = GeoPoint(from.lat + 5 * km, from.lon)
+        // 5 km in the city, planned with 36 km/h and driven with 27.
+        val route = Route(
+            listOf(RouteLeg(listOf(from, to), 5000.0, 500.0, listOf(m(1, 0, "Ring Road").copy(lengthMeters = 5000.0, timeSeconds = 500.0), m(4, 1, "")))), 5000.0, 500.0, TravelMode.DRIVE,
+            attributes = io.github.jeelnadaa.waypoint.core.model.RouteAttributes(listOf(io.github.jeelnadaa.waypoint.core.model.EdgeAttribute(0, 1, urban = true))),
+        )
+        session.start(route, listOf(RouteStop(from), RouteStop(to, "Khajrana")), TravelMode.DRIVE, Units.METRIC, VoiceDirector(null, lexicon, Units.METRIC))
+        var lat = from.lat
+        while (lat <= to.lat + 0.0002) { session.onFix(fix(lat, from.lon, now, speed = 7.5)); lat += 7.5 / 111_195.0; now += 1000 }
+        assertThat(session.state.value!!.guidance!!.arrived).isTrue()
+        assertThat(saved).isEqualTo(1)
+        assertThat(own.hours * 3600).isWithin(30.0).of(500.0)
+        assertThat(own.speedup(from, true, TravelMode.DRIVE)).isIn(com.google.common.collect.Range.closed(0.9, 0.97)) // one trip is no proof
+        session.stop()
+        assertThat(saved).isEqualTo(1) // and not twice
+    }
+
     @Test fun offRouteReroutesFromHereWithHeadingAndRemainingStops() = runTest(UnconfinedTestDispatcher()) {
         var now = 0L
         val requests = mutableListOf<List<RouteStop>>()

@@ -13,6 +13,15 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 [REMAINING.md](REMAINING.md) has the short list: the owner's TomTom key, the India downloads, and checks on a real phone and in the car.
 
 ## Done
+- 2026-12-24 — **More accurate** (owner: "anything else which can improve the app to be very accurate like gmaps then do it"; SPEC.md §4.1, §7.2, §7.5):
+  - **Arrival times know the hour.** Before, a trip took as long at 18:00 as at 3:00. Compared with TomTom's measured average speeds of ten Indian cities for every hour of the week, the app was off by 21% on average; now 4%, and 10% for a city that was left out. These are averages of cities, not single trips.
+  - **Arrival times learn from the owner's trips**, for each city and the country. On the phone only; Settings → Navigation → Arrival times shows it and can forget it. They also respect speed limits and dirt roads now.
+  - **Better ways from the phone's own roads:** India's roads are built with real speeds. On 200 random trips in Delhi the way found was 2.1% slower than the best known (worst case 77%), now 0.3% (worst 6%). Needs the new road data, which phones get as an update.
+  - **Tunnels and gaps in the GPS:** guidance goes on along the route up to the end of the tunnel. Before, it stopped after a few seconds.
+  - **The arrow is where the car is now**, not where it was when the GPS measured.
+  - **The map says why a position is off:** location switched off, only the approximate position allowed, or no help from Wi-Fi and mobile networks. The first two were silently ignored before.
+  - **Tested:** 465 unit tests (5 of them run only by hand and were skipped), lint, all 12 emulator tests on this PC, new screens looked at. The drives of the morning replayed on roads with the new speeds: the wrong side of the road is noticed as well as before.
+  - **Not tested:** a real drive, a real tunnel, whether the learned times really fit the owner's trips.
 - 2026-12-24 — **Clean-up after 0.1.79** (owner: "fix everything"; SPEC.md §4 Phase 3, §7.3, §13):
   - **The map does not load twice.** Sixteen openings of the car's map recorded frame by frame on the real clock (GitHub and this PC): the style loads once, the app's layers follow within a tenth of a second, streets come once and stay. The empty picture came up only in the tour, whose test clock holds the app's layers back; it did not come up again when the tour ran with every picture kept, so that explanation is likely, not proven. `CarMapOpensTest` now guards the real thing.
   - **The map opens faster while following:** it began facing north at another zoom and then eased into the driving view, loading streets for views nobody sees. Now it begins in the final view. On the PC's emulator, streets already on the phone: 1.5 and 1.8 s before, 0.8 and 1.1 s now (7-inch car screen), with a third of the tiles prepared.
@@ -164,6 +173,8 @@ Keep this file current at the end of every task (see AGENTS.md §2).
 - 2026-12-20 — Added CI workflow `.github/workflows/android.yml` (build on every push, auto version, Gradle cache, emulator tests and release on `main`). It skips the build steps until the Android project exists. Not run yet: no remote connected.
 
 ## Decisions log
+- 2026-12-24 — Usual traffic comes from published averages by hour, not from live data: free, works offline, sends nothing. Live traffic still needs the TomTom key and replaces it.
+- 2026-12-24 — Real speeds go into the road data itself: asking the engine for more alternatives, or other settings, did not find the better ways.
 - 2026-12-24 — `MapLibreMap.setPadding` stays although it is marked outdated: it works, and its replacement would have to go into every camera move.
 - 2026-12-24 — In a vehicle the arrow is locked to the way driven (owner's idea). Not 4 or 8 fixed directions: the arrow would jump, and the lock already solves it.
 - 2026-12-24 — With a route on the map, traffic is shown on the ways only (owner).

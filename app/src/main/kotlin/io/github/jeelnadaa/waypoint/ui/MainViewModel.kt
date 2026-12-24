@@ -110,6 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cameraSnapshots.filterNotNull().debounce(1_500).onEach { graph.settings.saveCamera(it) }.launchIn(viewModelScope)
         graph.navigation.state.onEach { n -> _state.update { tripSync(it.copy(nav = n), n) } }.launchIn(viewModelScope)
         graph.trafficSigns.incidents.onEach { i -> _state.update { it.copy(incidents = i) } }.launchIn(viewModelScope)
+        graph.locationQuality.changes().onEach { checkPosition() }.launchIn(viewModelScope)
         graph.muted.onEach { m -> _state.update { it.copy(muted = m) } }.launchIn(viewModelScope)
         graph.voicePlayer.phoneCanSpeak.onEach { c -> _state.update { it.copy(phoneCanSpeak = c) } }.launchIn(viewModelScope)
         graph.voicePlayer.speaking.onEach { u -> _state.update { it.copy(subtitle = u) } }.launchIn(viewModelScope)
@@ -553,6 +554,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onLocationPermission(granted: Boolean) {
         locationGranted.value = granted
         _state.update { it.copy(locationGranted = granted) }
+        checkPosition()
+    }
+
+    private var positionJob: Job? = null
+
+    /** Looks for phone settings that spoil the position: when the app comes to the front and when one is changed. */
+    fun checkPosition() {
+        positionJob?.cancel()
+        positionJob = viewModelScope.launch {
+            val problem = graph.locationQuality.problem()
+            _state.update { it.copy(positionProblem = problem) }
+        }
+    }
+
+    fun forgetOwnPace() {
+        viewModelScope.launch { graph.forgetOwnPace() }
+    }
+
+    fun keepGpsAlone() {
+        viewModelScope.launch { graph.settings.setGpsAlone(true) }
     }
 
     fun onCameraIdle(area: VisibleArea) {

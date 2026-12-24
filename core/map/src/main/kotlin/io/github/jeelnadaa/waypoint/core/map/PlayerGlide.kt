@@ -50,7 +50,8 @@ class PlayerGlide {
     /** The road under the arrow and how far along it is; null when it is not on one. */
     val onLine: Pair<RoadLine, Double>? get() = road?.takeIf { onRoad }?.let { it to along }
 
-    fun retarget(marker: PlayerMarker, roadPoints: List<GeoPoint>?) {
+    /** [lateS]: a position is already some tenths of a second old when it arrives, at 100 km/h worth ten metres. */
+    fun retarget(marker: PlayerMarker, roadPoints: List<GeoPoint>?, lateS: Double = 0.0) {
         val before = fix
         val moved = before == null || before.timeMs != marker.timeMs || before.point != marker.point
         val roadChanged = roadPoints !== road?.points
@@ -61,7 +62,7 @@ class PlayerGlide {
             speed = marker.speedMps ?: if (before != null && marker.timeMs > before.timeMs) {
                 (Geo.distance(before.point, marker.point) / ((marker.timeMs - before.timeMs) / 1000.0)).coerceAtMost(60.0)
             } else 0.0
-            age = 0.0
+            age = lateS.coerceIn(0.0, MOST_LATE_S)
         }
         if (roadChanged) road = roadPoints?.takeIf { it.size >= 2 }?.let(::RoadLine)
         // The same road, known a little further with every fix: the arrow goes on from where it is.
@@ -81,7 +82,7 @@ class PlayerGlide {
             north = 0.0
             behind = 0
         } else if (onRoad && wasOnRoad) {
-            if (moved) behind = if (along - fixAlong > (marker.accuracyMeters * 0.5).coerceIn(4.0, 10.0)) behind + 1 else 0
+            if (moved) behind = if (along - fixAlong - pace() * age > (marker.accuracyMeters * 0.5).coerceIn(4.0, 10.0)) behind + 1 else 0
             alongError = along - fixAlong - pace() * age
         } else {
             behind = 0
@@ -164,6 +165,7 @@ class PlayerGlide {
     private companion object {
         const val METERS_PER_DEGREE = 111_195.08
         const val JUMP_M = 250.0
+        const val MOST_LATE_S = 1.5
         const val MAX_HOLD_M = 25.0
         const val SAME_ROAD_M = 5.0
         const val MAX_BEHIND = 3

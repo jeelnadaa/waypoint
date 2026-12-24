@@ -21,6 +21,9 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGIONS = ROOT / "tools" / "routing" / "regions.json"
+# Real driving speeds (motorway ... service road), so that the engine looks for the way that is quickest in real traffic
+# and not on empty roads. The same numbers as RoadTimes.kt in the app (a test compares them).
+SPEEDS = ROOT / "tools" / "routing" / "speeds.json"
 # Must match the Valhalla inside io.github.rallista:valhalla-mobile (RoutingCatalog.ENGINE_VALHALLA).
 VALHALLA = "3.9.2"
 IMAGE = f"ghcr.io/valhalla/valhalla:{VALHALLA}"
@@ -54,11 +57,13 @@ def build(r: dict, work: pathlib.Path) -> pathlib.Path:
         print(f"downloading {r['pbf']}", flush=True)
         with urllib.request.urlopen(r["pbf"]) as src, pbf.open("wb") as dst:
             shutil.copyfileobj(src, dst, 8 << 20)
+    shutil.copy(SPEEDS, work / "speeds.json")
     print(f"building tiles with {IMAGE}", flush=True)
     valhalla(work, " && ".join([
         "cd /data",
         "valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/tiles.tar"
-        " --mjolnir-timezone /data/timezones.sqlite --mjolnir-admin /data/admins.sqlite > /data/valhalla.json",
+        " --mjolnir-timezone /data/timezones.sqlite --mjolnir-admin /data/admins.sqlite"
+        " --mjolnir-default-speeds-config /data/speeds.json > /data/valhalla.json",
         "valhalla_build_timezones > /data/timezones.sqlite",
         "valhalla_build_admins -c /data/valhalla.json /data/region.osm.pbf",
         "valhalla_build_tiles -c /data/valhalla.json /data/region.osm.pbf",
@@ -74,7 +79,10 @@ def test_route(r: dict, work: pathlib.Path) -> None:
     trip = json.loads(out[out.index("{"):]).get("trip")
     if not trip or trip.get("status") != 0:
         raise SystemExit(f"test route failed: {out[:500]}")
-    print(f"test route ok: {trip['summary']['length']:.1f} km", flush=True)
+    kmh = trip["summary"]["length"] / trip["summary"]["time"] * 3600
+    if r.get("maxTestKmh") and kmh > r["maxTestKmh"]:
+        raise SystemExit(f"the test route is driven at {kmh:.0f} km/h: the real speeds are missing from the tiles")
+    print(f"test route ok: {trip['summary']['length']:.1f} km at {kmh:.0f} km/h", flush=True)
 
 
 def package(r: dict, tar: pathlib.Path, out: pathlib.Path, version: int, part_size: int = PART_SIZE) -> dict:

@@ -9,6 +9,6 @@ fun PlayerState.toMarker(): PlayerMarker? = fix?.let { f ->
     PlayerMarker(
         f.point, f.accuracyMeters, heading.heading, heading.coneWidthDeg,
         speedMps = f.speedMps, courseDeg = f.bearingDeg.takeIf { heading.source == HeadingSource.GPS_COURSE }, timeMs = f.timeMs,
-        locked = heading.locked, road = f.road?.line,
+        locked = heading.locked, road = f.road?.line, atMs = f.atMs,
     )
 }

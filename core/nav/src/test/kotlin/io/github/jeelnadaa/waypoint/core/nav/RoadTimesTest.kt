@@ -8,6 +8,11 @@ import io.github.jeelnadaa.waypoint.core.model.Maneuver
 import io.github.jeelnadaa.waypoint.core.model.Route
 import io.github.jeelnadaa.waypoint.core.model.RouteLeg
 import io.github.jeelnadaa.waypoint.core.model.TravelMode
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
 /** Answers recorded on 2026-12-22 from the phone's engine with the India roads, and from the online server. */
@@ -58,6 +63,27 @@ class RoadTimesTest {
             assertThat(route.legs.sumOf { it.durationSeconds }).isWithin(0.5).of(route.durationSeconds)
             assertThat(route.legs.flatMap { it.maneuvers }.sumOf { it.timeSeconds }).isWithin(0.5).of(route.durationSeconds)
             assertThat(route.freeFlowSeconds).isEqualTo(route.durationSeconds)
+        }
+    }
+
+    /** Otherwise the phone would look for the quickest way with other speeds than it then shows. */
+    @Test fun theDownloadedRoadsUseTheSameSpeeds() {
+        val india = Json.parseToJsonElement(java.io.File("../../tools/routing/speeds.json").readText()).jsonArray.single().jsonObject
+        fun speeds(density: String) = india.getValue(density).jsonObject.getValue("way").jsonArray.map { it.jsonPrimitive.double }
+        assertThat(speeds("urban")).isEqualTo(RoadTimes.SPEEDS.values.map { it.first })
+        assertThat(speeds("rural")).isEqualTo(RoadTimes.SPEEDS.values.map { it.second })
+    }
+
+    /** The evening costs time, on the phone and from the server alike, and all parts still add up. */
+    @Test fun theHourOfTheDayCounts() {
+        fun traffic(hour: Int) = UsualTraffic({ 1_798_050_600_000 + hour * 3_600_000L }, { java.util.TimeZone.getTimeZone("Asia/Kolkata") })
+        val phone = ValhallaClient.parse(read("ahmedabad_phone"), TravelMode.DRIVE).first().copy(attributes = ValhallaClient.parseTraceAttributes(read("ahmedabad_roads")))
+        val online = ValhallaClient.parse(read("ahmedabad_online"), TravelMode.DRIVE).first()
+        for (times in listOf<(Int) -> Route>({ RoadTimes.onPhone(phone, traffic(it)) }, { RoadTimes.online(online, traffic(it)) })) {
+            val evening = times(18)
+            val night = times(3)
+            assertThat(evening.durationSeconds / night.durationSeconds).isIn(Range.closed(1.6, 2.1))
+            assertThat(evening.legs.flatMap { it.maneuvers }.sumOf { it.timeSeconds }).isWithin(0.5).of(evening.durationSeconds)
         }
     }
 

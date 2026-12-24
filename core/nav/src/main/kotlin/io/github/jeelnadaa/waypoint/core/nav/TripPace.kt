@@ -7,7 +7,10 @@ import kotlin.math.min
  * How this trip really goes compared to the plan: heavy traffic, an empty road at night, a slow or a brisk walker. The
  * time that is left follows it, the near part fully and the far part half, since ahead it may be different again.
  */
-internal class TripPace {
+internal class TripPace(
+    /** Told every stretch that counts: seconds taken, and seconds planned for it. */
+    private val drove: (actual: Double, planned: Double) -> Unit = { _, _ -> },
+) {
     private var actual = 0.0
     private var planned = 0.0
     private var lastTime: Long? = null
@@ -34,6 +37,7 @@ internal class TripPace {
         val fade = exp(-dt / MEMORY_S)
         actual = actual * fade + dt
         planned = planned * fade + step.coerceAtLeast(0.0)
+        drove(dt, step)
     }
 
     fun adjust(seconds: Double): Double {

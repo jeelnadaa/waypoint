@@ -47,6 +47,7 @@ import io.github.jeelnadaa.waypoint.core.designsystem.WpType
 import io.github.jeelnadaa.waypoint.core.designsystem.fabShape
 import io.github.jeelnadaa.waypoint.core.designsystem.wpShape
 import io.github.jeelnadaa.waypoint.core.location.PlayerState
+import io.github.jeelnadaa.waypoint.core.location.PositionProblem
 import io.github.jeelnadaa.waypoint.core.map.FollowMode
 import io.github.jeelnadaa.waypoint.core.model.Format
 import io.github.jeelnadaa.waypoint.core.model.Geo
@@ -85,6 +86,15 @@ fun BrowseOverlay(state: AppUiState, player: PlayerState?, vm: MainViewModel, on
             }
             if (!state.locationGranted) {
                 WpBanner(WpIcons.Locate, stringResource(R.string.location_off_title), stringResource(R.string.location_off_body), stringResource(R.string.allow), onRequestLocation)
+            } else if (state.positionProblem == PositionProblem.SwitchedOff) {
+                WpBanner(WpIcons.Locate, stringResource(R.string.location_off_title), stringResource(R.string.location_switch_body), stringResource(R.string.turn_on), onRequestLocation)
+            } else if (state.positionProblem == PositionProblem.Approximate) {
+                WpBanner(WpIcons.Locate, stringResource(R.string.location_rough_title), stringResource(R.string.location_rough_body), stringResource(R.string.allow), onRequestLocation)
+            } else if (state.positionProblem is PositionProblem.NoHelp && state.settings?.gpsAlone == false) {
+                WpBanner(
+                    WpIcons.Locate, stringResource(R.string.location_help_title), stringResource(R.string.location_help_body), stringResource(R.string.turn_on), onRequestLocation,
+                    onDismiss = stringResource(R.string.no_thanks) to vm::keepGpsAlone,
+                )
             } else if (player?.heading?.needsCalibration == true) {
                 WpBanner(WpIcons.Compass, stringResource(R.string.calibrate_compass), null, stringResource(R.string.recalibrate_action), vm::recalibrate)
             }

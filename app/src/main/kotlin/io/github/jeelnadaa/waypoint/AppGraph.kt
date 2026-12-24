@@ -118,7 +118,15 @@ class AppGraph(
 
     val trafficSigns by lazy { io.github.jeelnadaa.waypoint.navigation.TrafficSigns(appScope, traffic::incidents) }
 
-    val valhalla by lazy { ValhallaClient(valhallaUrl, http, options = { latestSettings?.routeOptions ?: io.github.jeelnadaa.waypoint.core.model.RouteOptions() }) }
+    val valhalla by lazy { ValhallaClient(valhallaUrl, http, options = { latestSettings?.routeOptions ?: io.github.jeelnadaa.waypoint.core.model.RouteOptions() }, traffic = usualTraffic) }
+
+    /** How long the owner's own trips take, and with it the traffic to expect at this hour (SPEC.md §7.5). */
+    val ownPace = io.github.jeelnadaa.waypoint.core.nav.OwnPace()
+    private val usualTraffic = io.github.jeelnadaa.waypoint.core.nav.UsualTraffic(clock, own = ownPace::speedup)
+    suspend fun forgetOwnPace() {
+        ownPace.forget()
+        settings.setOwnPace("")
+    }
 
     /** Routes with live travel times when a traffic key is set, quickest first. */
     suspend fun route(
@@ -148,6 +156,7 @@ class AppGraph(
             areas = { routingAreas.state.value.installed },
             engineFor = { area -> io.github.jeelnadaa.waypoint.core.routing.OnDeviceRouter(app, area.tilesPath, area.area.id) },
             onlineAttributes = valhalla,
+            traffic = usualTraffic,
         )
     }
     private val packsDir get() = File(app.filesDir, "packs")
@@ -163,13 +172,19 @@ class AppGraph(
                 kotlinx.coroutines.withTimeoutOrNull(400) { appScope.async(Dispatchers.Default) { router.match(trace, mode, free) }.await() }
             },
             trip = {
-                navigation.state.value?.let { io.github.jeelnadaa.waypoint.core.location.RoadKeeper.Trip(it.route.points, it.mode != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK) }
+                navigation.state.value?.let {
+                    io.github.jeelnadaa.waypoint.core.location.RoadKeeper.Trip(
+                        it.route.points, it.mode != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK,
+                        tunnels = it.route.attributes.tunnels, stops = it.route.stopIndices,
+                    )
+                }
             },
         )
     }
     /** The map is on a car's screen. */
     @Volatile var inCar = false
     val locationSource by lazy { LocationSource(app, roads) }
+    val locationQuality by lazy { io.github.jeelnadaa.waypoint.core.location.LocationQuality(app) }
     val player by lazy {
         PlayerTracker(locationSource, CompassSensor(app)) { inCar || navigation.state.value?.mode?.let { it != io.github.jeelnadaa.waypoint.core.model.TravelMode.WALK } == true }
     }
@@ -189,6 +204,7 @@ class AppGraph(
 
     init {
         settings.settings.onEach { latestSettings = it }.launchIn(appScope)
+        appScope.launch { ownPace.restore(settings.settings.first().ownPace) }
     }
 
     val voices by lazy { VoiceRepository(app.assets, File(packsDir, "voices")) }
@@ -244,6 +260,8 @@ class AppGraph(
             clock = clock,
             game = game,
             attributeLookup = { route -> router.attributes(route) },
+            ownPace = ownPace,
+            onLearned = { appScope.launch { settings.setOwnPace(ownPace.save()) } },
             trafficLookup = { route -> if (route.mode.motor) traffic.onRoute(route) else null },
         )
     }

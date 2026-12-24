@@ -304,7 +304,7 @@ fun WaypointMap(
                 snapshotFlow { currentPlayer }.first { it != null }
                 continue
             }
-            glide.retarget(target, road)
+            glide.retarget(target, road, lateS = if (target.atMs > 0) (android.os.SystemClock.elapsedRealtime() - target.atMs) / 1000.0 else 0.0)
             if (mode == FollowMode.NONE) appliedFollow = FollowMode.NONE
             if (mode != appliedFollow) {
                 // Recenter: ease to the player at street zoom, north-up and flat (FOLLOW) or turned to the heading and

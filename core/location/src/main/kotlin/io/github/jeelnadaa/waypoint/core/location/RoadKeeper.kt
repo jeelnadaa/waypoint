@@ -24,10 +24,17 @@ import kotlin.math.sin
 class RoadKeeper(
     /** Lays positions onto the roads; [free] also against one-way roads. Null without downloaded roads. */
     private val match: suspend (trace: List<GeoPoint>, free: Boolean) -> RoadMatch?,
-    private val trip: () -> Trip? = { null },
+    internal val trip: () -> Trip? = { null },
 ) {
     /** The running trip; on foot nobody keeps to roads. */
-    data class Trip(val route: List<GeoPoint>, val vehicle: Boolean)
+    data class Trip(
+        val route: List<GeoPoint>,
+        val vehicle: Boolean,
+        /** Points of [route] (first and last) between which it runs through a tunnel. */
+        val tunnels: List<IntRange> = emptyList(),
+        /** Points of [route] that are stops or the destination. */
+        val stops: List<Int> = emptyList(),
+    )
 
     private val lock = Mutex()
     private var drift = GpsDrift()

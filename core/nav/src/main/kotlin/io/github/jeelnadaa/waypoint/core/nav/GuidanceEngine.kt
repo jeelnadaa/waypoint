@@ -99,6 +99,7 @@ class GuidanceEngine(
     private val units: Units,
     private val clock: () -> Long,
     announceDepart: Boolean = true,
+    private val own: OwnPace? = null,
 ) {
     var route: Route = route
         private set
@@ -129,7 +130,7 @@ class GuidanceEngine(
     private var lastChatterAt = Long.MIN_VALUE / 2
     private var lastGuidanceAt: Long = clock()
     private var attributes: RouteAttributes = route.attributes
-    private val pace = TripPace()
+    private val pace = TripPace { actual, planned -> learn(actual, planned) }
 
     init {
         load(route)
@@ -307,6 +308,7 @@ class GuidanceEngine(
         val nextStopDist = (nextStopEnd - p.distanceAlong).coerceAtLeast(0.0)
         val nowAt = timeAt(p.distanceAlong)
         pace.moved(now, nowAt.takeIf { near && !offRoute && !arrived }, speed)
+        segment = p.segmentIndex
         val planned = ((timeline.lastOrNull() ?: 0.0) - nowAt).coerceAtLeast(0.0)
         val seconds = pace.adjust(planned)
         val nextStopSeconds = pace.adjust((timeAt(nextStopEnd) - nowAt).coerceAtLeast(0.0))
@@ -387,6 +389,15 @@ class GuidanceEngine(
         }
         backFixes = if (top - along >= max(TURNED_BACK_M, 1.5 * accuracyMeters)) backFixes + 1 else 0
         return backFixes >= 3 && now - lastReroute >= REROUTE_EVERY_MS
+    }
+
+    private var segment = 0
+
+    /** How long this driver takes; not with live traffic, whose times are not the usual ones. */
+    private fun learn(actual: Double, planned: Double) {
+        if (own == null || route.traffic != null || !RoadTimes.applies(route)) return
+        val road = attributes.edgeAt(segment) ?: return
+        own.drove(route.points[segment], road.urban, route.mode, actual, planned)
     }
 
     /** Seconds from the start of the route to [meters] along it. */
